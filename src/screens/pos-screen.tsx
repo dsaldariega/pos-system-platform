@@ -3,7 +3,8 @@ import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import type { SortOption } from "@/types";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
-type ScreenProps = { screenProps: any };
+import type { ScreenViewModel } from "@/screens/screen-props";
+type ScreenProps = { screenProps: ScreenViewModel };
 
 export function PosScreen({ screenProps: p }: ScreenProps) {
   const { items, C, category, setCategory, subcategory, setSubcategory, search, setSearch, sort, setSort, cart, setCart, setSelected, setCheckoutOpen, setQty, setSaleMode, setTender, name, width, height, isWide, cols, subcategories, filtered, total, money, sorts } = p;
