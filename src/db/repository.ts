@@ -85,3 +85,19 @@ export async function importInventoryCsv(text:string){
   });
   return updated;
 }
+
+
+export async function adjustStock(productId:number,mode:'ADD'|'DEDUCT',amount:number,reason:string){
+  if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a stock quantity greater than zero.');
+  if(!reason.trim())throw Error('A reason is required for the stock adjustment.');
+  const d=await getDb();let resultingStock=0;
+  await d.withTransactionAsync(async()=>{
+    const p=await d.getFirstAsync<Product>('SELECT * FROM products WHERE id=?',[productId]);
+    if(!p)throw Error('Product not found.');
+    resultingStock=mode==='ADD'?p.stock_qty+amount:p.stock_qty-amount;
+    if(resultingStock<0)throw Error('Cannot deduct more stock than is currently available.');
+    await d.runAsync('UPDATE products SET stock_qty=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',[resultingStock,productId]);
+    await d.runAsync('INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?)',['STOCK_UPDATE',productId,p.name,kg(p.stock_qty),kg(resultingStock),(mode==='ADD'?'+':'-')+amount.toFixed(2)+' kg',reason.trim()]);
+  });
+  return resultingStock;
+}
