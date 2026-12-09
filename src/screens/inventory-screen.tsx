@@ -1,6 +1,7 @@
 import React from "react";
 import { Image, ScrollView, Text, View } from "react-native";
-import type { Product } from "@/types";
+import type { Product, SortOption } from "@/types";
+
 import { Button, Input, FilterDropdown } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 type ScreenProps = { screenProps: any };
