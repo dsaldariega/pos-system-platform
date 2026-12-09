@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Input, FilterDropdown } from "@/components/ui";
+import { Button, Input, FilterDropdown, SummaryCard } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -66,17 +66,17 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       onSelect={setAuditType}
                     />
                   </View>
-                  <ScrollView horizontal style={{ height: 76, flexGrow: 0, flexShrink: 0 }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2, alignItems: "stretch" }}>
+                  <ScrollView horizontal style={{ height: 120, flexGrow: 0, flexShrink: 0 }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2, alignItems: "stretch" }}>
                     {[
                       ["Total Audit Records", audit.length],
                       ["Stocks Updates", audit.filter((a) => a.action_type === "STOCK_UPDATE").length],
                       ["Sales Transactions", audit.filter((a) => a.action_type === "SALE").length],
                       ["Price/Item Updates", audit.filter((a) => ["PRICE_UPDATE", "PRODUCT_EDIT"].includes(a.action_type)).length],
                     ].map(([label, value]) => (
-                      <View key={String(label)} style={{ width: 156, height: 68, backgroundColor: C.white, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, justifyContent: "center", gap: 3 }}>
+                      <SummaryCard key={String(label)} style={{ width: 156, minHeight: 112 }}>
                         <Text numberOfLines={1} style={{ fontSize: 9, color: C.muted }}>{label}</Text>
                         <Text style={{ fontWeight: "900", fontSize: 18, color: C.text }}>{value}</Text>
-                      </View>
+                      </SummaryCard>
                     ))}
                   </ScrollView>
                   <Input

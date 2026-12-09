@@ -1,6 +1,6 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { Panel } from "@/components/ui";
+import { Panel, SummaryCard } from "@/components/ui";
 import { SalesHistoryTable } from "@/components/sales-history-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -41,7 +41,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                         label: "Transactions",
                         value: String(stats.count || 0),
                         comparison: null,
-                        prior: "",
+                        prior: "Recorded in Audit & Sales",
                         kind: "neutral",
                       },
                       {
@@ -67,11 +67,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                           minWidth: width > 760 ? 130 : 120,
                         }}
                       >
-                        <Panel
-                          style={{
-                            minHeight: 112,
-                            justifyContent: "space-between",
-                          }}
+                        <SummaryCard
                         >
                           <Text
                             style={{
@@ -104,6 +100,11 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                           >
                             {card.value}
                           </Text>
+                          {card.kind === "neutral" && (
+                            <Text style={{ fontSize: 9, color: C.muted }}>
+                              {card.prior}
+                            </Text>
+                          )}
                           {card.kind === "sales" && (
                             <View style={{ gap: 2 }}>
                               <Text style={{ fontSize: 9, color: C.muted }}>
@@ -140,7 +141,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                               Products with zero stock
                             </Text>
                           )}
-                        </Panel>
+                        </SummaryCard>
                       </View>
                     ))}
                   </View>

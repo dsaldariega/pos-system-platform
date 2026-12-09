@@ -1,6 +1,6 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { Panel } from "@/components/ui";
+import { Panel, SummaryCard } from "@/components/ui";
 import { SalesHistoryTable } from "@/components/sales-history-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -31,11 +31,7 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
                           minWidth: 120,
                         }}
                       >
-                        <Panel
-                          style={{
-                            minHeight: 104,
-                            justifyContent: "space-between",
-                          }}
+                        <SummaryCard
                         >
                           <Text style={{ fontSize: 10, color: C.muted }}>
                             {card.label}
@@ -49,7 +45,7 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
                           >
                             {card.value}
                           </Text>
-                        </Panel>
+                        </SummaryCard>
                       </View>
                     ))}
                   </View>
