@@ -42,6 +42,13 @@ import { AuditScreen } from "@/screens/audit-screen";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
 const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Audit"];
+const tabIcons: Record<Tab, string> = {
+  POS: "▣",
+  Dashboard: "▦",
+  Inventory: "⬡",
+  Reports: "▥",
+  Audit: "☷",
+};
 const sorts: { label: string; value: SortOption }[] = [
   { label: "A–Z", value: "name_asc" },
   { label: "Z–A", value: "name_desc" },
@@ -714,6 +721,18 @@ export function MainScreen() {
                   gap: 3,
                 }}
               >
+                <Text
+                  accessibilityElementsHidden
+                  style={{
+                    fontSize: 19,
+                    lineHeight: 22,
+                    fontWeight: "600",
+                    color: tab === t ? "#FFFFFF" : "rgba(255,255,255,0.75)",
+                    textAlign: "center",
+                  }}
+                >
+                  {tabIcons[t]}
+                </Text>
                 <Text
                   style={{
                     fontSize: 10,

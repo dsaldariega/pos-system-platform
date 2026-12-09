@@ -1,12 +1,12 @@
 import React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Input, FilterDropdown, SummaryCard } from "@/components/ui";
+import { ScrollView, Text, View } from "react-native";
+import { Button, Input, FilterDropdown, SummaryCard, Panel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
 
 export function AuditScreen({ screenProps: p }: ScreenProps) {
-  const { C, sales, audit, auditSearch, setAuditSearch, auditType, setAuditType, width, exportCsv } = p;
+  const { C, audit, auditSearch, setAuditSearch, auditType, setAuditType, exportCsv } = p;
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
                   <View
@@ -33,39 +33,6 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       onPress={() => exportCsv("audit")}
                     />
                   </View>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                      zIndex: 8,
-                    }}
-                  >
-                    <FilterDropdown
-                      label="Filters"
-                      value={
-                        (
-                          [
-                            ["ALL", "All activity"],
-                            ["SALE", "Sales"],
-                            ["STOCK_UPDATE", "Stock"],
-                            ["PRICE_UPDATE", "Price"],
-                            ["PRODUCT_EDIT", "Edits"],
-                            ["CSV_IMPORT", "Imports"],
-                          ] as string[][]
-                        ).find((x) => x[0] === auditType)?.[1] || "All activity"
-                      }
-                      options={[
-                        { label: "All activity", value: "ALL" },
-                        { label: "Sales", value: "SALE" },
-                        { label: "Stock", value: "STOCK_UPDATE" },
-                        { label: "Price", value: "PRICE_UPDATE" },
-                        { label: "Edits", value: "PRODUCT_EDIT" },
-                        { label: "Imports", value: "CSV_IMPORT" },
-                      ]}
-                      onSelect={setAuditType}
-                    />
-                  </View>
                   <ScrollView horizontal style={{ height: 120, flexGrow: 0, flexShrink: 0 }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2, alignItems: "stretch" }}>
                     {[
                       ["Total Audit Records", audit.length],
@@ -79,11 +46,44 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       </SummaryCard>
                     ))}
                   </ScrollView>
-                  <Input
+                  <Panel style={{ flex: 1, minWidth: 0, width: "100%", alignSelf: "stretch" }}>
+                    <View style={{ gap: 3 }}>
+                      <Text style={{ fontSize: 13, fontWeight: "900", color: C.text }}>
+                        System Audit Trail
+                      </Text>
+                      <Text style={{ fontSize: 10, color: C.muted }}>
+                        Tracks sales, stock updates, price changes, and product edits.
+                      </Text>
+                    </View>
+                                      <Input
                     value={auditSearch}
                     onChangeText={setAuditSearch}
                     placeholder="Search activity…"
                   />
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, zIndex: 8 }}>
+                      <FilterDropdown
+                        label="Filters"
+                        value={
+                          ([
+                            ["ALL", "All activity"],
+                            ["SALE", "Sales"],
+                            ["STOCK_UPDATE", "Stock"],
+                            ["PRICE_UPDATE", "Price"],
+                            ["PRODUCT_EDIT", "Edits"],
+                            ["CSV_IMPORT", "Imports"],
+                          ] as string[][]).find((x) => x[0] === auditType)?.[1] || "All activity"
+                        }
+                        options={[
+                          { label: "All activity", value: "ALL" },
+                          { label: "Sales", value: "SALE" },
+                          { label: "Stock", value: "STOCK_UPDATE" },
+                          { label: "Price", value: "PRICE_UPDATE" },
+                          { label: "Edits", value: "PRODUCT_EDIT" },
+                          { label: "Imports", value: "CSV_IMPORT" },
+                        ]}
+                        onSelect={setAuditType}
+                      />
+                    </View>
                   <DataTable
                     rows={audit.filter(
                       (a) =>
@@ -188,6 +188,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       },
                     ]}
                   />
+                  </Panel>
                 </View>
   );
 }

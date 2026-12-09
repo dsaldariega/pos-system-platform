@@ -136,17 +136,19 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       data={filtered}
                       numColumns={cols}
                       keyExtractor={(p) => String(p.id)}
-                      columnWrapperStyle={{ gap: 8 }}
+                      columnWrapperStyle={{ alignItems: "stretch" }}
                       contentContainerStyle={{ gap: 8 }}
                       renderItem={({ item }) => (
-                        <ProductCard
-                          p={item}
-                          onPress={() => {
-                            setSelected(item);
-                            setQty("0");
-                            setSaleMode("KILO");
-                          }}
-                        />
+                        <View style={{ width: `${100 / cols}%`, paddingRight: cols > 1 ? 8 : 0 }}>
+                          <ProductCard
+                            p={item}
+                            onPress={() => {
+                              setSelected(item);
+                              setQty("0");
+                              setSaleMode("KILO");
+                            }}
+                          />
+                        </View>
                       )}
                     />
                   </View>
