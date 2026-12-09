@@ -5,7 +5,6 @@ export type Setter<T> = (value: T | ((current: T) => T)) => void;
 export interface ScreenViewModel {
   items: Product[];
   C: any;
-  tab: "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
   category: "All" | Category;
   setCategory: Setter<"All" | Category>;
   subcategory: string;
