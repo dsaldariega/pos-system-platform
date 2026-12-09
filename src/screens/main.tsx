@@ -824,7 +824,7 @@ export function MainScreen() {
               maxWidth: 560,
               maxHeight: "100%",
               alignSelf: "center",
-              borderRadius: modalCentered ? 20 : 0,
+              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
               overflow: "hidden",
@@ -952,7 +952,7 @@ export function MainScreen() {
               backgroundColor: C.white,
               borderWidth: 1,
               borderColor: C.border,
-              borderRadius: modalCentered ? 20 : 0,
+              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
               padding: 18,
@@ -985,9 +985,9 @@ export function MainScreen() {
                 <Input value={stock} onChangeText={setStock} keyboardType="decimal-pad" />
               </View>
             </View>
-            <View style={{ padding: 10, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, gap: 9 }}>
+            <View style={{ padding: 10, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, gap: 9 }}>
               <Text style={{ fontSize: 12, fontWeight: "900", color: C.text }}>Product image preview</Text>
-              <View style={{ width: "100%", height: Math.min(210, Math.max(150, width * 0.34)), borderRadius: 9, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: "100%", height: Math.min(210, Math.max(150, width * 0.34)), borderRadius: C.radiusImage, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
                 {image ? (
                   <Image source={{ uri: image }} resizeMode="contain" style={{ width: "100%", height: "100%" }} />
                 ) : (
@@ -1042,7 +1042,7 @@ export function MainScreen() {
               maxHeight: "94%",
               alignSelf: "center",
               padding: 20,
-              borderRadius: modalCentered ? 20 : 0,
+              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
               gap: 12,
@@ -1129,7 +1129,7 @@ export function MainScreen() {
               maxHeight: "94%",
               alignSelf: "center",
               padding: 20,
-              borderRadius: modalCentered ? 20 : 0,
+              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
               gap: 12,

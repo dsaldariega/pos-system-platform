@@ -47,7 +47,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                             minHeight: 28,
                             paddingVertical: 3,
                             paddingHorizontal: 10,
-                            borderRadius: 8,
+                            borderRadius: C.radiusCompact,
                             borderWidth: 1,
                             borderColor: category === c.value ? C.greenMid : C.border,
                             backgroundColor:
@@ -99,7 +99,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                                   minHeight: 28,
                                   paddingHorizontal: 10,
                                   paddingVertical: 5,
-                                  borderRadius: 8,
+                                  borderRadius: C.radiusCompact,
                                   borderWidth: 1,
                                   borderColor: subcategory === value ? C.greenMid : C.border,
                                   backgroundColor: subcategory === value ? C.pale : C.white,

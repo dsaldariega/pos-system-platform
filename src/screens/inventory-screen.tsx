@@ -124,7 +124,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                                 style={{
                                   width: 48,
                                   height: 48,
-                                  borderRadius: 7,
+                                  borderRadius: C.radiusImage,
                                   backgroundColor: C.bg,
                                 }}
                               />
@@ -133,7 +133,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                                 style={{
                                   width: 48,
                                   height: 48,
-                                  borderRadius: 7,
+                                  borderRadius: C.radiusImage,
                                   backgroundColor: C.bg,
                                   alignItems: "center",
                                   justifyContent: "center",
