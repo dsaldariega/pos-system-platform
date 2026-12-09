@@ -1,11 +1,8 @@
 import React from "react";
+import { Image, ScrollView, Text, View } from "react-native";
 import type { Product } from "@/types";
-import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
-import { ProductCard } from "@/components/product-card";
-import { SalesHistoryTable } from "@/components/sales-history-table";
+import { Button, Input, FilterDropdown } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-
 type ScreenProps = { screenProps: any };
 
 export function InventoryScreen({ screenProps: p }: ScreenProps) {
