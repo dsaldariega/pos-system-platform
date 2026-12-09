@@ -4,289 +4,238 @@ import type { SortOption } from "@/types";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
 import type { ScreenViewModel } from "@/screens/screen-props";
+
 type ScreenProps = { screenProps: ScreenViewModel };
 
 export function PosScreen({ screenProps: p }: ScreenProps) {
-  const { items, C, category, setCategory, subcategory, setSubcategory, search, setSearch, sort, setSort, cart, setCart, setSelected, setCheckoutOpen, setQty, setSaleMode, setTender, name, width, height, isWide, cols, subcategories, filtered, total, money, sorts } = p;
+  const {
+    C, category, setCategory, subcategory, setSubcategory, search, setSearch,
+    sort, setSort, cart, setCart, adjustCartLine, setSelected, setCheckoutOpen,
+    setQty, setSaleMode, setTender, width, height, isWide, cols, subcategories,
+    filtered, total, money, sorts,
+  } = p;
+
+  const categories = [
+    { label: "All products", value: "All" },
+    { label: "Cat Food", value: "Cat Food" },
+    { label: "Dog Food", value: "Dog Food" },
+    { label: "Chicken Feeds", value: "Chicken Feeds" },
+  ] as const;
+
+  const lineQuantity = (line: (typeof cart)[number]) => {
+    if (line.saleMode === "SACK") {
+      return (line.quantityKg / line.product.sack_kg).toFixed(2) + " sacks";
+    }
+    if (line.saleMode === "PESO") return money(line.lineTotal) + " value";
+    return line.quantityKg.toFixed(2) + " kg";
+  };
+
   return (
-    <View
-                  style={{
-                    flex: 1,
-                    padding: 10,
-                    gap: 8,
-                    flexDirection: isWide ? "row" : "column",
-                  }}
-                >
-                  <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-                    <Input
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Search Cat Food, Chicken Feeds, Dog Food and SKUs"
-                    />
-                    <ScrollView
-                      horizontal
-                      style={{ height: 34, flexGrow: 0, flexShrink: 0 }}
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{ gap: 5, alignItems: "center", paddingVertical: 1 }}
+    <View style={{ flex: 1, padding: 14, gap: 12, flexDirection: isWide ? "row" : "column" }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+        <Input
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search products by name, category or SKU · Scan barcode"
+        />
+        <ScrollView
+          horizontal
+          style={{ flexGrow: 0, flexShrink: 0, maxHeight: 48 }}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, alignItems: "center", paddingVertical: 2 }}
+        >
+          {categories.map((item) => {
+            const active = category === item.value;
+            return (
+              <Pressable
+                key={item.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  setCategory(item.value);
+                  setSubcategory("All");
+                }}
+                style={({ pressed }) => ({
+                  minHeight: 42,
+                  paddingHorizontal: 16,
+                  borderRadius: C.radiusControl,
+                  borderWidth: 1,
+                  borderColor: active ? C.greenMid : C.border,
+                  backgroundColor: active ? C.pale : C.white,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.78 : 1,
+                })}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "800", color: active ? C.greenMid : C.text }}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, zIndex: 8 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {category === "All" ? (
+              <View style={{ minHeight: 38, justifyContent: "center" }}>
+                <Text style={{ fontSize: 12, color: C.muted }}>Choose a category to filter by subcategory.</Text>
+              </View>
+            ) : (
+              <ScrollView
+                horizontal
+                style={{ flexGrow: 0, flexShrink: 0, maxHeight: 42 }}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 7, alignItems: "center", paddingVertical: 2 }}
+              >
+                {["All", ...subcategories].map((value) => {
+                  const active = subcategory === value;
+                  return (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setSubcategory(value)}
+                      style={({ pressed }) => ({
+                        minHeight: 36,
+                        paddingHorizontal: 12,
+                        borderRadius: C.radiusCompact,
+                        borderWidth: 1,
+                        borderColor: active ? C.greenMid : C.border,
+                        backgroundColor: active ? C.pale : C.white,
+                        justifyContent: "center",
+                        opacity: pressed ? 0.78 : 1,
+                      })}
                     >
-                      {(
-                        [
-                          { label: "All", value: "All" },
-                          { label: "Cat Food", value: "Cat Food" },
-                          { label: "Dog Food", value: "Dog Food" },
-                          { label: "Chicken Food", value: "Chicken Feeds" },
-                        ] as const
-                      ).map((c) => (
-                        <Pressable
-                          key={c.value}
-                          onPress={() => {
-                            setCategory(c.value);
-                            setSubcategory("All");
-                          }}
-                          style={{
-                            minHeight: 28,
-                            paddingVertical: 3,
-                            paddingHorizontal: 10,
-                            borderRadius: C.radiusCompact,
-                            borderWidth: 1,
-                            borderColor: category === c.value ? C.greenMid : C.border,
-                            backgroundColor:
-                              category === c.value ? C.pale : C.white,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: "800",
-                              color: category === c.value ? C.greenMid : C.text,
-                            }}
-                          >
-                            {c.label}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </ScrollView>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 8,
-                        zIndex: 8,
-                      }}
-                    >
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        {category === "All" ? (
-                          <View style={{ minHeight: 28, justifyContent: "center" }}>
-                            <Text style={{ fontSize: 11, color: C.muted }}>
-                              Filter Subcategories (A–Z): Select a category above.
-                            </Text>
-                          </View>
-                        ) : (
-                          <ScrollView
-                            horizontal
-                            style={{ height: 30, flexGrow: 0, flexShrink: 0 }}
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={{ gap: 6, alignItems: "center" }}
-                          >
-                            {["All", ...subcategories].map((value) => (
-                              <Pressable
-                                key={value}
-                                onPress={() => setSubcategory(value)}
-                                style={{
-                                  minHeight: 28,
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 5,
-                                  borderRadius: C.radiusCompact,
-                                  borderWidth: 1,
-                                  borderColor: subcategory === value ? C.greenMid : C.border,
-                                  backgroundColor: subcategory === value ? C.pale : C.white,
-                                  justifyContent: "center",
-                                }}
-                              >
-                                <Text
-                                  style={{
-                                    fontSize: 10,
-                                    fontWeight: "700",
-                                    color: subcategory === value ? C.greenMid : C.text,
-                                  }}
-                                >
-                                  {value}
-                                </Text>
-                              </Pressable>
-                            ))}
-                          </ScrollView>
-                        )}
-                      </View>
-                      <FilterDropdown
-                        label="Sort"
-                        value={sorts.find((s) => s.value === sort)?.label || "A–Z"}
-                        options={sorts.map((s) => ({
-                          label: s.label,
-                          value: s.value,
-                        }))}
-                        onSelect={(v) => setSort(v as SortOption)}
-                      />
-                    </View>
-                    <FlatList
-                      style={{ flex: 1 }}
-                      key={cols}
-                      data={filtered}
-                      numColumns={cols}
-                      keyExtractor={(p) => String(p.id)}
-                      columnWrapperStyle={{ alignItems: "stretch" }}
-                      contentContainerStyle={{ gap: 8 }}
-                      renderItem={({ item }) => (
-                        <View style={{ width: `${100 / cols}%`, paddingRight: cols > 1 ? 8 : 0 }}>
-                          <ProductCard
-                            p={item}
-                            onPress={() => {
-                              setSelected(item);
-                              setQty("0");
-                              setSaleMode("KILO");
-                            }}
-                          />
-                        </View>
-                      )}
-                    />
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: active ? C.greenMid : C.text }}>{value}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+          <FilterDropdown
+            label="Sort"
+            value={sorts.find((item) => item.value === sort)?.label || "A–Z"}
+            options={sorts.map((item) => ({ label: item.label, value: item.value }))}
+            onSelect={(value) => setSort(value as SortOption)}
+          />
+        </View>
+        <FlatList
+          style={{ flex: 1 }}
+          key={cols}
+          data={filtered}
+          numColumns={cols}
+          keyExtractor={(item) => String(item.id)}
+          columnWrapperStyle={cols > 1 ? { gap: 10, alignItems: "stretch" } : undefined}
+          contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator
+          ListEmptyComponent={
+            <View style={{ padding: 28, alignItems: "center", gap: 6 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>No products found</Text>
+              <Text style={{ fontSize: 12, color: C.muted }}>Try another search term or category.</Text>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <ProductCard
+                p={item}
+                onPress={() => {
+                  setSelected(item);
+                  setQty("0");
+                  setSaleMode("KILO");
+                }}
+              />
+            </View>
+          )}
+        />
+      </View>
+
+      <Panel
+        style={{
+          width: isWide ? Math.max(300, Math.min(360, width * 0.27)) : "100%",
+          flex: isWide ? 0 : 0,
+          flexShrink: 0,
+          height: isWide ? undefined : Math.max(240, Math.round(height * 0.4)),
+          maxHeight: isWide ? undefined : Math.max(300, Math.round(height * 0.42)),
+          padding: 16,
+          gap: 12,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>Current order</Text>
+            <Text style={{ fontSize: 12, color: C.muted }}>{cart.length} {cart.length === 1 ? "line item" : "line items"}</Text>
+          </View>
+          <Button label="Clear" compact secondary disabled={!cart.length} onPress={() => setCart([])} />
+        </View>
+        <View style={{ height: 1, backgroundColor: C.border }} />
+        <ScrollView style={{ flex: 1, minHeight: 60 }} contentContainerStyle={{ flexGrow: 1, paddingBottom: 4 }} keyboardShouldPersistTaps="handled">
+          {cart.length === 0 ? (
+            <View style={{ flex: 1, minHeight: 110, justifyContent: "center", alignItems: "center", paddingHorizontal: 12, gap: 7 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>Your order is empty</Text>
+              <Text style={{ fontSize: 12, color: C.muted, textAlign: "center" }}>Select an available product to add it to this sale.</Text>
+            </View>
+          ) : (
+            cart.map((line) => (
+              <View key={line.product.id + "-" + line.saleMode} style={{ paddingVertical: 11, gap: 8, borderBottomWidth: 1, borderBottomColor: C.border }}>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                    <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: "800", color: C.text }}>{line.product.name}</Text>
+                    <Text style={{ fontSize: 11, color: C.muted }}>{line.saleMode} · {lineQuantity(line)}</Text>
                   </View>
-                  <Panel
-                    style={{
-                      width: isWide
-                        ? Math.max(245, Math.min(305, width * 0.24))
-                        : "100%",
-                      flex: isWide ? 0 : 0,
-                      flexShrink: 0,
-                      height: isWide ? undefined : Math.round(height * 0.42),
-                      maxHeight: isWide ? undefined : Math.round(height * 0.42),
-                    }}
-                  >
-                    <Text
-                      style={{ fontSize: 17, fontWeight: "900", color: C.text }}
-                    >
-                      Order summary · {cart.length}
-                    </Text>
-                    <ScrollView
-                      style={{ flex: 1, minHeight: 60 }}
-                      contentContainerStyle={{ flexGrow: 1 }}
-                    >
-                      {cart.length === 0 ? (
-                        <Text
-                          style={{
-                            paddingVertical: 12,
-                            color: C.muted,
-                            textAlign: "center",
-                            fontSize: 12,
-                          }}
-                        >
-                          No items yet. Select an available product to start an
-                          order.
-                        </Text>
-                      ) : (
-                        cart.map((l) => (
-                          <View
-                            key={l.product.id + "-" + l.saleMode}
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              paddingVertical: 8,
-                              gap: 8,
-                              borderBottomWidth: 1,
-                              borderBottomColor: C.border,
-                            }}
-                          >
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                numberOfLines={1}
-                                style={{ fontWeight: "800", color: C.text }}
-                              >
-                                {l.product.name}
-                              </Text>
-                              <Text
-                                style={{
-                                  fontSize: 11,
-                                  color: C.muted,
-                                  marginTop: 2,
-                                }}
-                              >
-                                {l.quantityKg.toFixed(2)} kg · {l.saleMode}
-                              </Text>
-                            </View>
-                            <Text style={{ fontWeight: "900", color: C.green }}>
-                              {money(l.lineTotal)}
-                            </Text>
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={"Remove " + l.product.name}
-                              onPress={() =>
-                                setCart(
-                                  cart.filter(
-                                    (x) =>
-                                      !(
-                                        x.product.id === l.product.id &&
-                                        x.saleMode === l.saleMode
-                                      ),
-                                  ),
-                                )
-                              }
-                              hitSlop={8}
-                              style={{ paddingHorizontal: 8, paddingVertical: 4 }}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 19,
-                                  fontWeight: "800",
-                                  color: C.red,
-                                }}
-                              >
-                                ×
-                              </Text>
-                            </Pressable>
-                          </View>
-                        ))
-                      )}
-                    </ScrollView>
-                    <View style={{ height: 1, backgroundColor: C.border }} />
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{ fontSize: 12, fontWeight: "800", color: C.muted }}
-                      >
-                        TOTAL
-                      </Text>
-                      <Text
-                        style={{ fontSize: 23, fontWeight: "900", color: C.green }}
-                      >
-                        {money(total)}
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: "row", gap: 8 }}>
-                      <View style={{ flex: 1 }}>
-                        <Button
-                          label="Clear"
-                          secondary
-                          onPress={() => setCart([])}
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Button
-                          label="Checkout"
-                          disabled={!cart.length}
-                          onPress={() => {
-                            setTender(total.toFixed(2));
-                            setCheckoutOpen(true);
-                          }}
-                        />
-                      </View>
-                    </View>
-                  </Panel>
+                  <Text style={{ fontSize: 14, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(line.lineTotal)}</Text>
                 </View>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={"Decrease " + line.product.name + " quantity"}
+                      onPress={() => adjustCartLine(line, "decrease")}
+                      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}
+                    >
+                      <Text style={{ fontSize: 22, fontWeight: "700", color: C.text }}>−</Text>
+                    </Pressable>
+                    <Text style={{ minWidth: 72, textAlign: "center", fontSize: 12, fontWeight: "800", color: C.text }}>{lineQuantity(line)}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={"Increase " + line.product.name + " quantity"}
+                      onPress={() => adjustCartLine(line, "increase")}
+                      style={({ pressed }) => ({ width: 42, height: 42, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.pale, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.75 : 1 })}
+                    >
+                      <Text style={{ fontSize: 22, fontWeight: "700", color: C.greenMid }}>+</Text>
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={"Remove " + line.product.name + " from order"}
+                    onPress={() => setCart((current) => current.filter((item) => !(item.product.id === line.product.id && item.saleMode === line.saleMode)))}
+                    style={({ pressed }) => ({ minWidth: 42, minHeight: 42, paddingHorizontal: 10, borderRadius: C.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: C.redBg, opacity: pressed ? 0.75 : 1 })}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: "800", color: C.red }}>Remove</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+        <View style={{ height: 1, backgroundColor: C.border }} />
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontSize: 12, fontWeight: "800", color: C.muted }}>AMOUNT DUE</Text>
+            <Text style={{ fontSize: 26, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(total)}</Text>
+          </View>
+          <Text style={{ fontSize: 11, color: C.muted }}>{cart.reduce((sum, line) => sum + line.quantityKg, 0).toFixed(2)} kg</Text>
+        </View>
+        <Button
+          label={"Proceed to checkout · " + money(total)}
+          disabled={!cart.length}
+          onPress={() => {
+            setTender(total.toFixed(2));
+            setCheckoutOpen(true);
+          }}
+        />
+      </Panel>
+    </View>
   );
 }

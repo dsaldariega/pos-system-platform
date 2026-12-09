@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -83,6 +83,7 @@ export function MainScreen() {
     [adjustAmount, setAdjustAmount] = useState(""),
     [adjustReason, setAdjustReason] = useState(""),
     [checkoutOpen, setCheckoutOpen] = useState(false),
+    [checkoutSubmitting, setCheckoutSubmitting] = useState(false),
     [qty, setQty] = useState("0"),
     [mode, setSaleMode] = useState<"KILO" | "SACK" | "PESO">("KILO"),
     [tender, setTender] = useState("0"),
@@ -115,9 +116,10 @@ export function MainScreen() {
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
+  const checkoutLock = useRef(false);
   const { width, height } = useWindowDimensions();
   const safe = useSafeAreaInsets();
-  const isWide = width > 760;
+  const isWide = width > 900 || (width > 760 && width > height * 1.08);
   const modalCentered = true;
   const cols = width > 1240 ? 5 : width > 960 ? 4 : width > 640 ? 3 : 2;
   const reload = async () => {
@@ -224,6 +226,41 @@ export function MainScreen() {
         : [...cart, line],
     );
     setSelected(null);
+  }
+  function adjustCartLine(line: CartLine, direction: "increase" | "decrease") {
+    const step = line.saleMode === "KILO" ? 0.25 : line.saleMode === "SACK" ? 1 : 10;
+    const currentInput = line.saleMode === "KILO"
+      ? line.quantityKg
+      : line.saleMode === "SACK"
+        ? line.quantityKg / line.product.sack_kg
+        : line.lineTotal;
+    const nextInput = Number((currentInput + (direction === "increase" ? step : -step)).toFixed(2));
+    const matchesLine = (candidate: CartLine) =>
+      candidate.product.id === line.product.id && candidate.saleMode === line.saleMode;
+    if (nextInput <= 0) {
+      setCart((current) => current.filter((candidate) => !matchesLine(candidate)));
+      return;
+    }
+    try {
+      const calculation = calculateSale(
+        nextInput,
+        line.saleMode,
+        line.product.price_per_kg,
+        line.product.sack_kg,
+        line.product.sack_price,
+      );
+      const reservedByOtherLines = cart
+        .filter((candidate) => candidate.product.id === line.product.id && !matchesLine(candidate))
+        .reduce((sum, candidate) => sum + candidate.quantityKg, 0);
+      assertStockAvailable(calculation.quantityKg, line.product.stock_qty - reservedByOtherLines);
+      setCart((current) => current.map((candidate) =>
+        matchesLine(candidate)
+          ? { ...candidate, quantityKg: calculation.quantityKg, unitPrice: calculation.unitPrice, lineTotal: calculation.lineTotal }
+          : candidate,
+      ));
+    } catch (error) {
+      notify(String(error), "warning");
+    }
   }
   function openManage(p: Product) {
     setManage(p);
@@ -403,6 +440,7 @@ export function MainScreen() {
     cart,
     setCart,
     setSelected,
+    adjustCartLine,
     setCheckoutOpen,
     setQty,
     setSaleMode,
@@ -1227,8 +1265,12 @@ export function MainScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
-                  label="Complete sale"
+                  label={checkoutSubmitting ? "Processing sale…" : "Complete sale"}
+                  disabled={checkoutSubmitting}
                   onPress={async () => {
+                    if (checkoutLock.current) return;
+                    checkoutLock.current = true;
+                    setCheckoutSubmitting(true);
                     try {
                       const invoice = await completeSale(cart, Number(tender));
                       setCheckoutOpen(false);
@@ -1240,6 +1282,9 @@ export function MainScreen() {
                       );
                     } catch (e) {
                       notify(String(e), "error");
+                    } finally {
+                      checkoutLock.current = false;
+                      setCheckoutSubmitting(false);
                     }
                   }}
                 />

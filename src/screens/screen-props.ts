@@ -17,6 +17,7 @@ export interface ScreenViewModel {
   cart: CartLine[];
   setCart: Setter<CartLine[]>;
   setSelected: Setter<Product | null>;
+  adjustCartLine: (line: CartLine, direction: "increase" | "decrease") => void;
   setCheckoutOpen: Setter<boolean>;
   setQty: Setter<string>;
   setSaleMode: Setter<"KILO" | "SACK" | "PESO">;
