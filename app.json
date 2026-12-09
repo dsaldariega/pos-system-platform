@@ -1,1 +1,28 @@
-{"expo":{"name":"AgriVet POS","slug":"agrivet-pos","scheme":"agrivetpos","version":"1.0.0","orientation":"default","userInterfaceStyle":"light","newArchEnabled":true,"ios":{"supportsTablet":true,"bundleIdentifier":"com.dsaldariega.agrivetpos"},"android":{"package":"com.dsaldariega.agrivetpos","edgeToEdgeEnabled":true},"plugins":["expo-router","expo-sqlite",["expo-image-picker",{"photosPermission":"Allow AgriVet POS to select product photos."}]]}}
+{
+  "expo": {
+    "name": "AgriVet POS",
+    "slug": "agrivet-pos",
+    "scheme": "agrivetpos",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dsaldariega.agrivetpos"
+    },
+    "android": {
+      "package": "com.dsaldariega.agrivetpos"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow AgriVet POS to select product photos."
+        }
+      ]
+    ]
+  }
+}
