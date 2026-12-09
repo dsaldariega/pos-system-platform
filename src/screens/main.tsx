@@ -504,15 +504,15 @@ export function MainScreen() {
                   salesDelta === null
                     ? C.bg
                     : salesDelta >= 0
-                      ? "#DCFCE7"
-                      : "#FEE2E2",
+                      ? C.successBg
+                      : C.redBg,
                 borderWidth: 1,
                 borderColor:
                   salesDelta === null
                     ? C.border
                     : salesDelta >= 0
-                      ? "#86EFAC"
-                      : "#FCA5A5",
+                      ? C.success
+                      : C.red,
               }}
             >
               <Text
@@ -523,8 +523,8 @@ export function MainScreen() {
                     salesDelta === null
                       ? C.muted
                       : salesDelta >= 0
-                        ? "#15803D"
-                        : "#DC2626",
+                        ? C.success
+                        : C.red,
                 }}
               >
                 {salesDelta === null

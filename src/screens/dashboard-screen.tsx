@@ -91,7 +91,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                                     ? (stats.sealed + stats.low) /
                                         Math.max(1, items.length) >
                                       0.5
-                                      ? "#DC2626"
+                                      ? C.red
                                       : (stats.sealed + stats.low) /
                                             Math.max(1, items.length) >
                                           0.2
@@ -120,8 +120,8 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                                     card.comparison === null
                                       ? C.muted
                                       : card.comparison >= 0
-                                        ? "#15803D"
-                                        : "#DC2626",
+                                        ? C.success
+                                        : C.red,
                                 }}
                               >
                                 {card.comparison === null
@@ -229,12 +229,12 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                           color:
                             (stats.sealed + stats.low) / Math.max(1, items.length) >
                             0.5
-                              ? "#DC2626"
+                              ? C.red
                               : (stats.sealed + stats.low) /
                                     Math.max(1, items.length) >
                                   0.2
                                 ? "#B45309"
-                                : "#15803D",
+                                : C.success,
                         }}
                       >
                         {(stats.sealed + stats.low) / Math.max(1, items.length) >
@@ -284,7 +284,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                             style={{
                               fontSize: 10,
                               fontWeight: "900",
-                              color: p.stock_qty <= 0 ? "#DC2626" : "#B45309",
+                              color: p.stock_qty <= 0 ? C.red : "#B45309",
                             }}
                           >
                             {p.stock_qty <= 0
@@ -294,7 +294,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                         </View>
                       ))
                     ) : (
-                      <Text style={{ fontSize: 11, color: "#15803D" }}>
+                      <Text style={{ fontSize: 11, color: C.success }}>
                         All products are above their configured low-stock
                         thresholds.
                       </Text>
