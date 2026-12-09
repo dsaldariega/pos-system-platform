@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  FlatList,
   Image,
   Modal,
   Pressable,
@@ -34,12 +33,8 @@ import {
   Button,
   Input,
   Panel,
-  FilterDropdown,
   ToastNotification,
 } from "@/components/ui";
-import { ProductCard } from "@/components/product-card";
-import { SalesHistoryTable } from "@/components/sales-history-table";
-import { DataTable } from "@/components/data-table";
 import { PosScreen } from "@/screens/pos-screen";
 import { DashboardScreen } from "@/screens/dashboard-screen";
 import { InventoryScreen } from "@/screens/inventory-screen";
@@ -1354,7 +1349,7 @@ export function MainScreen() {
             }}
           >
             <View style={{ alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.18)", marginBottom: 4 }}>
-              <Text style={{ fontSize: 13, fontWeight: "900", letterSpacing: 0.4, color: "#FFFFFF" }}>AgriVet</Text>
+              <Text style={{ fontSize: 13, fontWeight: "900", letterSpacing: 0.4, color: "#FFFFFF" }}>Agrivet</Text>
             </View>
             {tabs.map((t) => (
               <Pressable
