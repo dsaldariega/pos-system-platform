@@ -72,7 +72,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                           <Text
                             style={{
                               color: C.muted,
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: "700",
                             }}
                           >

@@ -6,7 +6,7 @@ import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
 
 export function AuditScreen({ screenProps: p }: ScreenProps) {
-  const { C, audit, auditSearch, setAuditSearch, auditType, setAuditType, exportCsv } = p;
+  const { C, audit, auditSearch, setAuditSearch, auditType, setAuditType, exportCsv, width } = p;
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
                   <View
@@ -33,25 +33,27 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       onPress={() => exportCsv("audit")}
                     />
                   </View>
-                  <ScrollView horizontal style={{ height: 120, flexGrow: 0, flexShrink: 0 }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2, alignItems: "stretch" }}>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, width: "100%" }}>
                     {[
                       ["Total Audit Records", audit.length],
-                      ["Stocks Updates", audit.filter((a) => a.action_type === "STOCK_UPDATE").length],
+                      ["Stock Updates", audit.filter((a) => a.action_type === "STOCK_UPDATE").length],
                       ["Sales Transactions", audit.filter((a) => a.action_type === "SALE").length],
                       ["Price/Item Updates", audit.filter((a) => ["PRICE_UPDATE", "PRODUCT_EDIT"].includes(a.action_type)).length],
                     ].map(([label, value]) => (
-                      <SummaryCard key={String(label)} style={{ width: 156, minHeight: 112 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 9, color: C.muted }}>{label}</Text>
-                        <Text style={{ fontWeight: "900", fontSize: 18, color: C.text }}>{value}</Text>
-                      </SummaryCard>
+                      <View key={String(label)} style={{ flexBasis: width > 760 ? "23%" : "47%", flexGrow: 1, minWidth: width > 760 ? 135 : 120 }}>
+                        <SummaryCard style={{ minHeight: 104, width: "100%", justifyContent: "flex-start", gap: 12 }}>
+                          <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, fontWeight: "700", color: C.muted }}>{label}</Text>
+                          <Text style={{ fontWeight: "900", fontSize: 20, color: C.text }}>{value}</Text>
+                        </SummaryCard>
+                      </View>
                     ))}
-                  </ScrollView>
+                  </View>
                   <Panel style={{ flex: 1, minWidth: 0, width: "100%", alignSelf: "stretch" }}>
                     <View style={{ gap: 3 }}>
-                      <Text style={{ fontSize: 13, fontWeight: "900", color: C.text }}>
+                      <Text style={{ fontSize: 15, fontWeight: "900", color: C.text }}>
                         System Audit Trail
                       </Text>
-                      <Text style={{ fontSize: 10, color: C.muted }}>
+                      <Text style={{ fontSize: 12, color: C.muted }}>
                         Tracks sales, stock updates, price changes, and product edits.
                       </Text>
                     </View>
