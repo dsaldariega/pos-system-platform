@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -804,7 +806,7 @@ export function MainScreen() {
         animationType="fade"
         onRequestClose={() => setSelected(null)}
       >
-        <View
+        <KeyboardAvoidingView
           style={{
             flex: 1,
             justifyContent: modalCentered ? "center" : "flex-end",
@@ -812,21 +814,29 @@ export function MainScreen() {
             paddingVertical: modalCentered ? 18 : 0,
             backgroundColor: "#0007",
           }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={safe.top}
         >
           <View
             style={{
               backgroundColor: C.white,
               width: "100%",
               maxWidth: 560,
-              maxHeight: "94%",
+              maxHeight: "100%",
               alignSelf: "center",
-              padding: 20,
               borderRadius: modalCentered ? 20 : 0,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
-              gap: 12,
+              overflow: "hidden",
             }}
           >
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerStyle={{ padding: 20, gap: 12 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              showsVerticalScrollIndicator={false}
+            >
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Text style={{ fontSize: 15, fontWeight: "900", color: C.text }}>{selected?.name}</Text>
               <Pressable onPress={() => setSelected(null)} hitSlop={10}><Text style={{ fontSize: 20, color: C.muted }}>×</Text></Pressable>
@@ -913,8 +923,9 @@ export function MainScreen() {
                 <Button label="Add to Order" disabled={!calculatorPreview || calculatorPreview.lineTotal <= 0 || calculatorExceedsStock} onPress={addLine} />
               </View>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
