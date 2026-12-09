@@ -106,7 +106,7 @@ export async function adjustStock(productId:number,mode:'SET'|'ADD'|'DEDUCT',amo
     resultingStock=mode==='SET'?amount:mode==='ADD'?p.stock_qty+amount:p.stock_qty-amount;
     if(resultingStock<0)throw Error('Cannot deduct more stock than is currently available.');
     await d.runAsync('UPDATE products SET stock_qty=?,updated_at=CURRENT_TIMESTAMP WHERE id=?',[resultingStock,productId]);
-    await d.runAsync('INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?)',['STOCK_UPDATE',productId,p.name,kg(p.stock_qty),kg(resultingStock),(mode==='ADD'?'+':'-')+amount.toFixed(2)+' kg',reason.trim()]);
+    await d.runAsync('INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?)',['STOCK_UPDATE',productId,p.name,kg(p.stock_qty),kg(resultingStock),(resultingStock-p.stock_qty>=0?'+':'')+(resultingStock-p.stock_qty).toFixed(2)+' kg',reason.trim()]);
   });
   return resultingStock;
 }
