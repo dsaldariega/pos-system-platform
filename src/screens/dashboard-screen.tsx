@@ -74,6 +74,8 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                               color: C.muted,
                               fontSize: 12,
                               fontWeight: "700",
+                              lineHeight: 16,
+                              minHeight: 32,
                             }}
                           >
                             {card.label}

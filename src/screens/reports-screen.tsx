@@ -33,7 +33,7 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
                       >
                         <SummaryCard
                         >
-                          <Text style={{ fontSize: 12, color: C.muted }}>
+                          <Text style={{ fontSize: 12, lineHeight: 16, minHeight: 32, color: C.muted }}>
                             {card.label}
                           </Text>
                           <Text

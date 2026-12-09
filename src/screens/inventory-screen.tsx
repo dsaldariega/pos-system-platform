@@ -2,7 +2,7 @@ import React from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import type { Product, SortOption } from "@/types";
 
-import { Button, Input, FilterDropdown } from "@/components/ui";
+import { Button, Input, FilterDropdown, TablePanel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -21,20 +21,12 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                       Manage product details, pricing, and available stock.
                     </Text>
                   </View>
-                  <Input
-                    value={invSearch}
-                    onChangeText={setInvSearch}
-                    placeholder="Search products…"
-                  />
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap",
-                      zIndex: 8,
-                    }}
-                  >
+                  <TablePanel
+                    style={{ flex: 1, minHeight: 0 }}
+                    title="Inventory Records"
+                    description="Search, filter, sort, and manage your product catalog."
+                    search={<Input value={invSearch} onChangeText={setInvSearch} placeholder="Search products…" />}
+                    filters={<>
                     <FilterDropdown
                       label="Filters"
                       value={
@@ -65,12 +57,13 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                       }))}
                       onSelect={(v) => setSort(v as SortOption)}
                     />
+                    </>}
+                    actions={<>
                     <View
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 6,
-                        marginLeft: "auto",
                       }}
                     >
                       <Button
@@ -86,7 +79,8 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                         onPress={() => exportCsv("inventory")}
                       />
                     </View>
-                  </View>
+                    </>}
+                  >
                   <ScrollView style={{ flex: 1 }} nestedScrollEnabled>
                     <DataTable
                       rows={sortProducts(
@@ -281,6 +275,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                       ]}
                     />
                   </ScrollView>
+                  </TablePanel>
                 </View>
   );
 }

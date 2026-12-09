@@ -1,6 +1,6 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { Button, Input, FilterDropdown, SummaryCard, Panel } from "@/components/ui";
+import { Button, Input, FilterDropdown, SummaryCard, TablePanel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -26,12 +26,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                         A traceable history of inventory and sales activity.
                       </Text>
                     </View>
-                    <Button
-                      label="↑ Export CSV"
-                      compact
-                      tone="export"
-                      onPress={() => exportCsv("audit")}
-                    />
+
                   </View>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, width: "100%" }}>
                     {[
@@ -41,29 +36,20 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       ["Price/Item Updates", audit.filter((a) => ["PRICE_UPDATE", "PRODUCT_EDIT"].includes(a.action_type)).length],
                     ].map(([label, value]) => (
                       <View key={String(label)} style={{ flexBasis: width > 760 ? "23%" : "47%", flexGrow: 1, minWidth: width > 760 ? 135 : 120 }}>
-                        <SummaryCard style={{ minHeight: 104, width: "100%", justifyContent: "flex-start", gap: 12 }}>
-                          <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, fontWeight: "700", color: C.muted }}>{label}</Text>
+                        <SummaryCard style={{ minHeight: 104, width: "100%", justifyContent: "flex-start", gap: 8 }}>
+                          <Text numberOfLines={2} style={{ fontSize: 12, lineHeight: 16, minHeight: 32, fontWeight: "700", color: C.muted }}>{label}</Text>
                           <Text style={{ fontWeight: "900", fontSize: 20, color: C.text }}>{value}</Text>
                         </SummaryCard>
                       </View>
                     ))}
                   </View>
-                  <Panel style={{ flex: 1, minWidth: 0, width: "100%", alignSelf: "stretch" }}>
-                    <View style={{ gap: 3 }}>
-                      <Text style={{ fontSize: 15, fontWeight: "900", color: C.text }}>
-                        System Audit Trail
-                      </Text>
-                      <Text style={{ fontSize: 12, color: C.muted }}>
-                        Tracks sales, stock updates, price changes, and product edits.
-                      </Text>
-                    </View>
-                                      <Input
-                    value={auditSearch}
-                    onChangeText={setAuditSearch}
-                    placeholder="Search activity…"
-                  />
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, zIndex: 8 }}>
-                      <FilterDropdown
+                  <TablePanel
+                    style={{ flex: 1, minHeight: 0 }}
+                    title="System Audit Trail"
+                    description="Tracks sales, stock updates, price changes, and product edits."
+                    actions={<Button label="↑ Export CSV" compact tone="export" onPress={() => exportCsv("audit")} />}
+                    search={<Input value={auditSearch} onChangeText={setAuditSearch} placeholder="Search activity…" />}
+                    filters={<FilterDropdown
                         label="Filters"
                         value={
                           ([
@@ -84,8 +70,8 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                           { label: "Imports", value: "CSV_IMPORT" },
                         ]}
                         onSelect={setAuditType}
-                      />
-                    </View>
+                      />}
+                  >
                   <DataTable
                     rows={audit.filter(
                       (a) =>
@@ -190,7 +176,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       },
                     ]}
                   />
-                  </Panel>
+                  </TablePanel>
                 </View>
   );
 }
