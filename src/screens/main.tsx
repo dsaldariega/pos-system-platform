@@ -164,7 +164,6 @@ export function MainScreen() {
       return null;
     }
   }, [selected, qty, mode]);
-  const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
   const calculatorPresets = mode === "KILO" ? ["0.25", "0.5", "0.75", "1", "2", "5"] : mode === "SACK" ? ["1", "2", "3", "5"] : ["20", "50", "100", "200"];
 
   const stockAlerts = items
@@ -179,6 +178,7 @@ export function MainScreen() {
     cart
       .filter((l) => l.product.id === p.id)
       .reduce((n, l) => n + l.quantityKg, 0);
+  const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
   function addLine() {
     if (!selected) return;
     let calc;
