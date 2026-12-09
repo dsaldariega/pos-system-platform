@@ -156,6 +156,17 @@ export function MainScreen() {
     [items, category, subcategory, search, sort],
   );
   const total = cart.reduce((n, l) => n + l.lineTotal, 0);
+  const calculatorPreview = useMemo(() => {
+    if (!selected) return null;
+    try {
+      return calculateSale(Number(qty), mode, selected.price_per_kg, selected.sack_kg, selected.sack_price);
+    } catch {
+      return null;
+    }
+  }, [selected, qty, mode]);
+  const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
+  const calculatorPresets = mode === "KILO" ? ["0.25", "0.5", "0.75", "1", "2", "5"] : mode === "SACK" ? ["1", "2", "3", "5"] : ["20", "50", "100", "200"];
+
   const stockAlerts = items
     .filter((p) => p.stock_qty <= 0 || p.stock_qty <= p.low_stock_threshold)
     .sort((a, b) => a.stock_qty - b.stock_qty);
@@ -2533,17 +2544,21 @@ export function MainScreen() {
               gap: 12,
             }}
           >
-            <Text style={{ fontSize: 20, fontWeight: "900", color: C.text }}>
-              {selected?.name}
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ fontSize: 15, fontWeight: "900", color: C.text }}>{selected?.name}</Text>
+              <Pressable onPress={() => setSelected(null)} hitSlop={10}><Text style={{ fontSize: 20, color: C.muted }}>×</Text></Pressable>
+            </View>
+            <Text style={{ fontSize: 11, color: C.muted }}>
+              Price per Kilo: {money(selected?.price_per_kg || 0)}/kg  |  Sack ({selected?.sack_kg || 0}kg): {money(selected?.sack_price || 0)}
             </Text>
-            <Text style={{ color: C.muted }}>
-              Available {selected ? remaining(selected).toFixed(2) : "0"} kg
+            <Text style={{ fontSize: 11, fontWeight: "700", color: C.greenMid }}>
+              Available Stock: {selected ? remaining(selected).toFixed(2) : "0"} kg
             </Text>
             <View style={{ flexDirection: "row", gap: 7 }}>
               {(["KILO", "SACK", "PESO"] as const).map((m) => (
                 <View key={m} style={{ flex: 1 }}>
                   <Button
-                    label={m}
+                    label={m === "KILO" ? "By Kilo (kg)" : m === "SACK" ? "By Sack" : "By Peso (₱)"}
                     disabled={m === "PESO" && !selected?.allow_peso_sale}
                     secondary={mode !== m}
                     onPress={() => {
@@ -2554,44 +2569,44 @@ export function MainScreen() {
                 </View>
               ))}
             </View>
-            <Input
-              value={qty}
-              onChangeText={(v) =>
-                setQty(
-                  v.replace(/[^0-9.]/g, "").replace(/^0+(?=\d)/, "") || "0",
-                )
-              }
-              keyboardType="decimal-pad"
-              autoFocus
-              onSubmitEditing={addLine}
-            />
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {["1", "5", "10", "25"].map((v) => (
-                <View key={v} style={{ flex: 1 }}>
-                  <Button label={v} secondary onPress={() => setQty(v)} />
-                </View>
-              ))}
+            <View style={{ gap: 4 }}>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: C.muted }}>
+                {mode === "KILO" ? "Type Quantity Directly (kg):" : mode === "SACK" ? "Type Number of Sacks Directly:" : "Type Peso Amount Directly (₱):"}
+              </Text>
+              <Input
+                value={qty}
+                onChangeText={(v) => setQty(v.replace(/[^0-9.]/g, "").replace(/^0+(?=\d)/, "") || "0")}
+                keyboardType="decimal-pad"
+                autoFocus
+                onSubmitEditing={addLine}
+                placeholder="Type number or use keypad..."
+              />
+            </View>
+            {calculatorPreview && (
+              <View style={{ padding: 9, borderRadius: 10, borderWidth: 2, borderColor: calculatorExceedsStock ? C.red : C.greenMid, backgroundColor: C.bg, alignItems: "center", gap: 3 }}>
+                <Text style={{ fontSize: 23, fontWeight: "900", color: C.text }}>
+                  {mode === "PESO" ? money(Number(qty) || 0) : mode === "KILO" ? (Number(qty) || 0) + " kg" : (Number(qty) || 0) + " sack(s)"}
+                </Text>
+                <Text style={{ fontSize: 12, color: C.muted, fontWeight: "600" }}>
+                  {calculatorPreview.quantityKg.toFixed(3)} kg → {money(calculatorPreview.lineTotal)}
+                </Text>
+              </View>
+            )}
+            {calculatorExceedsStock && (
+              <Text style={{ padding: 8, borderRadius: 8, backgroundColor: C.redBg, color: C.red, fontSize: 11, fontWeight: "800", textAlign: "center" }}>
+                Error: {calculatorPreview?.quantityKg.toFixed(3)} kg exceeds available stock ({remaining(selected!).toFixed(2)} kg)!
+              </Text>
+            )}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 5 }}>
+              {calculatorPresets.map((v) => <Button key={v} label={v} compact secondary onPress={() => setQty(v)} />)}
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"].map(
-                (v) => (
-                  <View key={v} style={{ width: "31%" }}>
-                    <Button
-                      label={v}
-                      secondary
-                      onPress={() =>
-                        setQty((old) =>
-                          v === "⌫"
-                            ? old.slice(0, -1) || "0"
-                            : old === "0" && v !== "."
-                              ? v
-                              : old + v,
-                        )
-                      }
-                    />
-                  </View>
-                ),
-              )}
+              {["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "⌫"].map((v) => (
+                <View key={v} style={{ width: "31%" }}>
+                  <Button label={v} secondary onPress={() => setQty((old) => v === "⌫" ? old.slice(0, -1) || "0" : old === "0" && v !== "." ? v : old + v)} />
+                </View>
+              ))}
+              <View style={{ width: "100%" }}><Button label="Clear Calculator" secondary onPress={() => setQty("0")} /></View>
             </View>
             <Text style={{ fontWeight: "800", color: C.green }}>
               {selected?.sack_kg || 50} kg per sack · Total{" "}
@@ -2615,7 +2630,7 @@ export function MainScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Button label="Add" onPress={addLine} />
+                <Button label="Add to Order" disabled={!calculatorPreview || calculatorPreview.lineTotal <= 0 || calculatorExceedsStock} onPress={addLine} />
               </View>
             </View>
           </View>
