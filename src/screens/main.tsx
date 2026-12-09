@@ -1122,7 +1122,7 @@ export function MainScreen() {
                 color: C.text,
               }}
             >
-              {({ POS: "AgriVet POS — Touch Counter", Dashboard: "AgriVet POS — Owner Dashboard", Inventory: "AgriVet POS — Inventory & Stock Manager", Reports: "AgriVet POS — Sales Reports & History", Audit: "AgriVet POS — System Audit Log" } as Record<Tab, string>)[tab]}
+              {({ POS: "POS — Touch Counter", Dashboard: "Owner Dashboard", Inventory: "Inventory & Stock Manager", Reports: "Sales Reports & History", Audit: "System Audit Log" } as Record<Tab, string>)[tab]}
             </Text>
           </View>
           <View
