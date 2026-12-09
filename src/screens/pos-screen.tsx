@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import type { SortOption } from "@/types";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
 type ScreenProps = { screenProps: any };
