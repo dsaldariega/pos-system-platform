@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgriVet POS, Inventory & Audit Log — v8</title>
+<style>
+  :root {
+    --primary: #1B4332;
+    --primary-mid: #2D6A4F;
+    --primary-light: #D8F3DC;
+    --bg: #F5F5F0;
+    --surface: #FFFFFF;
+    --surface-alt: #FAFBF8;
+    --border: #E2E4DC;
+    --text: #1E2420;
+    --muted: #647068;
+    --amber: #D97706;
+    --amber-bg: #FEF3C7;
+    --red: #DC2626;
+    --red-bg: #FEE2E2;
+    --green: #15803D;
+    --green-bg: #DCFCE7;
+    --blue: #0369A1;
+    --blue-bg: #E0F2FE;
+    --radius: 10px;
+  }
+
+  [data-accent="ocean"] { --primary: #0F3D5E; --primary-mid: #1D6FA5; --primary-light: #DCEEFB; }
+  [data-accent="terracotta"] { --primary: #7C2D12; --primary-mid: #B45309; --primary-light: #FEF3C7; }
+  [data-accent="plum"] { --primary: #4C1D95; --primary-mid: #6D28D9; --primary-light: #EDE9FE; }
+
+  [data-mode="dark"] {
+    --bg: #121513;
+    --surface: #1B201D;
+    --surface-alt: #222824;
+    --border: #2E3631;
+    --text: #F1F5F2;
+    --muted: #9BA69F;
+    --amber: #FBBF24;
+    --amber-bg: rgba(217, 119, 6, 0.22);
+    --red: #F87171;
+    --red-bg: rgba(220, 38, 38, 0.24);
+    --green: #4ADE80;
+    --green-bg: rgba(21, 128, 61, 0.24);
+    --blue: #38BDF8;
+    --blue-bg: rgba(3, 105, 161, 0.24);
+  }
+  [data-mode="dark"][data-accent="forest"] { --primary-light: rgba(45, 106, 79, 0.28); }
+  [data-mode="dark"][data-accent="ocean"] { --primary-light: rgba(29, 111, 165, 0.28); }
+  [data-mode="dark"][data-accent="terracotta"] { --primary-light: rgba(180, 83, 9, 0.28); }
+  [data-mode="dark"][data-accent="plum"] { --primary-light: rgba(109, 40, 217, 0.28); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.2s, color 0.2s; }
+
+  .app-shell { display: flex; flex: 1; height: 100%; overflow: hidden; }
+  .nav-rail {
+    width: clamp(64px, 5.5vw, 80px);
+    background: var(--primary); color: #fff;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 4px; gap: 6px; flex-shrink: 0;
+  }
+  .brand-badge {
+    font-weight: 800; font-size: 13px; letter-spacing: 0.4px;
+    padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.18);
+    margin-bottom: 4px; text-align: center; width: 100%;
+  }
+  .nav-btn {
+    width: 100%; padding: 9px 2px; border: none; border-radius: 8px;
+    background: transparent; color: rgba(255,255,255,0.75);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    cursor: pointer; font-size: 10px; font-weight: 600; transition: 0.15s;
+  }
+  .nav-btn:hover, .nav-btn.active { background: var(--primary-mid); color: #fff; }
+  .nav-btn svg { width: 20px; height: 20px; }
+
+  .workspace { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar {
+    min-height: 50px; background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 6px 14px; display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .topbar h1 { font-size: clamp(14px, 1.35vw, 17px); font-weight: 700; }
+
+  .sales-indicator {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 800;
+    border: 1px solid var(--border); background: var(--surface-alt); font-variant-numeric: tabular-nums;
+  }
+  .sales-indicator.up { color: var(--green); background: var(--green-bg); border-color: var(--green); }
+  .sales-indicator.down { color: var(--red); background: var(--red-bg); border-color: var(--red); }
+
+  .dropdown-wrap { position: relative; }
+  .alert-dd-btn {
+    padding: 5px 11px; border-radius: 99px; border: 1px solid var(--amber);
+    background: var(--amber-bg); color: var(--amber); font-size: 12px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .dropdown-menu {
+    position: absolute; right: 0; top: 36px; width: 310px; max-height: 340px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.22); z-index: 60; display: none; padding: 10px;
+  }
+  .dropdown-menu.open { display: block; }
+  .dd-section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; margin: 4px 0 6px; letter-spacing: 0.4px; }
+  .dd-item {
+    padding: 7px 9px; border-radius: 8px; font-size: 12px; margin-bottom: 5px;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .dd-item.zero { background: var(--red-bg); color: var(--red); font-weight: 700; }
+  .dd-item.low { background: var(--amber-bg); color: var(--amber); font-weight: 700; }
+
+  .theme-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .swatch-btn {
+    width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border); cursor: pointer; transition: transform 0.12s;
+  }
+  .swatch-btn.active { transform: scale(1.18); box-shadow: 0 0 0 2px var(--text); }
+  .mode-toggle-btn {
+    padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--surface-alt); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+
+  .view { display: none; flex: 1; overflow: hidden; }
+  .view.active { display: flex; }
+
+  .pos-left { flex: 1; display: flex; flex-direction: column; padding: 10px 12px; gap: 8px; overflow: hidden; }
+
+  .filter-bar-row {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; flex-shrink: 0;
+  }
+  .sort-wrap {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sort-label {
+    font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap;
+  }
+  .sort-select {
+    height: 34px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); padding: 0 10px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .calc-direct-input {
+    width: 100%; height: 42px; border-radius: 8px; border: 1.5px solid var(--primary-mid);
+    background: var(--surface); color: var(--text); padding: 0 12px;
+    font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .calc-direct-input:focus {
+    outline: 2px solid var(--primary-light);
+  }
+
+  .search-bar input {
+    width: 100%; height: 38px; border-radius: 8px; border: 1px solid var(--border);
+    padding: 0 12px; font-size: 13px; background: var(--surface); color: var(--text);
+  }
+  .cat-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; }
+  .cat-chip {
+    padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .cat-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .subcat-tabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; min-height: 28px; }
+  .subcat-chip {
+    padding: 4px 10px; border-radius: 7px; border: 1px dashed var(--border);
+    background: var(--surface-alt); color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .subcat-chip.active { background: var(--primary-light); border-style: solid; border-color: var(--primary-mid); color: var(--text); }
+
+  .product-grid {
+    flex: 1; overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(145px, 1fr));
+    gap: 8px; align-content: start;
+  }
+  @media (max-width: 1240px) { .product-grid { grid-template-columns: repeat(4, minmax(140px, 1fr)); } }
+  @media (max-width: 960px) { .product-grid { grid-template-columns: repeat(3, minmax(130px, 1fr)); } }
+  @media (max-width: 640px) { .product-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); } }
+
+  .prod-tile {
+    position: relative;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 9px; display: flex; flex-direction: row; justify-content: space-between; align-items: stretch;
+    gap: 7px; cursor: pointer; transition: 0.12s; min-height: 98px; overflow: hidden;
+  }
+  .prod-tile:hover { border-color: var(--primary-mid); transform: translateY(-1px); }
+  .prod-info {
+    flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
+  }
+  .prod-thumb-wrap {
+    width: 48px; height: 48px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface-alt); flex-shrink: 0; align-self: center;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .prod-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .prod-na-placeholder {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: repeating-linear-gradient(-45deg, var(--surface-alt), var(--surface-alt) 4px, var(--border) 4px, var(--border) 8px);
+    color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+  }
+
+  .prod-tile.sealed-card {
+    filter: grayscale(0.95) saturate(0.2);
+    border: 1.5px dashed #9CA3AF;
+    cursor: not-allowed;
+    pointer-events: none;
+    user-select: none;
+  }
+  .prod-tile.sealed-card:hover { transform: none; }
+  .sealed-overlay {
+    position: absolute; inset: 0;
+    background: rgba(24, 28, 26, 0.48);
+    backdrop-filter: blur(1px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 4;
+  }
+  .sealed-badge {
+    background: #18181B; color: #FCA5A5; border: 1px solid #EF4444;
+    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800;
+    letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    text-transform: uppercase;
+  }
+
+  .prod-cat-tag { font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prod-name { font-size: 11.5px; font-weight: 700; line-height: 1.2; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .prod-stock { font-size: 9.5px; color: var(--muted); background: var(--surface-alt); padding: 1.5px 5px; border-radius: 4px; width: fit-content; font-weight: 600; }
+  .prod-stock.low { background: var(--amber-bg); color: var(--amber); font-weight: 700; }
+  .prod-stock.zero { background: var(--red-bg); color: var(--red); font-weight: 800; }
+  .prod-price { font-size: 12.5px; font-weight: 800; color: var(--primary-mid); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  [data-mode="dark"] .prod-price { color: #6EE7B7; }
+  [data-mode="dark"][data-accent="ocean"] .prod-price { color: #7DD3FC; }
+  [data-mode="dark"][data-accent="terracotta"] .prod-price { color: #FCD34D; }
+  [data-mode="dark"][data-accent="plum"] .prod-price { color: #C4B5FD; }
+  .prod-subprice { font-size: 9.5px; color: var(--muted); font-weight: 500; }
+
+  .pos-right {
+    width: clamp(245px, 24vw, 305px);
+    background: var(--surface); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .cart-header { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .cart-header h2 { font-size: 14px; }
+  .clear-btn { background: none; border: none; color: var(--red); font-size: 11px; font-weight: 700; cursor: pointer; }
+  .cart-items { flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .cart-row {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; background: var(--surface-alt);
+  }
+  .cart-row-title { font-size: 12px; font-weight: 700; }
+  .cart-row-meta { font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .cart-row-price { font-weight: 800; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+  .remove-item { color: var(--red); background: none; border: none; font-size: 16px; cursor: pointer; padding: 0 2px; }
+
+  .cart-footer { padding: 10px 12px; border-top: 1px solid var(--border); background: var(--surface-alt); display: flex; flex-direction: column; gap: 8px; }
+  .summary-line { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .summary-total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; color: var(--text); padding-top: 4px; border-top: 1px dashed var(--border); }
+  .charge-btn {
+    height: 44px; border: none; border-radius: 9px;
+    background: var(--primary-mid); color: #fff; font-size: 14px; font-weight: 800;
+    cursor: pointer; transition: 0.15s;
+  }
+  .charge-btn:hover { background: var(--primary); }
+  .charge-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .page-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+  .kpi-val { font-size: 22px; font-weight: 800; margin: 5px 0 3px; font-variant-numeric: tabular-nums; }
+  .kpi-val.up { color: var(--green); }
+  .kpi-val.down { color: var(--red); }
+  .kpi-sub { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+  .card-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; overflow-x: auto; }
+  .card-header-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .action-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn-outline {
+    padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-alt); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn-solid-sm {
+    padding: 7px 12px; border-radius: 8px; border: none;
+    background: var(--primary-mid); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn-edit-sm {
+    padding: 5px 9px; border-radius: 6px; border: 1px solid var(--primary-mid);
+    background: var(--primary-light); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .btn-stock-quick {
+    padding: 5px 9px; border-radius: 6px; border: 1px solid var(--blue);
+    background: var(--blue-bg); color: var(--blue); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+
+  .filter-select, .filter-input {
+    height: 34px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-alt); color: var(--text); padding: 0 10px; font-size: 12px; font-weight: 600;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; padding: 9px 8px; border-bottom: 2px solid var(--border); color: var(--muted); font-size: 11px; }
+  td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .badge { padding: 3px 8px; border-radius: 99px; font-size: 10px; font-weight: 700; display: inline-block; }
+  .badge-ok { background: var(--primary-light); color: var(--primary-mid); }
+  [data-mode="dark"] .badge-ok { color: #A7F3D0; }
+  .badge-warn { background: var(--amber-bg); color: var(--amber); }
+  .badge-zero { background: var(--red-bg); color: var(--red); font-weight: 800; }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); font-weight: 700; }
+
+  .inv-thumb {
+    width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--border);
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background: var(--surface-alt); font-size: 9px; font-weight: 800; color: var(--muted);
+  }
+  .inv-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+  .bar-label { width: 135px; font-weight: 600; }
+  .bar-track { flex: 1; height: 12px; background: var(--surface-alt); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; background: var(--primary-mid); border-radius: 99px; transition: width 0.3s ease; }
+  .bar-val { width: 95px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6);
+    display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 14px; width: min(460px, 95vw); max-height: 94dvh; overflow-y: auto;
+    padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+  }
+  .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: var(--surface-alt); padding: 3px; border-radius: 9px; border: 1px solid var(--border); }
+  .mode-tab { padding: 7px 5px; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer; }
+  .mode-tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+  .display-box {
+    background: var(--surface-alt); border: 2px solid var(--primary-mid); border-radius: 10px;
+    padding: 9px; text-align: center;
+  }
+  .display-box.error { border-color: var(--red); background: var(--red-bg); }
+  .display-main { font-size: 25px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .display-sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-weight: 600; }
+  .error-banner {
+    background: var(--red-bg); color: var(--red); border: 1px solid var(--red);
+    padding: 7px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; display: none; text-align: center;
+  }
+  .error-banner.show { display: block; }
+  .preset-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .preset-btn {
+    padding: 5px 10px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--surface-alt); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .preset-btn:hover { border-color: var(--primary-mid); background: var(--primary-light); }
+  .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .key-btn {
+    height: 42px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-alt); color: var(--text); font-size: 17px; font-weight: 700; cursor: pointer;
+  }
+  .key-btn.clear-key {
+    background: var(--red-bg); color: var(--red); border-color: var(--red); font-size: 13px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .form-input {
+    width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-alt); color: var(--text); padding: 0 11px; font-size: 14px; font-weight: 600;
+  }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+  .btn-secondary { height: 42px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); font-weight: 700; cursor: pointer; }
+  .btn-primary { height: 42px; border-radius: 9px; border: none; background: var(--primary-mid); color: #fff; font-weight: 700; cursor: pointer; }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .toast-container {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 100; display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .toast {
+    background: #18181B; color: #FFFFFF; padding: 10px 18px; border-radius: 99px;
+    font-size: 12px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .toast.error { background: var(--red); }
+  .toast.success { background: var(--primary); }
+
+  @media (max-width: 760px) {
+    .app-shell { flex-direction: column-reverse; }
+    .nav-rail { width: 100%; height: 56px; flex-direction: row; justify-content: space-around; padding: 4px; }
+    .brand-badge { display: none; }
+    .view.active { flex-direction: column; }
+    .pos-right { width: 100%; height: 40%; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body data-accent="forest" data-mode="light">
+
+<div class="app-shell">
+  <nav class="nav-rail">
+    <div class="brand-badge">AgriVet</div>
+    <button class="nav-btn active" onclick="switchView('pos', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      POS
+    </button>
+    <button class="nav-btn" onclick="switchView('dashboard', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" onclick="switchView('inventory', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+      Inventory
+    </button>
+    <button class="nav-btn" onclick="switchView('reports', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+      Reports
+    </button>
+    <button class="nav-btn" onclick="switchView('audit', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
+      Audit Log
+    </button>
+  </nav>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 id="viewTitle">AgriVet POS — Touch Counter</h1>
+        <div class="sales-indicator" id="topSalesIndicator">
+          <span>Today's Sales:</span>
+          <strong id="topSalesVal">₱1,610.00</strong>
+          <span id="topSalesDelta"></span>
+        </div>
+        <div class="dropdown-wrap">
+          <button class="alert-dd-btn" onclick="toggleAlertsDropdown(event)">
+            <span>🔔 Stock Alerts</span>
+            <span id="alertBadgeCount">(4)</span>
+            <span>▾</span>
+          </button>
+          <div class="dropdown-menu" id="alertsDropdown"></div>
+        </div>
+      </div>
+
+      <div class="theme-controls">
+        <span style="font-size:11px; color:var(--muted); font-weight:700;">Theme:</span>
+        <button class="swatch-btn active" style="background:#2D6A4F;" title="Agrivet Forest" onclick="setAccent('forest', this)"></button>
+        <button class="swatch-btn" style="background:#1D6FA5;" title="Ocean Blue" onclick="setAccent('ocean', this)"></button>
+        <button class="swatch-btn" style="background:#B45309;" title="Harvest Amber" onclick="setAccent('terracotta', this)"></button>
+        <button class="swatch-btn" style="background:#6D28D9;" title="Royal Plum" onclick="setAccent('plum', this)"></button>
+        <button class="mode-toggle-btn" id="darkModeBtn" onclick="toggleDarkMode()">🌙 Dark Mode</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: POS REGISTER -->
+    <section id="view-pos" class="view active">
+      <div class="pos-left">
+        <div class="search-bar">
+          <input type="text" id="searchInput" placeholder="Search Cat Food, Chicken Feeds, Dog Food, SKU..." oninput="renderProducts()" />
+        </div>
+        <div class="cat-tabs" id="catTabs"></div>
+        <div class="filter-bar-row">
+          <div class="subcat-tabs" id="subcatTabs" style="flex:1;"></div>
+          <div class="sort-wrap">
+            <span class="sort-label">Sort by:</span>
+            <select id="posSortSelect" class="sort-select" onchange="selectedSort = this.value; renderProducts();">
+              <option value="name_asc">Name (A → Z)</option>
+              <option value="name_desc">Name (Z → A)</option>
+              <option value="price_asc">Price (Low → High)</option>
+              <option value="price_desc">Price (High → Low)</option>
+              <option value="stock_desc">Stock (High → Low)</option>
+              <option value="stock_asc">Stock (Low → High)</option>
+              <option value="available_first">Available First (Sealed Last)</option>
+            </select>
+          </div>
+        </div>
+        <div class="product-grid" id="productGrid"></div>
+      </div>
+
+      <aside class="pos-right">
+        <div class="cart-header">
+          <h2>Current Order (<span id="cartCount">0</span>)</h2>
+          <button class="clear-btn" onclick="clearCart()">Clear</button>
+        </div>
+        <div class="cart-items" id="cartItems">
+          <p style="color:var(--muted); font-size:12px; text-align:center; margin-top:30px;">Tap a product tile to add or weigh.</p>
+        </div>
+        <div class="cart-footer">
+          <div class="summary-line"><span>Subtotal</span><span id="subtotalText">₱0.00</span></div>
+          <div class="summary-total"><span>Total Due</span><span id="totalText">₱0.00</span></div>
+          <button class="charge-btn" id="chargeBtn" disabled onclick="openCheckoutModal()">Checkout (₱0.00)</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- VIEW 2: OWNER DASHBOARD -->
+    <section id="view-dashboard" class="view">
+      <div class="page-scroll">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Today's Sales (vs Yesterday ₱2,000)</div>
+            <div class="kpi-val" id="dashSales">₱1,610.00</div>
+            <div class="kpi-sub" id="dashSalesCompare">Lower than yesterday</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Completed Transactions</div>
+            <div class="kpi-val" id="dashTxCount">1</div>
+            <div class="kpi-sub">Recorded in Audit & Sales</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Sealed / Out of Stock (0 kg)</div>
+            <div class="kpi-val down" id="dashZeroCount">1 Item</div>
+            <div class="kpi-sub">Locked on POS screen</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Low Stock Warning</div>
+            <div class="kpi-val" style="color:var(--amber)" id="dashLowCount">3 Items</div>
+            <div class="kpi-sub">Needs restock soon</div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <div class="card-header-row">
+            <h3>Sales History Summary (Per Purchase)</h3>
+            <div class="action-group">
+              <button class="btn-outline" onclick="document.querySelectorAll('.nav-btn')[4].click()">View Full Audit Log →</button>
+              <button class="btn-outline" onclick="document.querySelectorAll('.nav-btn')[3].click()">Open Sales Report →</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Invoice #</th><th>Date & Time</th><th>Items Sold</th><th>Total</th></tr></thead>
+            <tbody id="dashSalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: INVENTORY & STOCK MANAGEMENT -->
+    <section id="view-inventory" class="view">
+      <div class="page-scroll">
+        <div class="card-box">
+          <div class="card-header-row">
+            <div>
+              <h3>Inventory & Stock Management (A–Z)</h3>
+              <p style="font-size:11px; color:var(--muted); margin-top:2px;">Use <strong>+ Update Stock</strong> for quick restocks/adjustments or <strong>✏️ Edit</strong> for price, name & image. Every change is recorded in the <strong>Audit Log</strong>.</p>
+            </div>
+            <div class="action-group">
+              <input type="text" id="invSearchInput" class="filter-input" placeholder="Filter inventory..." oninput="renderInventoryTable()" />
+              <select id="invSortSelect" class="sort-select" onchange="renderInventoryTable()">
+                <option value="name_asc">Name (A → Z)</option>
+                <option value="name_desc">Name (Z → A)</option>
+                <option value="price_asc">Price (Low → High)</option>
+                <option value="price_desc">Price (High → Low)</option>
+                <option value="stock_desc">Stock (High → Low)</option>
+                <option value="stock_asc">Stock (Low → High)</option>
+                <option value="available_first">Available First (Sealed Last)</option>
+              </select>
+              <button class="btn-outline" onclick="exportInventoryCSV()">⬇ Export CSV</button>
+              <button class="btn-solid-sm" onclick="document.getElementById('csvFileInput').click()">⬆ Import CSV</button>
+              <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="importInventoryCSV(event)" />
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Image</th><th>SKU</th><th>Item Name (A–Z)</th><th>Category / Subcategory</th><th>Price / kg</th><th>Stock Remaining</th><th>Status</th><th>Manage</th></tr></thead>
+            <tbody id="inventoryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: SALES REPORTS PAGE -->
+    <section id="view-reports" class="view">
+      <div class="page-scroll">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Today's Total Sales</div>
+            <div class="kpi-val" id="repTotalRevenue">₱1,610.00</div>
+            <div class="kpi-sub" id="repYesterdayNote">Yesterday: ₱2,000.00</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Purchases</div>
+            <div class="kpi-val" id="repTotalTx">1</div>
+            <div class="kpi-sub" id="repAvgOrder">Avg: ₱1,610.00</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Catalog Items</div>
+            <div class="kpi-val" id="repCatalogCount">60</div>
+            <div class="kpi-sub">Sorted A–Z</div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <h3 style="margin-bottom:12px;">Summarized Daily Sales by Category</h3>
+          <div id="categoryBars"></div>
+        </div>
+
+        <div class="card-box">
+          <div class="card-header-row">
+            <h3>Sales History Records (Per Purchase)</h3>
+            <button class="btn-outline" onclick="exportSalesCSV()">⬇ Export Sales CSV</button>
+          </div>
+          <table>
+            <thead><tr><th>Invoice #</th><th>Date & Time</th><th>Items Sold</th><th>Amount</th></tr></thead>
+            <tbody id="reportSalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: AUDIT LOG PAGE -->
+    <section id="view-audit" class="view">
+      <div class="page-scroll">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Audit Records</div>
+            <div class="kpi-val" id="auditTotalCount">2</div>
+            <div class="kpi-sub">Complete tamper-evident trail</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Stock Updates Logged</div>
+            <div class="kpi-val" style="color:var(--blue)" id="auditStockCount">1</div>
+            <div class="kpi-sub">Tracks before → after kg</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Sales Transactions Logged</div>
+            <div class="kpi-val up" id="auditSaleCount">1</div>
+            <div class="kpi-sub">POS checkout deductions</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Price / Item Edits Logged</div>
+            <div class="kpi-val" style="color:var(--amber)" id="auditEditCount">0</div>
+            <div class="kpi-sub">Price & catalog changes</div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <div class="card-header-row">
+            <div>
+              <h3>System Audit Trail (Transactions, Stock Updates & Price Changes)</h3>
+              <p style="font-size:11px; color:var(--muted); margin-top:2px;">Tracks every sale, stock update (from X kg to Y kg), and price/item adjustment for owner accountability.</p>
+            </div>
+            <div class="action-group">
+              <select id="auditTypeFilter" class="filter-select" onchange="renderAuditTable()">
+                <option value="ALL">All Activity Types</option>
+                <option value="STOCK_UPDATE">Stock Updates (from X to Y)</option>
+                <option value="SALE">POS Sales Transactions</option>
+                <option value="PRICE_UPDATE">Price & Product Edits</option>
+                <option value="CSV_IMPORT">CSV Imports</option>
+              </select>
+              <input type="text" id="auditSearchInput" class="filter-input" placeholder="Search item, invoice, note..." oninput="renderAuditTable()" />
+              <button class="btn-outline" onclick="exportAuditCSV()">⬇ Export Audit Log CSV</button>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Date & Time</th>
+                <th>Activity Type</th>
+                <th>Item / Reference</th>
+                <th>Before → After</th>
+                <th>Change</th>
+                <th>Audit Description / Reason</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- CALCULATOR / PURCHASE QUANTITY MODAL -->
+<div class="modal-backdrop" id="scoopModal">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 id="modalProdName" style="font-size:15px;">Product Name</h3>
+      <button onclick="closeModal('scoopModal')" style="border:none;background:none;color:var(--text);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+    <p id="modalPriceHint" style="font-size:11px; color:var(--muted);"></p>
+    <p id="modalStockAvail" style="font-size:11px; font-weight:700; color:var(--primary-mid);"></p>
+
+    <div class="mode-tabs" id="modeTabs">
+      <button class="mode-tab active" data-mode="KILO" onclick="setScoopMode('KILO')">By Kilo (kg)</button>
+      <button class="mode-tab" data-mode="SACK" onclick="setScoopMode('SACK')">By Sack</button>
+      <button class="mode-tab" data-mode="PESO" onclick="setScoopMode('PESO')">By Peso (₱)</button>
+    </div>
+
+    <div class="display-box" id="calcDisplayBox">
+      <div class="display-main" id="calcMain">0 kg</div>
+      <div class="display-sub" id="calcSub">0 kg → ₱0.00</div>
+    </div>
+
+    <div class="form-group" style="margin-top:2px;">
+      <label id="directInputLabel" for="calcDirectInput">Type Quantity Directly (kg):</label>
+      <input type="number" step="any" min="0" id="calcDirectInput" class="calc-direct-input" placeholder="Type number on keyboard or use keypad..." oninput="handleDirectCalcInput(this.value)" onkeydown="if(event.key==='Enter'){confirmAddToCart();}" />
+    </div>
+
+    <div class="error-banner" id="stockErrorBanner">Exceeds available stock!</div>
+    <div class="preset-row" id="presetRow"></div>
+
+    <div class="numpad">
+      <button class="key-btn" onclick="pressKey('7')">7</button>
+      <button class="key-btn" onclick="pressKey('8')">8</button>
+      <button class="key-btn" onclick="pressKey('9')">9</button>
+      <button class="key-btn" onclick="pressKey('4')">4</button>
+      <button class="key-btn" onclick="pressKey('5')">5</button>
+      <button class="key-btn" onclick="pressKey('6')">6</button>
+      <button class="key-btn" onclick="pressKey('1')">1</button>
+      <button class="key-btn" onclick="pressKey('2')">2</button>
+      <button class="key-btn" onclick="pressKey('3')">3</button>
+      <button class="key-btn" onclick="pressKey('.')">.</button>
+      <button class="key-btn" onclick="pressKey('0')">0</button>
+      <button class="key-btn" onclick="pressKey('DEL')">⌫</button>
+      <button class="key-btn clear-key" style="grid-column: span 3;" onclick="clearCalculator()">Clear Calculator</button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('scoopModal')">Cancel</button>
+      <button class="btn-primary" id="addToCartConfirm" onclick="confirmAddToCart()">Add to Order</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHECKOUT MODAL -->
+<div class="modal-backdrop" id="checkoutModal">
+  <div class="modal-card">
+    <h3 style="font-size:15px;">Checkout & Custom Payment Amount</h3>
+    <div class="display-box">
+      <div class="display-main" id="checkoutTotal">₱0.00</div>
+      <div class="display-sub">Enter amount received from customer</div>
+    </div>
+
+    <div class="form-group">
+      <label>Custom Payment Amount Tendered (₱)</label>
+      <input type="number" step="0.01" min="0" id="customPayInput" class="form-input" style="font-size:16px; font-weight:800;" oninput="updateChangePreview()" />
+      <div class="preset-row" style="margin-top:6px; justify-content:flex-start;" id="payQuickRow"></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; padding:6px 4px;">
+      <span>Change Due:</span>
+      <span id="changePreviewText" style="color:var(--green); font-variant-numeric:tabular-nums;">₱0.00</span>
+    </div>
+
+    <div id="pickListBox" style="font-size:12px; background:var(--surface-alt); padding:10px; border-radius:8px; border:1px solid var(--border);"></div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('checkoutModal')">Back</button>
+      <button class="btn-primary" id="confirmPayBtn" onclick="finalizeSale()">Complete Transaction</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEDICATED QUICK STOCK UPDATE MODAL (WITH BEFORE -> AFTER AUDIT LOGGING) -->
+<div class="modal-backdrop" id="stockUpdateModal">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="font-size:15px;">Update Product Stock</h3>
+      <button onclick="closeModal('stockUpdateModal')" style="border:none;background:none;color:var(--text);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+    <p id="stockModalProdInfo" style="font-size:12px; font-weight:700; color:var(--primary-mid);"></p>
+
+    <div class="mode-tabs" id="stockActionTabs">
+      <button class="mode-tab active" data-saction="SET" onclick="setStockActionMode('SET')">Set Exact Stock</button>
+      <button class="mode-tab" data-saction="ADD" onclick="setStockActionMode('ADD')">+ Add Restock</button>
+      <button class="mode-tab" data-saction="SUB" onclick="setStockActionMode('SUB')">- Deduct / Spoilage</button>
+    </div>
+
+    <div class="form-group">
+      <label id="stockQtyInputLabel">New Exact Stock Quantity (kg)</label>
+      <input type="number" step="0.01" min="0" id="stockUpdateQtyInput" class="form-input" style="font-size:16px; font-weight:800;" oninput="updateStockPreview()" />
+      <div class="preset-row" style="margin-top:5px; justify-content:flex-start;" id="stockPresetRow"></div>
+    </div>
+
+    <div class="display-box" style="padding:8px;">
+      <div style="font-size:11px; color:var(--muted); font-weight:700;">AUDIT PREVIEW</div>
+      <div id="stockAuditPreview" style="font-size:14px; font-weight:800; margin-top:2px;">100.00 kg → 100.00 kg</div>
+    </div>
+
+    <div class="form-group">
+      <label>Reason / Note for Audit Log (Optional)</label>
+      <input type="text" id="stockUpdateReason" class="form-input" placeholder="e.g., New supplier sack delivery, Physical count correction..." />
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('stockUpdateModal')">Cancel</button>
+      <button class="btn-primary" onclick="saveQuickStockUpdate()">Save Stock & Log Audit</button>
+    </div>
+  </div>
+</div>
+
+<!-- FULL EDIT PRODUCT MODAL (NAME, PRICE, STOCK & IMAGE) -->
+<div class="modal-backdrop" id="editProdModal">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="font-size:15px;">Edit Product Details, Price, Stock & Image</h3>
+      <button onclick="closeModal('editProdModal')" style="border:none;background:none;color:var(--text);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="form-group">
+      <label>Product Name</label>
+      <input type="text" id="editProdName" class="form-input" />
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>Price per Kilo (₱)</label>
+        <input type="number" step="0.01" min="0" id="editProdPrice" class="form-input" />
+      </div>
+      <div class="form-group">
+        <label>Stock Quantity (kg)</label>
+        <input type="number" step="0.01" min="0" id="editProdStock" class="form-input" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Product Image (Upload Image File or Remove for N/A)</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <div class="prod-thumb-wrap" id="editImagePreview" style="width:54px; height:54px;">
+          <div class="prod-na-placeholder">N/A</div>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:5px;">
+          <button type="button" class="btn-outline" style="width:100%;" onclick="document.getElementById('prodImgUpload').click()">📁 Upload Product Image</button>
+          <input type="file" id="prodImgUpload" accept="image/*" style="display:none" onchange="handleProductImageUpload(event)" />
+          <button type="button" class="clear-btn" style="text-align:left;" onclick="clearProductImage()">Remove Image (Use N/A)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="margin-top:4px;">
+      <button class="btn-secondary" onclick="closeModal('editProdModal')">Cancel</button>
+      <button class="btn-primary" onclick="saveProductEdits()">Save & Log Audit</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const YESTERDAY_SALES = 2000.00;
+
+const SUBCATEGORIES_MAP = {"Cat Food": ["Adult & All Ages", "Kitten Food"], "Chicken Feeds": ["Conditioner & Specialty", "Gallimax Series", "Grains, Seeds & Mixes", "Integra Series"], "Dog Food": ["Adult & All Ages", "Puppy Food"]};
+
+let PRODUCTS = [
+  {
+    "id": 57,
+    "sku": "CK-057",
+    "name": "16 kinds",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-057",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 56,
+    "sku": "CK-056",
+    "name": "18 Kinds",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2500.0,
+    "kiloPrice": 50.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-056",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 55,
+    "sku": "CK-055",
+    "name": "7 Kinds (Arangkada)",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2000.0,
+    "kiloPrice": 40.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-055",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 1,
+    "sku": "CF-001",
+    "name": "A - Pro",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2600.0,
+    "kiloPrice": 130.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-001",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 17,
+    "sku": "DF-017",
+    "name": "Beef Teriyaki",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 1600.0,
+    "kiloPrice": 80.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-017",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 2,
+    "sku": "CF-002",
+    "name": "Bolt",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2400.0,
+    "kiloPrice": 120.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-002",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 54,
+    "sku": "CK-054",
+    "name": "BSC",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2000.0,
+    "kiloPrice": 40.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-054",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 50,
+    "sku": "CK-050",
+    "name": "Canary Mix",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 3750.0,
+    "kiloPrice": 75.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-050",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 4,
+    "sku": "CF-004",
+    "name": "Cat Cuisine",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2260.0,
+    "kiloPrice": 113.0,
+    "allowScoop": true,
+    "stockBase": 18.0,
+    "batch": "B26-004",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 3,
+    "sku": "CF-003",
+    "name": "Chester",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2300.0,
+    "kiloPrice": 115.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-003",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 36,
+    "sku": "CK-036",
+    "name": "CMP3",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2000.0,
+    "kiloPrice": 40.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-036",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 7,
+    "sku": "CF-007",
+    "name": "Cuties",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 3000.0,
+    "kiloPrice": 150.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-007",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 51,
+    "sku": "CK-051",
+    "name": "Dawa",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 3000.0,
+    "kiloPrice": 60.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-051",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 5,
+    "sku": "CF-005",
+    "name": "Dear cat",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2300.0,
+    "kiloPrice": 115.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-005",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 20,
+    "sku": "DF-020",
+    "name": "Dear Doug",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 1940.0,
+    "kiloPrice": 97.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-020",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 19,
+    "sku": "DF-019",
+    "name": "Derby",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 1800.0,
+    "kiloPrice": 90.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-019",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 6,
+    "sku": "CF-006",
+    "name": "Dexie",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2600.0,
+    "kiloPrice": 130.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-006",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 18,
+    "sku": "DF-018",
+    "name": "Dog & Co",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2500.0,
+    "kiloPrice": 125.0,
+    "allowScoop": true,
+    "stockBase": 18.0,
+    "batch": "B26-018",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 21,
+    "sku": "DF-021",
+    "name": "Dogibeef",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 1800.0,
+    "kiloPrice": 90.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-021",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 40,
+    "sku": "CK-040",
+    "name": "Enermax",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-040",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 41,
+    "sku": "CK-041",
+    "name": "Enertone",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2500.0,
+    "kiloPrice": 50.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-041",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 37,
+    "sku": "CK-037",
+    "name": "Gallimax 21",
+    "cat": "Chicken Feeds",
+    "subcat": "Gallimax Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-037",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 39,
+    "sku": "CK-039",
+    "name": "Gallimax 21 plus",
+    "cat": "Chicken Feeds",
+    "subcat": "Gallimax Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-039",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 38,
+    "sku": "CK-038",
+    "name": "Gallimax 2101",
+    "cat": "Chicken Feeds",
+    "subcat": "Gallimax Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-038",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 43,
+    "sku": "CK-043",
+    "name": "Hi - Protein",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 3000.0,
+    "kiloPrice": 60.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-043",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 8,
+    "sku": "CF-008",
+    "name": "Ichi & Co",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2600.0,
+    "kiloPrice": 130.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-008",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 30,
+    "sku": "CK-030",
+    "name": "Integra 1000",
+    "cat": "Chicken Feeds",
+    "subcat": "Integra Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2600.0,
+    "kiloPrice": 52.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-030",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 31,
+    "sku": "CK-031",
+    "name": "Integra 2000",
+    "cat": "Chicken Feeds",
+    "subcat": "Integra Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2500.0,
+    "kiloPrice": 50.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-031",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 32,
+    "sku": "CK-032",
+    "name": "Integra 2500",
+    "cat": "Chicken Feeds",
+    "subcat": "Integra Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-032",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 33,
+    "sku": "CK-033",
+    "name": "Integra 3000",
+    "cat": "Chicken Feeds",
+    "subcat": "Integra Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2200.0,
+    "kiloPrice": 44.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-033",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 34,
+    "sku": "CK-034",
+    "name": "Integra 3000 plus",
+    "cat": "Chicken Feeds",
+    "subcat": "Integra Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2300.0,
+    "kiloPrice": 46.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-034",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 35,
+    "sku": "CK-035",
+    "name": "Integra 4000",
+    "cat": "Chicken Feeds",
+    "subcat": "Integra Series",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2400.0,
+    "kiloPrice": 48.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-035",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 59,
+    "sku": "CK-059",
+    "name": "Jockey Oats",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 3500.0,
+    "kiloPrice": 70.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-059",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 11,
+    "sku": "CF-011",
+    "name": "Lucy Adult",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2500.0,
+    "kiloPrice": 125.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-011",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 12,
+    "sku": "CF-012",
+    "name": "Lucy All Ages",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2720.0,
+    "kiloPrice": 136.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-012",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 10,
+    "sku": "CF-010",
+    "name": "Me - O Mackerel",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2800.0,
+    "kiloPrice": 140.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-010",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 9,
+    "sku": "CF-009",
+    "name": "Me - O Tuna",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2800.0,
+    "kiloPrice": 140.0,
+    "allowScoop": true,
+    "stockBase": 0.0,
+    "batch": "B26-009",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 58,
+    "sku": "CK-058",
+    "name": "Oats groats",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 3800.0,
+    "kiloPrice": 76.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-058",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 46,
+    "sku": "CK-046",
+    "name": "PDP Big",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 1500.0,
+    "kiloPrice": 30.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-046",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 45,
+    "sku": "CK-045",
+    "name": "PDP Small",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 1600.0,
+    "kiloPrice": 32.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-045",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 23,
+    "sku": "DF-023",
+    "name": "Pedigree Adult",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2920.0,
+    "kiloPrice": 146.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-023",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 22,
+    "sku": "DF-022",
+    "name": "Pedigree Mini",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2920.0,
+    "kiloPrice": 146.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-022",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 28,
+    "sku": "DF-028",
+    "name": "Pedigree Puppy",
+    "cat": "Dog Food",
+    "subcat": "Puppy Food",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 3600.0,
+    "kiloPrice": 180.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-028",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 27,
+    "sku": "DF-027",
+    "name": "Pet one Puppy",
+    "cat": "Dog Food",
+    "subcat": "Puppy Food",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2500.0,
+    "kiloPrice": 125.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-027",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 47,
+    "sku": "CK-047",
+    "name": "Pigeon Gold",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 1850.0,
+    "kiloPrice": 37.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-047",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 48,
+    "sku": "CK-048",
+    "name": "Pigeon Red",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2000.0,
+    "kiloPrice": 40.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-048",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 13,
+    "sku": "CF-013",
+    "name": "Pro's choice",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2680.0,
+    "kiloPrice": 134.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-013",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 44,
+    "sku": "CK-044",
+    "name": "Ready Mix",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2100.0,
+    "kiloPrice": 42.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-044",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 49,
+    "sku": "CK-049",
+    "name": "Royal Fancy",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 3000.0,
+    "kiloPrice": 60.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-049",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 53,
+    "sku": "CK-053",
+    "name": "Saff flower",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 4500.0,
+    "kiloPrice": 90.0,
+    "allowScoop": true,
+    "stockBase": 175.0,
+    "batch": "B26-053",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 42,
+    "sku": "CK-042",
+    "name": "Stag Developer",
+    "cat": "Chicken Feeds",
+    "subcat": "Conditioner & Specialty",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2700.0,
+    "kiloPrice": 54.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-042",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 52,
+    "sku": "CK-052",
+    "name": "Sun flower",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 4500.0,
+    "kiloPrice": 90.0,
+    "allowScoop": true,
+    "stockBase": 150.0,
+    "batch": "B26-052",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 24,
+    "sku": "DF-024",
+    "name": "Top Breed Adult",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2000.0,
+    "kiloPrice": 100.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-024",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 29,
+    "sku": "DF-029",
+    "name": "Top Breed Puppy",
+    "cat": "Dog Food",
+    "subcat": "Puppy Food",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2300.0,
+    "kiloPrice": 115.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-029",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 60,
+    "sku": "CK-060",
+    "name": "Wheat",
+    "cat": "Chicken Feeds",
+    "subcat": "Grains, Seeds & Mixes",
+    "color": "#2D6A4F",
+    "sackKg": 50,
+    "sackPrice": 2000.0,
+    "kiloPrice": 40.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-060",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 14,
+    "sku": "CF-014",
+    "name": "Whiskas Adult",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 3600.0,
+    "kiloPrice": 180.0,
+    "allowScoop": true,
+    "stockBase": 200.0,
+    "batch": "B26-014",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 15,
+    "sku": "CF-015",
+    "name": "Whiskas Kitten",
+    "cat": "Cat Food",
+    "subcat": "Kitten Food",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 3900.0,
+    "kiloPrice": 195.0,
+    "allowScoop": true,
+    "stockBase": 100.0,
+    "batch": "B26-015",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 25,
+    "sku": "DF-025",
+    "name": "Woffy",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 2000.0,
+    "kiloPrice": 100.0,
+    "allowScoop": true,
+    "stockBase": 18.0,
+    "batch": "B26-025",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 16,
+    "sku": "CF-016",
+    "name": "Zoi Cat",
+    "cat": "Cat Food",
+    "subcat": "Adult & All Ages",
+    "color": "#D97706",
+    "sackKg": 20,
+    "sackPrice": 2500.0,
+    "kiloPrice": 125.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-016",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  },
+  {
+    "id": 26,
+    "sku": "DF-026",
+    "name": "Zoi Dog",
+    "cat": "Dog Food",
+    "subcat": "Adult & All Ages",
+    "color": "#0284C7",
+    "sackKg": 20,
+    "sackPrice": 1700.0,
+    "kiloPrice": 85.0,
+    "allowScoop": true,
+    "stockBase": 125.0,
+    "batch": "B26-026",
+    "expiry": "2027-06-30",
+    "lowThreshold": 25.0,
+    "imageUrl": ""
+  }
+];
+
+let SALES_HISTORY = [
+  {
+    invoice: "INV-20261209-001",
+    datetime: "2026-12-09 09:15 AM",
+    summary: "2 kg Whiskas Adult, 5 kg Pedigree Adult, 10 kg Integra 1000",
+    total: 1610.00,
+    catBreakdown: { "Cat Food": 360, "Dog Food": 730, "Chicken Feeds": 520 }
+  }
+];
+
+let AUDIT_LOGS = [
+  {
+    timestamp: "2026-12-09 09:15 AM",
+    type: "SALE",
+    itemOrRef: "INV-20261209-001",
+    beforeAfter: "3 items sold → ₱1,610.00",
+    delta: "-17.00 kg",
+    details: "POS Checkout: 2 kg Whiskas Adult, 5 kg Pedigree Adult, 10 kg Integra 1000"
+  },
+  {
+    timestamp: "2026-12-09 08:30 AM",
+    type: "STOCK_UPDATE",
+    itemOrRef: "Integra 1000 (CK-030)",
+    beforeAfter: "75.00 kg → 125.00 kg",
+    delta: "+50.00 kg",
+    details: "Updated stock for Integra 1000 from 75.00 kg to 125.00 kg (Morning delivery restock)"
+  }
+];
+
+let selectedCat = "All";
+let selectedSubcat = "All";
+let selectedSort = "name_asc";
+let cart = [];
+let activeProd = null;
+let editingProdId = null;
+let stockModalProdId = null;
+let stockActionMode = "SET";
+let pendingImageDataUrl = "";
+let scoopMode = "KILO";
+let rawInput = "0";
+
+function getCurrentTimestamp() {
+  return "2026-12-09 " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function logAuditEntry(type, itemOrRef, beforeAfter, delta, details) {
+  AUDIT_LOGS.unshift({
+    timestamp: getCurrentTimestamp(),
+    type: type,
+    itemOrRef: itemOrRef,
+    beforeAfter: beforeAfter,
+    delta: delta,
+    details: details
+  });
+}
+
+function sortProductsBy(list, sortKey = "name_asc") {
+  const copy = [...list];
+  copy.sort((a, b) => {
+    if (sortKey === "name_asc") return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    if (sortKey === "name_desc") return b.name.localeCompare(a.name, undefined, { sensitivity: 'base' });
+    if (sortKey === "price_asc") return a.kiloPrice - b.kiloPrice || a.name.localeCompare(b.name);
+    if (sortKey === "price_desc") return b.kiloPrice - a.kiloPrice || a.name.localeCompare(b.name);
+    if (sortKey === "stock_desc") return b.stockBase - a.stockBase || a.name.localeCompare(b.name);
+    if (sortKey === "stock_asc") return a.stockBase - b.stockBase || a.name.localeCompare(b.name);
+    if (sortKey === "available_first") {
+      const aAvail = a.stockBase > 0 ? 0 : 1;
+      const bAvail = b.stockBase > 0 ? 0 : 1;
+      return (aAvail - bAvail) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    }
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+  return copy;
+}
+
+function showToast(msg, type = "success") {
+  const container = document.getElementById("toastContainer");
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${type === "error" ? "⚠️" : "✅"}</span><span>${msg}</span>`;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 220); }, 3000);
+}
+
+function setAccent(accent, btn) {
+  document.body.setAttribute("data-accent", accent);
+  document.querySelectorAll(".swatch-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  showToast(`Theme color set to ${accent}`);
+}
+
+function toggleDarkMode() {
+  const isDark = document.body.getAttribute("data-mode") === "dark";
+  document.body.setAttribute("data-mode", isDark ? "light" : "dark");
+  document.getElementById("darkModeBtn").innerText = isDark ? "🌙 Dark Mode" : "☀️ Light Mode";
+}
+
+function toggleAlertsDropdown(e) {
+  e.stopPropagation();
+  document.getElementById("alertsDropdown").classList.toggle("open");
+}
+document.addEventListener("click", () => document.getElementById("alertsDropdown").classList.remove("open"));
+
+function formatStock(p) {
+  if (p.stockBase <= 0) return "0 kg";
+  return `${+p.stockBase.toFixed(2)} kg`;
+}
+
+function getAvailableStockForProduct(prodId) {
+  const p = PRODUCTS.find(x => x.id === prodId);
+  const inCartBase = cart.filter(c => c.prodId === prodId).reduce((s, c) => s + c.baseDeduction, 0);
+  return Math.max(0, +(p.stockBase - inCartBase).toFixed(3));
+}
+
+function renderCategories() {
+  const sortedCats = Object.keys(SUBCATEGORIES_MAP).sort((a, b) => a.localeCompare(b));
+  const cats = ["All", ...sortedCats];
+  document.getElementById("catTabs").innerHTML = cats.map(c =>
+    `<button class="cat-chip ${c === selectedCat ? 'active' : ''}" onclick="selectCategory('${c}')">${c}</button>`
+  ).join("");
+  renderSubcategories();
+}
+
+function selectCategory(cat) {
+  selectedCat = cat;
+  selectedSubcat = "All";
+  renderCategories();
+  renderProducts();
+}
+
+function renderSubcategories() {
+  const wrap = document.getElementById("subcatTabs");
+  if (selectedCat === "All" || !SUBCATEGORIES_MAP[selectedCat]) {
+    wrap.innerHTML = `<span style="font-size:11px; color:var(--muted); align-self:center;">Filter Subcategories (A–Z): Select a category above.</span>`;
+    return;
+  }
+  const sortedSubs = [...SUBCATEGORIES_MAP[selectedCat]].sort((a, b) => a.localeCompare(b));
+  const subs = ["All", ...sortedSubs];
+  wrap.innerHTML = subs.map(sc =>
+    `<button class="subcat-chip ${sc === selectedSubcat ? 'active' : ''}" onclick="selectedSubcat='${sc}'; renderSubcategories(); renderProducts();">${sc}</button>`
+  ).join("");
+}
+
+function renderProducts() {
+  const q = document.getElementById("searchInput").value.toLowerCase();
+  const sortedAll = sortProductsBy(PRODUCTS, selectedSort);
+  const filtered = sortedAll.filter(p => {
+    const matchCat = selectedCat === "All" || p.cat === selectedCat;
+    const matchSub = selectedSubcat === "All" || p.subcat === selectedSubcat;
+    const matchQ = p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.subcat.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q);
+    return matchCat && matchSub && matchQ;
+  });
+
+  document.getElementById("productGrid").innerHTML = filtered.map(p => {
+    const isSealed = p.stockBase <= 0;
+    const isLow = !isSealed && p.stockBase <= p.lowThreshold;
+    const stockClass = isSealed ? "zero" : (isLow ? "low" : "");
+    const thumbHtml = p.imageUrl
+      ? `<img src="${p.imageUrl}" alt="${p.name}" />`
+      : `<div class="prod-na-placeholder">N/A</div>`;
+    const sealedHtml = isSealed
+      ? `<div class="sealed-overlay"><div class="sealed-badge">🔒 OUT OF STOCK</div></div>`
+      : "";
+
+    return `
+      <div class="prod-tile ${isSealed ? 'sealed-card' : ''}" ${isSealed ? 'aria-disabled="true"' : `onclick="openScoopModal(${p.id})"`}>
+        ${sealedHtml}
+        <div class="prod-info">
+          <div>
+            <div class="prod-cat-tag" style="color:${p.color}">${p.cat}</div>
+            <div class="prod-name">${p.name}</div>
+          </div>
+          <div>
+            <div class="prod-stock ${stockClass}">${formatStock(p)}</div>
+            <div class="prod-price">₱${p.kiloPrice.toFixed(2)} <span class="prod-subprice">/kg</span></div>
+          </div>
+        </div>
+        <div class="prod-thumb-wrap">${thumbHtml}</div>
+      </div>`;
+  }).join("");
+}
+
+function openScoopModal(id) {
+  activeProd = PRODUCTS.find(p => p.id === id);
+  if (!activeProd || activeProd.stockBase <= 0) return;
+  const avail = getAvailableStockForProduct(id);
+  if (avail <= 0) {
+    showToast(`${activeProd.name} has 0 kg remaining in stock!`, "error");
+    return;
+  }
+  document.getElementById("modalProdName").innerText = activeProd.name;
+  document.getElementById("modalStockAvail").innerText = `Available Stock: ${avail} kg`;
+  document.getElementById("modalPriceHint").innerText = `Price per Kilo: ₱${activeProd.kiloPrice.toFixed(2)}/kg  |  Sack (${activeProd.sackKg}kg): ₱${activeProd.sackPrice.toLocaleString()}`;
+  setScoopMode("KILO");
+  document.getElementById("scoopModal").classList.add("open");
+}
+
+function setScoopMode(mode) {
+  scoopMode = mode;
+  document.querySelectorAll("#modeTabs .mode-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.mode === mode));
+  const lbl = document.getElementById("directInputLabel");
+  if (mode === "KILO") {
+    lbl.innerText = "Type Quantity Directly (kg):";
+    renderPresets(["0.25", "0.5", "0.75", "1", "2", "5"]);
+  } else if (mode === "SACK") {
+    lbl.innerText = "Type Number of Sacks Directly:";
+    renderPresets(["1", "2", "3", "5"]);
+  } else {
+    lbl.innerText = "Type Peso Amount Directly (₱):";
+    renderPresets(["20", "50", "100", "200"]);
+  }
+  rawInput = "0";
+  const inp = document.getElementById("calcDirectInput");
+  if (inp) inp.value = "";
+  updateCalcDisplay();
+  setTimeout(() => { if (inp) inp.focus(); }, 40);
+}
+
+function handleDirectCalcInput(val) {
+  rawInput = val === "" ? "0" : val;
+  updateCalcDisplay();
+}
+
+function clearCalculator() {
+  rawInput = "0";
+  const inp = document.getElementById("calcDirectInput");
+  if (inp) { inp.value = ""; inp.focus(); }
+  updateCalcDisplay();
+}
+
+function renderPresets(list) {
+  document.getElementById("presetRow").innerHTML = list.map(v => {
+    let label = v;
+    if (scoopMode === "PESO") label = `₱${v}`;
+    else if (scoopMode === "KILO") {
+      if (v === "0.25") label = "1/4 kg (250g)";
+      else if (v === "0.5") label = "1/2 kg (500g)";
+      else if (v === "0.75") label = "3/4 kg (750g)";
+      else label = `${v} kg`;
+    } else {
+      label = `${v} Sack (${parseFloat(v) * activeProd.sackKg}kg)`;
+    }
+    return `<button class="preset-btn" onclick="rawInput='${v}'; const el=document.getElementById('calcDirectInput'); if(el) el.value='${v}'; updateCalcDisplay();">${label}</button>`;
+  }).join("");
+}
+
+function pressKey(k) {
+  if (k === "DEL") rawInput = rawInput.length > 1 ? rawInput.slice(0, -1) : "0";
+  else if (k === ".") { if (!rawInput.includes(".")) rawInput += "."; }
+  else rawInput = rawInput === "0" ? k : rawInput + k;
+  const inp = document.getElementById("calcDirectInput");
+  if (inp) inp.value = rawInput === "0" ? "" : rawInput;
+  updateCalcDisplay();
+}
+
+function computeLine() {
+  const val = parseFloat(rawInput) || 0;
+  if (scoopMode === "SACK") {
+    return { label: `${val} Sack(s) (${val * activeProd.sackKg} kg)`, baseDeduction: +(val * activeProd.sackKg).toFixed(3), total: +(val * activeProd.sackPrice).toFixed(2) };
+  }
+  if (scoopMode === "KILO") {
+    const autoPrice = +(val * activeProd.kiloPrice).toFixed(2);
+    return { label: `${val} kg`, baseDeduction: val, total: autoPrice };
+  }
+  const kg = +(val / activeProd.kiloPrice).toFixed(3);
+  return { label: `₱${val.toFixed(2)} (${kg} kg)`, baseDeduction: kg, total: +val.toFixed(2) };
+}
+
+function updateCalcDisplay() {
+  const res = computeLine();
+  const avail = getAvailableStockForProduct(activeProd.id);
+  const exceeds = res.baseDeduction > avail;
+
+  document.getElementById("calcMain").innerText = scoopMode === "PESO" ? `₱${rawInput}` : (scoopMode === "KILO" ? `${rawInput} kg` : rawInput);
+  document.getElementById("calcSub").innerText = `${res.label}  →  ₱${res.total.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+
+  const box = document.getElementById("calcDisplayBox");
+  const err = document.getElementById("stockErrorBanner");
+  const addBtn = document.getElementById("addToCartConfirm");
+
+  if (exceeds) {
+    box.classList.add("error");
+    err.classList.add("show");
+    err.innerText = `Error: ${res.baseDeduction} kg exceeds available stock (${avail} kg)!`;
+    addBtn.disabled = true;
+  } else {
+    box.classList.remove("error");
+    err.classList.remove("show");
+    addBtn.disabled = res.total <= 0;
+  }
+}
+
+function confirmAddToCart() {
+  const res = computeLine();
+  const avail = getAvailableStockForProduct(activeProd.id);
+  if (res.baseDeduction > avail) {
+    showToast("Error: Quantity exceeds available stock!", "error");
+    return;
+  }
+  if (res.total <= 0) return;
+  cart.push({ prodId: activeProd.id, cat: activeProd.cat, name: activeProd.name, label: res.label, baseDeduction: res.baseDeduction, total: res.total });
+  closeModal("scoopModal");
+  renderCart();
+}
+
+function renderCart() {
+  const total = cart.reduce((s, i) => s + i.total, 0);
+  document.getElementById("cartCount").innerText = cart.length;
+  document.getElementById("subtotalText").innerText = `₱${total.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  document.getElementById("totalText").innerText = `₱${total.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  const btn = document.getElementById("chargeBtn");
+  btn.disabled = cart.length === 0;
+  btn.innerText = `Checkout (₱${total.toLocaleString(undefined, {minimumFractionDigits:2})})`;
+
+  if (cart.length === 0) {
+    document.getElementById("cartItems").innerHTML = `<p style="color:var(--muted); font-size:12px; text-align:center; margin-top:30px;">Tap a product tile to add or weigh.</p>`;
+    return;
+  }
+  document.getElementById("cartItems").innerHTML = cart.map((item, idx) => `
+    <div class="cart-row">
+      <div style="flex:1;">
+        <div class="cart-row-title">${item.name}</div>
+        <div class="cart-row-meta">${item.label} • -${item.baseDeduction} kg</div>
+      </div>
+      <div class="cart-row-price">₱${item.total.toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+      <button class="remove-item" onclick="cart.splice(${idx},1); renderCart();">&times;</button>
+    </div>
+  `).join("");
+}
+
+function clearCart() { cart = []; renderCart(); }
+
+function openCheckoutModal() {
+  const total = cart.reduce((s, i) => s + i.total, 0);
+  document.getElementById("checkoutTotal").innerText = `₱${total.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  document.getElementById("customPayInput").value = total.toFixed(2);
+
+  const quickAmts = [total, Math.ceil(total / 50) * 50, 500, 1000, 2000].filter((v, i, arr) => v >= total && arr.indexOf(v) === i).slice(0, 4);
+  document.getElementById("payQuickRow").innerHTML = quickAmts.map((amt, idx) =>
+    `<button class="preset-btn" onclick="document.getElementById('customPayInput').value=${amt.toFixed(2)}; updateChangePreview();">${idx === 0 ? 'Exact ₱' + amt.toFixed(0) : '₱' + amt.toFixed(0)}</button>`
+  ).join("");
+
+  document.getElementById("pickListBox").innerHTML = `<strong>Items to Deduct & Pack:</strong><ul style="margin:5px 0 0 16px;">` +
+    cart.map(i => `<li>${i.name} — <strong>${i.label}</strong> (-${i.baseDeduction} kg)</li>`).join("") + `</ul>`;
+
+  updateChangePreview();
+  document.getElementById("checkoutModal").classList.add("open");
+}
+
+function updateChangePreview() {
+  const total = cart.reduce((s, i) => s + i.total, 0);
+  const tendered = parseFloat(document.getElementById("customPayInput").value) || 0;
+  const change = tendered - total;
+  const el = document.getElementById("changePreviewText");
+  const btn = document.getElementById("confirmPayBtn");
+
+  if (tendered < total) {
+    el.innerText = `Short by ₱${Math.abs(change).toLocaleString(undefined, {minimumFractionDigits:2})}`;
+    el.style.color = "var(--red)";
+    btn.disabled = true;
+  } else {
+    el.innerText = `₱${change.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+    el.style.color = "var(--green)";
+    btn.disabled = false;
+  }
+}
+
+function finalizeSale() {
+  const total = cart.reduce((s, i) => s + i.total, 0);
+  const tendered = parseFloat(document.getElementById("customPayInput").value) || total;
+  const change = Math.max(0, +(tendered - total).toFixed(2));
+
+  const catBreakdown = {};
+  let totalKgDeducted = 0;
+  const stockTrail = [];
+
+  cart.forEach(item => {
+    const p = PRODUCTS.find(x => x.id === item.prodId);
+    if (p) {
+      const prevStock = p.stockBase;
+      p.stockBase = Math.max(0, +(p.stockBase - item.baseDeduction).toFixed(3));
+      stockTrail.push(`${p.name}: ${prevStock.toFixed(2)} kg → ${p.stockBase.toFixed(2)} kg`);
+    }
+    totalKgDeducted += item.baseDeduction;
+    catBreakdown[item.cat] = (catBreakdown[item.cat] || 0) + item.total;
+  });
+
+  const invNo = `INV-20261209-00${SALES_HISTORY.length + 1}`;
+  const nowStr = "2026-12-09 " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const itemsSummary = cart.map(c => `${c.label} ${c.name}`).join(", ");
+
+  SALES_HISTORY.unshift({
+    invoice: invNo,
+    datetime: nowStr,
+    summary: itemsSummary,
+    total: total,
+    catBreakdown: catBreakdown
+  });
+
+  logAuditEntry(
+    "SALE",
+    invNo,
+    `${cart.length} item(s) → ₱${total.toFixed(2)}`,
+    `-${totalKgDeducted.toFixed(2)} kg`,
+    `POS Sale ${invNo} (${itemsSummary}) | Stock updated: ${stockTrail.join("; ")}`
+  );
+
+  closeModal("checkoutModal");
+  clearCart();
+  refreshAllViews();
+  showToast(`Sale ${invNo} complete! Logged to Audit Log.`);
+}
+
+/* DEDICATED QUICK STOCK UPDATE MODAL (WITH BEFORE -> AFTER AUDIT LOG) */
+function openStockUpdateModal(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p) return;
+  stockModalProdId = id;
+  document.getElementById("stockModalProdInfo").innerText = `${p.name} (${p.sku}) — Current Stock: ${p.stockBase.toFixed(2)} kg`;
+  document.getElementById("stockUpdateReason").value = "";
+  setStockActionMode("ADD");
+  document.getElementById("stockUpdateModal").classList.add("open");
+}
+
+function setStockActionMode(mode) {
+  stockActionMode = mode;
+  document.querySelectorAll("#stockActionTabs .mode-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.saction === mode));
+  const p = PRODUCTS.find(x => x.id === stockModalProdId);
+  const label = document.getElementById("stockQtyInputLabel");
+  const input = document.getElementById("stockUpdateQtyInput");
+  const presets = document.getElementById("stockPresetRow");
+
+  if (mode === "SET") {
+    label.innerText = "Set New Exact Stock Quantity (kg)";
+    input.value = p.stockBase;
+    presets.innerHTML = [0, 25, 50, 100, 150].map(v =>
+      `<button class="preset-btn" onclick="document.getElementById('stockUpdateQtyInput').value=${v}; updateStockPreview();">${v} kg</button>`
+    ).join("");
+  } else if (mode === "ADD") {
+    label.innerText = "Quantity to Add / Restock (kg)";
+    input.value = p.sackKg;
+    presets.innerHTML = [10, 20, 25, 50, 100].map(v =>
+      `<button class="preset-btn" onclick="document.getElementById('stockUpdateQtyInput').value=${v}; updateStockPreview();">+${v} kg</button>`
+    ).join("");
+  } else {
+    label.innerText = "Quantity to Deduct / Remove (kg)";
+    input.value = 5;
+    presets.innerHTML = [1, 5, 10, 25].map(v =>
+      `<button class="preset-btn" onclick="document.getElementById('stockUpdateQtyInput').value=${v}; updateStockPreview();">-${v} kg</button>`
+    ).join("");
+  }
+  updateStockPreview();
+}
+
+function computeNewStockFromModal() {
+  const p = PRODUCTS.find(x => x.id === stockModalProdId);
+  const val = parseFloat(document.getElementById("stockUpdateQtyInput").value) || 0;
+  if (stockActionMode === "SET") return Math.max(0, +val.toFixed(3));
+  if (stockActionMode === "ADD") return Math.max(0, +(p.stockBase + val).toFixed(3));
+  return Math.max(0, +(p.stockBase - val).toFixed(3));
+}
+
+function updateStockPreview() {
+  const p = PRODUCTS.find(x => x.id === stockModalProdId);
+  const nextStock = computeNewStockFromModal();
+  const diff = +(nextStock - p.stockBase).toFixed(3);
+  const sign = diff >= 0 ? "+" : "";
+  document.getElementById("stockAuditPreview").innerText = `${p.stockBase.toFixed(2)} kg → ${nextStock.toFixed(2)} kg (${sign}${diff.toFixed(2)} kg)`;
+}
+
+function saveQuickStockUpdate() {
+  const p = PRODUCTS.find(x => x.id === stockModalProdId);
+  if (!p) return;
+  const oldStock = p.stockBase;
+  const newStock = computeNewStockFromModal();
+  const reason = document.getElementById("stockUpdateReason").value.trim() || "Manual inventory stock update";
+
+  if (oldStock === newStock) {
+    showToast("Stock quantity is unchanged.", "error");
+    return;
+  }
+
+  p.stockBase = newStock;
+  const diff = +(newStock - oldStock).toFixed(3);
+  const sign = diff >= 0 ? "+" : "";
+
+  logAuditEntry(
+    "STOCK_UPDATE",
+    `${p.name} (${p.sku})`,
+    `${oldStock.toFixed(2)} kg → ${newStock.toFixed(2)} kg`,
+    `${sign}${diff.toFixed(2)} kg`,
+    `Updated stock for ${p.name} from ${oldStock.toFixed(2)} kg to ${newStock.toFixed(2)} kg (${reason})`
+  );
+
+  closeModal("stockUpdateModal");
+  refreshAllViews();
+  showToast(`Stock updated: ${oldStock.toFixed(2)} kg → ${newStock.toFixed(2)} kg (Logged in Audit)`);
+}
+
+/* FULL EDIT PRODUCT MODAL (NAME, PRICE, STOCK & IMAGE) */
+function openEditProductModal(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p) return;
+  editingProdId = id;
+  pendingImageDataUrl = p.imageUrl || "";
+  document.getElementById("editProdName").value = p.name;
+  document.getElementById("editProdPrice").value = p.kiloPrice;
+  document.getElementById("editProdStock").value = p.stockBase;
+  renderEditImagePreview();
+  document.getElementById("editProdModal").classList.add("open");
+}
+
+function renderEditImagePreview() {
+  const wrap = document.getElementById("editImagePreview");
+  wrap.innerHTML = pendingImageDataUrl
+    ? `<img src="${pendingImageDataUrl}" alt="Preview" />`
+    : `<div class="prod-na-placeholder">N/A</div>`;
+}
+
+function handleProductImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    pendingImageDataUrl = e.target.result;
+    renderEditImagePreview();
+  };
+  reader.readAsDataURL(file);
+  event.target.value = "";
+}
+
+function clearProductImage() {
+  pendingImageDataUrl = "";
+  renderEditImagePreview();
+}
+
+function saveProductEdits() {
+  const p = PRODUCTS.find(x => x.id === editingProdId);
+  if (!p) return;
+  const newName = document.getElementById("editProdName").value.trim();
+  const newPrice = parseFloat(document.getElementById("editProdPrice").value);
+  const newStock = parseFloat(document.getElementById("editProdStock").value);
+
+  if (!newName || isNaN(newPrice) || newPrice < 0 || isNaN(newStock) || newStock < 0) {
+    showToast("Please enter valid name, price, and stock.", "error");
+    return;
+  }
+
+  const oldName = p.name;
+  const oldPrice = p.kiloPrice;
+  const oldStock = p.stockBase;
+  const oldImg = p.imageUrl;
+
+  p.name = newName;
+  p.kiloPrice = +newPrice.toFixed(2);
+  p.sackPrice = +(p.kiloPrice * p.sackKg).toFixed(2);
+  p.stockBase = +newStock.toFixed(3);
+  p.imageUrl = pendingImageDataUrl;
+
+  if (oldStock !== p.stockBase) {
+    const diff = +(p.stockBase - oldStock).toFixed(3);
+    const sign = diff >= 0 ? "+" : "";
+    logAuditEntry(
+      "STOCK_UPDATE",
+      `${p.name} (${p.sku})`,
+      `${oldStock.toFixed(2)} kg → ${p.stockBase.toFixed(2)} kg`,
+      `${sign}${diff.toFixed(2)} kg`,
+      `Updated stock for ${p.name} from ${oldStock.toFixed(2)} kg to ${p.stockBase.toFixed(2)} kg (via Product Edit)`
+    );
+  }
+
+  if (oldPrice !== p.kiloPrice || oldName !== p.name || oldImg !== p.imageUrl) {
+    const changes = [];
+    if (oldName !== p.name) changes.push(`Name: "${oldName}" → "${p.name}"`);
+    if (oldPrice !== p.kiloPrice) changes.push(`Price: ₱${oldPrice.toFixed(2)}/kg → ₱${p.kiloPrice.toFixed(2)}/kg`);
+    if (oldImg !== p.imageUrl) changes.push(p.imageUrl ? "Updated product image" : "Removed product image (N/A)");
+    const priceDelta = oldPrice !== p.kiloPrice ? `${p.kiloPrice - oldPrice >= 0 ? '+' : ''}₱${(p.kiloPrice - oldPrice).toFixed(2)}/kg` : "Details updated";
+    logAuditEntry(
+      "PRICE_UPDATE",
+      `${p.name} (${p.sku})`,
+      oldPrice !== p.kiloPrice ? `₱${oldPrice.toFixed(2)} → ₱${p.kiloPrice.toFixed(2)}` : "Metadata updated",
+      priceDelta,
+      `Edited ${p.name}: ${changes.join(" | ")}`
+    );
+  }
+
+  closeModal("editProdModal");
+  refreshAllViews();
+  showToast(`Saved ${p.name} & recorded in Audit Log.`);
+}
+
+function refreshAllViews() {
+  renderCategories();
+  renderProducts();
+  renderInventoryTable();
+  renderAlertsDropdown();
+  renderSalesAndDashboard();
+  renderAuditTable();
+}
+
+function renderAlertsDropdown() {
+  const zeroList = PRODUCTS.filter(p => p.stockBase <= 0);
+  const lowList = PRODUCTS.filter(p => p.stockBase > 0 && p.stockBase <= p.lowThreshold);
+  document.getElementById("alertBadgeCount").innerText = `(${zeroList.length + lowList.length})`;
+
+  let html = "";
+  if (zeroList.length > 0) {
+    html += `<div class="dd-section-title" style="color:var(--red);">Sealed / Out of Stock (0 kg)</div>`;
+    html += zeroList.map(p => `<div class="dd-item zero"><span>🔒 ${p.name}</span><span>0 kg</span></div>`).join("");
+  }
+  if (lowList.length > 0) {
+    html += `<div class="dd-section-title" style="color:var(--amber);">Low Stock Warnings</div>`;
+    html += lowList.map(p => `<div class="dd-item low"><span>${p.name}</span><span>${p.stockBase} kg</span></div>`).join("");
+  }
+  if (!html) html = `<div style="font-size:12px; color:var(--muted); padding:8px;">All stocks are healthy!</div>`;
+  document.getElementById("alertsDropdown").innerHTML = html;
+}
+
+function renderInventoryTable() {
+  const q = (document.getElementById("invSearchInput")?.value || "").toLowerCase();
+  const invSort = document.getElementById("invSortSelect")?.value || "name_asc";
+  const sortedInv = sortProductsBy(PRODUCTS, invSort);
+  const list = sortedInv.filter(p =>
+    p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q) || p.subcat.toLowerCase().includes(q)
+  );
+
+  document.getElementById("inventoryTableBody").innerHTML = list.map(p => {
+    const isZero = p.stockBase <= 0;
+    const isLow = !isZero && p.stockBase <= p.lowThreshold;
+    const badgeClass = isZero ? "badge-zero" : (isLow ? "badge-warn" : "badge-ok");
+    const badgeLabel = isZero ? "🔒 SEALED (0 kg)" : (isLow ? "LOW STOCK" : "HEALTHY");
+    const imgCell = p.imageUrl
+      ? `<div class="inv-thumb"><img src="${p.imageUrl}" alt="${p.name}" /></div>`
+      : `<div class="inv-thumb">N/A</div>`;
+    return `<tr style="${isZero ? 'background:var(--red-bg);' : ''}">
+      <td>${imgCell}</td>
+      <td><code>${p.sku}</code></td>
+      <td><strong>${p.name}</strong></td>
+      <td>${p.cat} / <span style="color:var(--muted)">${p.subcat}</span></td>
+      <td><strong>₱${p.kiloPrice.toFixed(2)}</strong></td>
+      <td><strong>${formatStock(p)}</strong></td>
+      <td><span class="badge ${badgeClass}">${badgeLabel}</span></td>
+      <td style="white-space:nowrap;"><button class="btn-edit-sm" onclick="openEditProductModal(${p.id})">✏️ Manage</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function renderAuditTable() {
+  const typeFilter = document.getElementById("auditTypeFilter")?.value || "ALL";
+  const q = (document.getElementById("auditSearchInput")?.value || "").toLowerCase();
+
+  document.getElementById("auditTotalCount").innerText = AUDIT_LOGS.length;
+  document.getElementById("auditStockCount").innerText = AUDIT_LOGS.filter(a => a.type === "STOCK_UPDATE").length;
+  document.getElementById("auditSaleCount").innerText = AUDIT_LOGS.filter(a => a.type === "SALE").length;
+  document.getElementById("auditEditCount").innerText = AUDIT_LOGS.filter(a => a.type === "PRICE_UPDATE" || a.type === "CSV_IMPORT").length;
+
+  const filtered = AUDIT_LOGS.filter(a => {
+    const matchType = typeFilter === "ALL" || a.type === typeFilter;
+    const matchQ = a.itemOrRef.toLowerCase().includes(q) || a.details.toLowerCase().includes(q) || a.beforeAfter.toLowerCase().includes(q);
+    return matchType && matchQ;
+  });
+
+  const typeMeta = {
+    SALE: { label: "POS SALE", cls: "badge-ok" },
+    STOCK_UPDATE: { label: "STOCK UPDATE", cls: "badge-blue" },
+    PRICE_UPDATE: { label: "PRICE / ITEM EDIT", cls: "badge-warn" },
+    CSV_IMPORT: { label: "CSV IMPORT", cls: "badge-warn" }
+  };
+
+  document.getElementById("auditTableBody").innerHTML = filtered.map(a => {
+    const meta = typeMeta[a.type] || { label: a.type, cls: "badge-ok" };
+    return `<tr>
+      <td style="white-space:nowrap; color:var(--muted); font-weight:600;">${a.timestamp}</td>
+      <td><span class="badge ${meta.cls}">${meta.label}</span></td>
+      <td><strong>${a.itemOrRef}</strong></td>
+      <td style="font-variant-numeric:tabular-nums;"><strong>${a.beforeAfter}</strong></td>
+      <td style="font-variant-numeric:tabular-nums; font-weight:700;">${a.delta}</td>
+      <td>${a.details}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:18px;">No matching audit records found.</td></tr>`;
+}
+
+function renderSalesAndDashboard() {
+  const totalRev = SALES_HISTORY.reduce((s, x) => s + x.total, 0);
+  const txCount = SALES_HISTORY.length;
+  const zeroItems = PRODUCTS.filter(p => p.stockBase <= 0).length;
+  const lowItems = PRODUCTS.filter(p => p.stockBase > 0 && p.stockBase <= p.lowThreshold).length;
+
+  const isHigher = totalRev >= YESTERDAY_SALES;
+  const diff = Math.abs(totalRev - YESTERDAY_SALES);
+  const sign = isHigher ? "▲ +" : "▼ -";
+
+  const topInd = document.getElementById("topSalesIndicator");
+  topInd.className = `sales-indicator ${isHigher ? 'up' : 'down'}`;
+  document.getElementById("topSalesVal").innerText = `₱${totalRev.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  document.getElementById("topSalesDelta").innerText = `(${sign}₱${diff.toFixed(0)} vs yesterday)`;
+
+  const dashSalesEl = document.getElementById("dashSales");
+  dashSalesEl.innerText = `₱${totalRev.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  dashSalesEl.className = `kpi-val ${isHigher ? 'up' : 'down'}`;
+  document.getElementById("dashSalesCompare").innerText = isHigher
+    ? `Higher than yesterday (₱${YESTERDAY_SALES.toLocaleString()})`
+    : `Lower than yesterday (₱${YESTERDAY_SALES.toLocaleString()})`;
+
+  document.getElementById("dashTxCount").innerText = txCount;
+  document.getElementById("dashZeroCount").innerText = `${zeroItems} Item(s)`;
+  document.getElementById("dashLowCount").innerText = `${lowItems} Item(s)`;
+
+  const repTotalEl = document.getElementById("repTotalRevenue");
+  repTotalEl.innerText = `₱${totalRev.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  repTotalEl.className = `kpi-val ${isHigher ? 'up' : 'down'}`;
+  document.getElementById("repTotalTx").innerText = txCount;
+  document.getElementById("repAvgOrder").innerText = `Avg: ₱${(txCount ? totalRev / txCount : 0).toLocaleString(undefined, {minimumFractionDigits:2})}`;
+  document.getElementById("repCatalogCount").innerText = PRODUCTS.length;
+
+  const rowsHtml = SALES_HISTORY.map(s => `
+    <tr>
+      <td><strong>${s.invoice}</strong></td>
+      <td>${s.datetime}</td>
+      <td>${s.summary}</td>
+      <td><strong>₱${s.total.toLocaleString(undefined, {minimumFractionDigits:2})}</strong></td>
+    </tr>
+  `).join("");
+  document.getElementById("dashSalesBody").innerHTML = rowsHtml;
+  document.getElementById("reportSalesBody").innerHTML = rowsHtml;
+
+  const catTotals = {};
+  SALES_HISTORY.forEach(s => {
+    Object.entries(s.catBreakdown).forEach(([cat, amt]) => {
+      catTotals[cat] = (catTotals[cat] || 0) + amt;
+    });
+  });
+  const maxCat = Math.max(1, ...Object.values(catTotals));
+  document.getElementById("categoryBars").innerHTML = Object.entries(catTotals).map(([cat, amt]) => {
+    const pct = Math.round((amt / maxCat) * 100);
+    return `<div class="bar-row">
+      <div class="bar-label">${cat}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="bar-val">₱${amt.toLocaleString(undefined, {minimumFractionDigits:2})}</div>
+    </div>`;
+  }).join("") || "<p style='color:var(--muted); font-size:12px;'>No category sales yet.</p>";
+}
+
+function exportInventoryCSV() {
+  const headers = ["sku", "name", "category", "subcategory", "allow_scoop", "sack_kg", "sack_price", "kilo_or_unit_price", "unit_label", "stock_base", "low_threshold", "batch", "expiry"];
+  const rows = PRODUCTS.map(p => [
+    p.sku, `"${p.name}"`, `"${p.cat}"`, `"${p.subcat}"`, p.allowScoop, p.sackKg, p.sackPrice,
+    p.kiloPrice, "kg", p.stockBase, p.lowThreshold, p.batch, p.expiry
+  ].join(","));
+  downloadCSV([headers.join(","), ...rows].join("\n"), "agrivet_inventory_export.csv");
+  showToast("Inventory CSV exported!");
+}
+
+function importInventoryCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const lines = e.target.result.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length < 2) { showToast("Invalid CSV file.", "error"); return; }
+    const imported = [];
+    const catColors = { "Cat Food": "#D97706", "Dog Food": "#0284C7", "Chicken Feeds": "#2D6A4F" };
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(",").map(c => c.replace(/^"|"$/g, "").trim());
+      if (cols.length < 11) continue;
+      const cat = cols[2];
+      const subcat = cols[3] || "General";
+      const nameClean = cols[1].replace(/reddy(s)? mix.*/i, "Ready Mix");
+      imported.push({
+        id: i,
+        sku: cols[0],
+        name: nameClean,
+        cat: cat,
+        subcat: subcat,
+        color: catColors[cat] || "#2D6A4F",
+        allowScoop: true,
+        sackKg: parseFloat(cols[5]) || 50,
+        sackPrice: parseFloat(cols[6]) || 0,
+        kiloPrice: parseFloat(cols[7]) || 0,
+        unitLabel: "kg",
+        stockBase: parseFloat(cols[9]) || 0,
+        lowThreshold: parseFloat(cols[10]) || 25,
+        batch: cols[11] || "BATCH-01",
+        expiry: cols[12] || "2027-06-30",
+        imageUrl: ""
+      });
+    }
+    if (imported.length > 0) {
+      PRODUCTS = imported;
+      logAuditEntry("CSV_IMPORT", file.name, `${imported.length} products loaded`, "Bulk Import", `Imported ${imported.length} products from CSV file ${file.name}`);
+      refreshAllViews();
+      showToast(`Imported ${imported.length} products & logged to Audit Log!`);
+    } else {
+      showToast("No valid rows found in CSV.", "error");
+    }
+    event.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
+function exportSalesCSV() {
+  const headers = ["invoice_no", "datetime", "items_summary", "total_php"];
+  const rows = SALES_HISTORY.map(s => [s.invoice, `"${s.datetime}"`, `"${s.summary}"`, s.total.toFixed(2)].join(","));
+  downloadCSV([headers.join(","), ...rows].join("\n"), "agrivet_sales_history.csv");
+  showToast("Sales history CSV exported!");
+}
+
+function exportAuditCSV() {
+  const headers = ["timestamp", "action_type", "item_or_reference", "before_to_after", "change", "details"];
+  const rows = AUDIT_LOGS.map(a => [
+    `"${a.timestamp}"`, a.type, `"${a.itemOrRef}"`, `"${a.beforeAfter}"`, `"${a.delta}"`, `"${a.details}"`
+  ].join(","));
+  downloadCSV([headers.join(","), ...rows].join("\n"), "agrivet_audit_log.csv");
+  showToast("Audit Log CSV exported!");
+}
+
+function downloadCSV(content, filename) {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function switchView(viewId, btn) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById("view-" + viewId).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  const titles = {
+    pos: "AgriVet POS — Touch Counter",
+    dashboard: "AgriVet POS — Owner Dashboard",
+    inventory: "AgriVet POS — Inventory & Stock Manager",
+    reports: "AgriVet POS — Sales Reports & History",
+    audit: "AgriVet POS — System Audit Log"
+  };
+  document.getElementById("viewTitle").innerText = titles[viewId];
+}
+
+refreshAllViews();
+</script>
+</body>
+</html>

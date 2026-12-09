@@ -1,0 +1,61 @@
+sku,name,category,subcategory,allow_scoop,sack_kg,sack_price,kilo_or_unit_price,unit_label,stock_base,low_threshold,batch,expiry
+CK-057,16 kinds,Chicken Feeds,"Grains, Seeds & Mixes",true,50,2400.0,48.0,kg,150.0,25.0,B26-057,2027-06-30
+CK-056,18 Kinds,Chicken Feeds,"Grains, Seeds & Mixes",true,50,2500.0,50.0,kg,125.0,25.0,B26-056,2027-06-30
+CK-055,7 Kinds (Arangkada),Chicken Feeds,"Grains, Seeds & Mixes",true,50,2000.0,40.0,kg,100.0,25.0,B26-055,2027-06-30
+CF-001,A - Pro,Cat Food,Adult & All Ages,true,20,2600.0,130.0,kg,125.0,25.0,B26-001,2027-06-30
+DF-017,Beef Teriyaki,Dog Food,Adult & All Ages,true,20,1600.0,80.0,kg,150.0,25.0,B26-017,2027-06-30
+CF-002,Bolt,Cat Food,Adult & All Ages,true,20,2400.0,120.0,kg,150.0,25.0,B26-002,2027-06-30
+CK-054,BSC,Chicken Feeds,"Grains, Seeds & Mixes",true,50,2000.0,40.0,kg,200.0,25.0,B26-054,2027-06-30
+CK-050,Canary Mix,Chicken Feeds,"Grains, Seeds & Mixes",true,50,3750.0,75.0,kg,100.0,25.0,B26-050,2027-06-30
+CF-004,Cat Cuisine,Cat Food,Adult & All Ages,true,20,2260.0,113.0,kg,18.0,25.0,B26-004,2027-06-30
+CF-003,Chester,Cat Food,Adult & All Ages,true,20,2300.0,115.0,kg,175.0,25.0,B26-003,2027-06-30
+CK-036,CMP3,Chicken Feeds,Conditioner & Specialty,true,50,2000.0,40.0,kg,125.0,25.0,B26-036,2027-06-30
+CF-007,Cuties,Cat Food,Adult & All Ages,true,20,3000.0,150.0,kg,150.0,25.0,B26-007,2027-06-30
+CK-051,Dawa,Chicken Feeds,"Grains, Seeds & Mixes",true,50,3000.0,60.0,kg,125.0,25.0,B26-051,2027-06-30
+CF-005,Dear cat,Cat Food,Adult & All Ages,true,20,2300.0,115.0,kg,100.0,25.0,B26-005,2027-06-30
+DF-020,Dear Doug,Dog Food,Adult & All Ages,true,20,1940.0,97.0,kg,100.0,25.0,B26-020,2027-06-30
+DF-019,Derby,Dog Food,Adult & All Ages,true,20,1800.0,90.0,kg,200.0,25.0,B26-019,2027-06-30
+CF-006,Dexie,Cat Food,Adult & All Ages,true,20,2600.0,130.0,kg,125.0,25.0,B26-006,2027-06-30
+DF-018,Dog & Co,Dog Food,Adult & All Ages,true,20,2500.0,125.0,kg,18.0,25.0,B26-018,2027-06-30
+DF-021,Dogibeef,Dog Food,Adult & All Ages,true,20,1800.0,90.0,kg,125.0,25.0,B26-021,2027-06-30
+CK-040,Enermax,Chicken Feeds,Conditioner & Specialty,true,50,2400.0,48.0,kg,100.0,25.0,B26-040,2027-06-30
+CK-041,Enertone,Chicken Feeds,Conditioner & Specialty,true,50,2500.0,50.0,kg,125.0,25.0,B26-041,2027-06-30
+CK-037,Gallimax 21,Chicken Feeds,Gallimax Series,true,50,2400.0,48.0,kg,150.0,25.0,B26-037,2027-06-30
+CK-039,Gallimax 21 plus,Chicken Feeds,Gallimax Series,true,50,2400.0,48.0,kg,200.0,25.0,B26-039,2027-06-30
+CK-038,Gallimax 2101,Chicken Feeds,Gallimax Series,true,50,2400.0,48.0,kg,175.0,25.0,B26-038,2027-06-30
+CK-043,Hi - Protein,Chicken Feeds,Conditioner & Specialty,true,50,3000.0,60.0,kg,175.0,25.0,B26-043,2027-06-30
+CF-008,Ichi & Co,Cat Food,Adult & All Ages,true,20,2600.0,130.0,kg,175.0,25.0,B26-008,2027-06-30
+CK-030,Integra 1000,Chicken Feeds,Integra Series,true,50,2600.0,52.0,kg,100.0,25.0,B26-030,2027-06-30
+CK-031,Integra 2000,Chicken Feeds,Integra Series,true,50,2500.0,50.0,kg,125.0,25.0,B26-031,2027-06-30
+CK-032,Integra 2500,Chicken Feeds,Integra Series,true,50,2400.0,48.0,kg,150.0,25.0,B26-032,2027-06-30
+CK-033,Integra 3000,Chicken Feeds,Integra Series,true,50,2200.0,44.0,kg,175.0,25.0,B26-033,2027-06-30
+CK-034,Integra 3000 plus,Chicken Feeds,Integra Series,true,50,2300.0,46.0,kg,200.0,25.0,B26-034,2027-06-30
+CK-035,Integra 4000,Chicken Feeds,Integra Series,true,50,2400.0,48.0,kg,100.0,25.0,B26-035,2027-06-30
+CK-059,Jockey Oats,Chicken Feeds,"Grains, Seeds & Mixes",true,50,3500.0,70.0,kg,200.0,25.0,B26-059,2027-06-30
+CF-011,Lucy Adult,Cat Food,Adult & All Ages,true,20,2500.0,125.0,kg,125.0,25.0,B26-011,2027-06-30
+CF-012,Lucy All Ages,Cat Food,Adult & All Ages,true,20,2720.0,136.0,kg,150.0,25.0,B26-012,2027-06-30
+CF-010,Me - O Mackerel,Cat Food,Adult & All Ages,true,20,2800.0,140.0,kg,100.0,25.0,B26-010,2027-06-30
+CF-009,Me - O Tuna,Cat Food,Adult & All Ages,true,20,2800.0,140.0,kg,0.0,25.0,B26-009,2027-06-30
+CK-058,Oats groats,Chicken Feeds,"Grains, Seeds & Mixes",true,50,3800.0,76.0,kg,175.0,25.0,B26-058,2027-06-30
+CK-046,PDP Big,Chicken Feeds,Conditioner & Specialty,true,50,1500.0,30.0,kg,125.0,25.0,B26-046,2027-06-30
+CK-045,PDP Small,Chicken Feeds,Conditioner & Specialty,true,50,1600.0,32.0,kg,100.0,25.0,B26-045,2027-06-30
+DF-023,Pedigree Adult,Dog Food,Adult & All Ages,true,20,2920.0,146.0,kg,175.0,25.0,B26-023,2027-06-30
+DF-022,Pedigree Mini,Dog Food,Adult & All Ages,true,20,2920.0,146.0,kg,150.0,25.0,B26-022,2027-06-30
+DF-028,Pedigree Puppy,Dog Food,Puppy Food,true,20,3600.0,180.0,kg,175.0,25.0,B26-028,2027-06-30
+DF-027,Pet one Puppy,Dog Food,Puppy Food,true,20,2500.0,125.0,kg,150.0,25.0,B26-027,2027-06-30
+CK-047,Pigeon Gold,Chicken Feeds,"Grains, Seeds & Mixes",true,50,1850.0,37.0,kg,150.0,25.0,B26-047,2027-06-30
+CK-048,Pigeon Red,Chicken Feeds,"Grains, Seeds & Mixes",true,50,2000.0,40.0,kg,175.0,25.0,B26-048,2027-06-30
+CF-013,Pro's choice,Cat Food,Adult & All Ages,true,20,2680.0,134.0,kg,175.0,25.0,B26-013,2027-06-30
+CK-044,Ready Mix,Chicken Feeds,Conditioner & Specialty,true,50,2100.0,42.0,kg,200.0,25.0,B26-044,2027-06-30
+CK-049,Royal Fancy,Chicken Feeds,Conditioner & Specialty,true,50,3000.0,60.0,kg,200.0,25.0,B26-049,2027-06-30
+CK-053,Saff flower,Chicken Feeds,"Grains, Seeds & Mixes",true,50,4500.0,90.0,kg,175.0,25.0,B26-053,2027-06-30
+CK-042,Stag Developer,Chicken Feeds,Conditioner & Specialty,true,50,2700.0,54.0,kg,150.0,25.0,B26-042,2027-06-30
+CK-052,Sun flower,Chicken Feeds,"Grains, Seeds & Mixes",true,50,4500.0,90.0,kg,150.0,25.0,B26-052,2027-06-30
+DF-024,Top Breed Adult,Dog Food,Adult & All Ages,true,20,2000.0,100.0,kg,200.0,25.0,B26-024,2027-06-30
+DF-029,Top Breed Puppy,Dog Food,Puppy Food,true,20,2300.0,115.0,kg,200.0,25.0,B26-029,2027-06-30
+CK-060,Wheat,Chicken Feeds,"Grains, Seeds & Mixes",true,50,2000.0,40.0,kg,100.0,25.0,B26-060,2027-06-30
+CF-014,Whiskas Adult,Cat Food,Adult & All Ages,true,20,3600.0,180.0,kg,200.0,25.0,B26-014,2027-06-30
+CF-015,Whiskas Kitten,Cat Food,Kitten Food,true,20,3900.0,195.0,kg,100.0,25.0,B26-015,2027-06-30
+DF-025,Woffy,Dog Food,Adult & All Ages,true,20,2000.0,100.0,kg,18.0,25.0,B26-025,2027-06-30
+CF-016,Zoi Cat,Cat Food,Adult & All Ages,true,20,2500.0,125.0,kg,125.0,25.0,B26-016,2027-06-30
+DF-026,Zoi Dog,Dog Food,Adult & All Ages,true,20,1700.0,85.0,kg,125.0,25.0,B26-026,2027-06-30

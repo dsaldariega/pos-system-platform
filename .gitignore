@@ -1,1 +1,4 @@
-node_modules/\n.expo/\ndist/\n.env*\n
+node_modules/
+.expo/
+dist/
+.env*
