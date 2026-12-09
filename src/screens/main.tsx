@@ -748,16 +748,7 @@ import {
   importInventoryCsv,
   adjustStock,
 } from "@/db/repository";
-import {
-  Button,
-  Input,
-  Panel,
-  FilterDropdown,
-  ToastNotification,
-} from "@/components/ui";
-import { ProductCard } from "@/components/product-card";
-import { SalesHistoryTable } from "@/components/sales-history-table";
-import { DataTable } from "@/components/data-table";
+import { Button, Input, Panel, ToastNotification } from "@/components/ui";
 type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
 const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Audit"];
 const sorts: { label: string; value: SortOption }[] = [
