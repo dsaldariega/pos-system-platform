@@ -2620,9 +2620,6 @@ export function MainScreen() {
             </Text>
             <View style={{ flexDirection: "row", gap: 7 }}>
               <View style={{ flex: 1 }}>
-                <Button label="Clear" secondary onPress={() => setQty("0")} />
-              </View>
-              <View style={{ flex: 1 }}>
                 <Button
                   label="Cancel"
                   secondary
