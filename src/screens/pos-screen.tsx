@@ -25,6 +25,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     />
                     <ScrollView
                       horizontal
+                      style={{ height: 34, flexGrow: 0, flexShrink: 0 }}
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={{ gap: 5, alignItems: "center", paddingVertical: 1 }}
                     >
@@ -86,6 +87,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                         ) : (
                           <ScrollView
                             horizontal
+                            style={{ height: 30, flexGrow: 0, flexShrink: 0 }}
                             showsHorizontalScrollIndicator={false}
                             contentContainerStyle={{ gap: 6, alignItems: "center" }}
                           >
