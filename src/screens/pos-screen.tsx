@@ -1,10 +1,7 @@
 import React from "react";
-import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
-import { SalesHistoryTable } from "@/components/sales-history-table";
-import { DataTable } from "@/components/data-table";
-
 type ScreenProps = { screenProps: any };
 
 export function PosScreen({ screenProps: p }: ScreenProps) {
