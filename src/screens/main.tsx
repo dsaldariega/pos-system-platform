@@ -32,7 +32,6 @@ import {
 import {
   Button,
   Input,
-  Panel,
   ToastNotification,
 } from "@/components/ui";
 import { PosScreen } from "@/screens/pos-screen";
