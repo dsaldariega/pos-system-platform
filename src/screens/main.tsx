@@ -467,12 +467,14 @@ export function MainScreen() {
                         : "#DC2626",
                 }}
               >
-                {salesDelta === null
-                  ? "Today " + money(stats.today || 0)
-                  : (salesDelta >= 0 ? "↑ " : "↓ ") +
-                    Math.abs(salesDelta).toFixed(1) +
-                    "%"}{" "}
-                <Text style={{ fontWeight: "600" }}>vs yesterday</Text>
+                {money(stats.today || 0)}{" "}
+                <Text style={{ fontWeight: "600" }}>
+                  {salesDelta === null
+                    ? "No yesterday baseline"
+                    : (stats.today >= stats.yesterday ? "▲ +" : "▼ −") +
+                      money(Math.abs((stats.today || 0) - (stats.yesterday || 0))) +
+                      " vs yesterday"}
+                </Text>
               </Text>
             </View>
             <Pressable
@@ -1078,9 +1080,6 @@ export function MainScreen() {
               }}
             >
               {({ POS: "AgriVet POS — Touch Counter", Dashboard: "AgriVet POS — Owner Dashboard", Inventory: "AgriVet POS — Inventory & Stock Manager", Reports: "AgriVet POS — Sales Reports & History", Audit: "AgriVet POS — System Audit Log" } as Record<Tab, string>)[tab]}
-            </Text>
-            <Text style={{ fontSize: 10, color: C.muted }}>
-              Inventory · Sales · Audit · Offline ready
             </Text>
           </View>
           <View
