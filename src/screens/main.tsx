@@ -70,7 +70,7 @@ export function MainScreen() {
     [selected, setSelected] = useState<Product | null>(null),
     [manage, setManage] = useState<Product | null>(null),
     [adjustProduct, setAdjustProduct] = useState<Product | null>(null),
-    [adjustMode, setAdjustMode] = useState<"ADD" | "DEDUCT">("ADD"),
+    [adjustMode, setAdjustMode] = useState<"SET" | "ADD" | "DEDUCT">("ADD"),
     [adjustAmount, setAdjustAmount] = useState(""),
     [adjustReason, setAdjustReason] = useState(""),
     [checkoutOpen, setCheckoutOpen] = useState(false),
@@ -217,7 +217,7 @@ export function MainScreen() {
     setManage(null);
     setAdjustProduct(p);
     setAdjustMode("ADD");
-    setAdjustAmount("");
+    setAdjustAmount(String(p.sack_kg));
     setAdjustReason("");
   }
   async function saveStockAdjustment() {
@@ -2746,39 +2746,34 @@ export function MainScreen() {
               {adjustProduct?.name} · Current{" "}
               {adjustProduct?.stock_qty.toFixed(2)} kg
             </Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  label="Add stock"
-                  secondary={adjustMode !== "ADD"}
-                  onPress={() => setAdjustMode("ADD")}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  label="Deduct stock"
-                  secondary={adjustMode !== "DEDUCT"}
-                  onPress={() => setAdjustMode("DEDUCT")}
-                />
-              </View>
-            </View>
-            <Text style={{ color: C.text }}>Quantity (kg)</Text>
-            <Input
-              value={adjustAmount}
-              onChangeText={(v) => setAdjustAmount(v.replace(/[^0-9.]/g, ""))}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-            />
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {["1", "5", "10", "25", "50"].map((v) => (
-                <View key={v} style={{ flex: 1 }}>
-                  <Button
-                    label={v}
-                    secondary
-                    onPress={() => setAdjustAmount(v)}
-                  />
+            <View style={{ flexDirection: "row", gap: 5 }}>
+              {([
+                ["SET", "Set Exact Stock"],
+                ["ADD", "+ Add Restock"],
+                ["DEDUCT", "− Deduct / Spoilage"],
+              ] as const).map(([value, label]) => (
+                <View key={value} style={{ flex: 1 }}>
+                  <Button label={label} compact secondary={adjustMode !== value} onPress={() => {
+                    setAdjustMode(value);
+                    setAdjustAmount(value === "SET" ? String(adjustProduct?.stock_qty ?? 0) : value === "ADD" ? String(adjustProduct?.sack_kg ?? 0) : "5");
+                  }} />
                 </View>
               ))}
+            </View>
+            <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>
+              {adjustMode === "SET" ? "Set New Exact Stock Quantity (kg)" : adjustMode === "ADD" ? "Quantity to Add / Restock (kg)" : "Quantity to Deduct / Remove (kg)"}
+            </Text>
+            <Input value={adjustAmount} onChangeText={(v) => setAdjustAmount(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" placeholder="0.00" />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 5 }}>
+              {(adjustMode === "SET" ? ["0", "25", "50", "100", "150"] : adjustMode === "ADD" ? ["10", "20", "25", "50", "100"] : ["1", "5", "10", "25"]).map((v) => (
+                <Button key={v} label={(adjustMode === "ADD" ? "+" : adjustMode === "DEDUCT" ? "−" : "") + v + " kg"} compact secondary onPress={() => setAdjustAmount(v)} />
+              ))}
+            </View>
+            <View style={{ padding: 9, borderRadius: 10, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.bg, gap: 3 }}>
+              <Text style={{ fontSize: 10, color: C.muted, fontWeight: "700" }}>BEFORE → AFTER STOCK</Text>
+              <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
+                {(adjustProduct?.stock_qty || 0).toFixed(2)} kg → {(adjustMode === "SET" ? Number(adjustAmount) : adjustMode === "ADD" ? (adjustProduct?.stock_qty || 0) + Number(adjustAmount) : (adjustProduct?.stock_qty || 0) - Number(adjustAmount)).toFixed(2)} kg
+              </Text>
             </View>
             <Text style={{ color: C.text }}>Reason</Text>
             <Input
