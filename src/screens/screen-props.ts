@@ -1,0 +1,55 @@
+import type { Product, CartLine, SortOption, Category } from "@/types";
+
+export type Setter<T> = (value: T | ((current: T) => T)) => void;
+
+export interface ScreenViewModel {
+  items: Product[];
+  C: any;
+  tab: "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
+  category: "All" | Category;
+  setCategory: Setter<"All" | Category>;
+  subcategory: string;
+  setSubcategory: Setter<string>;
+  search: string;
+  setSearch: Setter<string>;
+  sort: SortOption;
+  setSort: Setter<SortOption>;
+  cart: CartLine[];
+  setCart: Setter<CartLine[]>;
+  setSelected: Setter<Product | null>;
+  setCheckoutOpen: Setter<boolean>;
+  setQty: Setter<string>;
+  setSaleMode: Setter<"KILO" | "SACK" | "PESO">;
+  setTender: Setter<string>;
+  name: string;
+  width: number;
+  height: number;
+  isWide: boolean;
+  cols: number;
+  subcategories: string[];
+  filtered: Product[];
+  total: number;
+  money: (amount: number) => string;
+  sorts: { label: string; value: SortOption }[];
+  setTab: Setter<"POS" | "Dashboard" | "Inventory" | "Reports" | "Audit">;
+  stock: string;
+  stats: any;
+  sales: any[];
+  categorySales: any[];
+  stockAlerts: Product[];
+  price: string;
+  image: string | null;
+  invSearch: string;
+  setInvSearch: Setter<string>;
+  invStatus: "ALL" | "OUT" | "LOW" | "HEALTHY";
+  setInvStatus: Setter<"ALL" | "OUT" | "LOW" | "HEALTHY">;
+  openManage: (product: Product) => void;
+  importCsv: () => Promise<void>;
+  exportCsv: (kind: "inventory" | "audit" | "sales") => Promise<void>;
+  sortProducts: typeof import("@/utils/sort").sortProducts;
+  audit: any[];
+  auditSearch: string;
+  setAuditSearch: Setter<string>;
+  auditType: string;
+  setAuditType: Setter<string>;
+}
