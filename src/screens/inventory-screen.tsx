@@ -4,11 +4,11 @@ import type { Product, SortOption } from "@/types";
 
 import { Button, Input, FilterDropdown } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-type ScreenProps = { screenProps: any };
+import type { ScreenViewModel } from "@/screens/screen-props";
+type ScreenProps = { screenProps: ScreenViewModel };
 
 export function InventoryScreen({ screenProps: p }: ScreenProps) {
-  const { items: rawItems, C, category, subcategory, sort, setSort, name, price, stock, image, invSearch, setInvSearch, invStatus, setInvStatus, width, height, openManage, importCsv, exportCsv, money, sorts, sortProducts } = p;
-  const items = rawItems as Product[];
+  const { items, C, category, subcategory, sort, setSort, name, price, stock, image, invSearch, setInvSearch, invStatus, setInvStatus, width, height, openManage, importCsv, exportCsv, money, sorts, sortProducts } = p;
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
                   <View style={{ gap: 3 }}>
