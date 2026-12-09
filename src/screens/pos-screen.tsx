@@ -67,52 +67,57 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                         </Pressable>
                       ))}
                     </ScrollView>
-                    {category === "All" ? (
-                      <View style={{ minHeight: 28, justifyContent: "center" }}><Text style={{ fontSize: 11, color: C.muted }}>Filter Subcategories (A–Z): Select a category above.</Text></View>
-                    ) : (
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={{ gap: 6, alignItems: "center" }}
-                      >
-                        {["All", ...subcategories].map((value) => (
-                          <Pressable
-                            key={value}
-                            onPress={() => setSubcategory(value)}
-                            style={{
-                              minHeight: 28,
-                              paddingHorizontal: 10,
-                              paddingVertical: 5,
-                              borderRadius: 8,
-                              borderWidth: 1,
-                              borderColor:
-                                subcategory === value ? C.green : C.border,
-                              backgroundColor:
-                                subcategory === value ? C.pale : C.white,
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 10,
-                                fontWeight: "700",
-                                color: subcategory === value ? C.green : C.text,
-                              }}
-                            >
-                              {value}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </ScrollView>
-                    )}
                     <View
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
+                        justifyContent: "space-between",
                         gap: 8,
                         zIndex: 8,
                       }}
                     >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        {category === "All" ? (
+                          <View style={{ minHeight: 28, justifyContent: "center" }}>
+                            <Text style={{ fontSize: 11, color: C.muted }}>
+                              Filter Subcategories (A–Z): Select a category above.
+                            </Text>
+                          </View>
+                        ) : (
+                          <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={{ gap: 6, alignItems: "center" }}
+                          >
+                            {["All", ...subcategories].map((value) => (
+                              <Pressable
+                                key={value}
+                                onPress={() => setSubcategory(value)}
+                                style={{
+                                  minHeight: 28,
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 5,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: subcategory === value ? C.green : C.border,
+                                  backgroundColor: subcategory === value ? C.pale : C.white,
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: "700",
+                                    color: subcategory === value ? C.green : C.text,
+                                  }}
+                                >
+                                  {value}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </ScrollView>
+                        )}
+                      </View>
                       <FilterDropdown
                         label="Sort"
                         value={sorts.find((s) => s.value === sort)?.label || "A–Z"}
