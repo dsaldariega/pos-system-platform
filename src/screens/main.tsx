@@ -516,24 +516,9 @@ export function MainScreen() {
                   }}
                 />
               ))}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Toggle dark mode"
-                onPress={() =>
-                  setThemeMode(themeMode === "dark" ? "light" : "dark")
-                }
-                style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 6,
-                  borderRadius: 8,
-                  backgroundColor: C.pale,
-                }}
-              >
-                <Text
-                  style={{ fontSize: 10, fontWeight: "900", color: C.green }}
-                >
-                  {themeMode === "dark" ? "☀" : "☾"}
-                </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={themeMode === "dark" ? "Dark Mode enabled. Switch to Light Mode" : "Light Mode enabled. Switch to Dark Mode"} onPress={() => setThemeMode(themeMode === "dark" ? "light" : "dark")} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: C.pale, borderWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={{ fontSize: 11, color: C.green }}>{themeMode === "dark" ? "☀" : "☾"}</Text>
+                <Text style={{ fontSize: 10, fontWeight: "900", color: C.green }}>{themeMode === "dark" ? "Dark Mode" : "Light Mode"}</Text>
               </Pressable>
             </View>
           </View>
@@ -648,19 +633,12 @@ export function MainScreen() {
               gap: 6,
             }}
           >
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: "900",
-                color: C.green,
-                textAlign: "center",
-                paddingVertical: 8,
-                borderBottomWidth: 1,
-                borderBottomColor: C.border,
-              }}
-            >
-              AgriVet
-            </Text>
+            <View style={{ alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.border, gap: 4 }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: C.pale, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontSize: 22, fontWeight: "900", color: C.green }}>✚</Text>
+              </View>
+              <Text style={{ fontSize: 9, fontWeight: "900", color: C.green }}>AgriVet POS</Text>
+            </View>
             {tabs.map((t) => (
               <Pressable
                 key={t}
@@ -710,7 +688,7 @@ export function MainScreen() {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 6, alignItems: "center" }}
+                  contentContainerStyle={{ gap: 5, alignItems: "center", paddingVertical: 1 }}
                 >
                   {(
                     [
@@ -727,9 +705,9 @@ export function MainScreen() {
                         setSubcategory("All");
                       }}
                       style={{
-                        minHeight: 30,
-                        paddingVertical: 5,
-                        paddingHorizontal: 11,
+                        minHeight: 28,
+                        paddingVertical: 3,
+                        paddingHorizontal: 10,
                         borderRadius: 8,
                         borderWidth: 1,
                         borderColor: category === c.value ? C.green : C.border,
@@ -1709,50 +1687,19 @@ export function MainScreen() {
                   onSelect={setAuditType}
                 />
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2 }}>
                 {[
                   ["Total Audit Records", audit.length],
-                  [
-                    "Stocks Updates",
-                    audit.filter((a) => a.action_type === "STOCK_UPDATE")
-                      .length,
-                  ],
-                  [
-                    "Sales Transactions",
-                    audit.filter((a) => a.action_type === "SALE").length,
-                  ],
-                  [
-                    "Price/Item Updates",
-                    audit.filter((a) =>
-                      ["PRICE_UPDATE", "PRODUCT_EDIT"].includes(a.action_type),
-                    ).length,
-                  ],
+                  ["Stocks Updates", audit.filter((a) => a.action_type === "STOCK_UPDATE").length],
+                  ["Sales Transactions", audit.filter((a) => a.action_type === "SALE").length],
+                  ["Price/Item Updates", audit.filter((a) => ["PRICE_UPDATE", "PRODUCT_EDIT"].includes(a.action_type)).length],
                 ].map(([label, value]) => (
-                  <View
-                    key={String(label)}
-                    style={{
-                      flexBasis: "48%",
-                      flexGrow: 1,
-                      minWidth: 120,
-                      backgroundColor: C.white,
-                      borderWidth: 1,
-                      borderColor: C.border,
-                      borderRadius: 11,
-                      padding: 12,
-                      gap: 6,
-                    }}
-                  >
-                    <Text style={{ fontSize: 10, color: C.muted }}>
-                      {label}
-                    </Text>
-                    <Text
-                      style={{ fontWeight: "900", fontSize: 20, color: C.text }}
-                    >
-                      {value}
-                    </Text>
+                  <View key={String(label)} style={{ width: 156, minHeight: 68, backgroundColor: C.white, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, justifyContent: "center", gap: 3 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 9, color: C.muted }}>{label}</Text>
+                    <Text style={{ fontWeight: "900", fontSize: 18, color: C.text }}>{value}</Text>
                   </View>
                 ))}
-              </View>
+              </ScrollView>
               <Input
                 value={auditSearch}
                 onChangeText={setAuditSearch}
@@ -2052,67 +1999,43 @@ export function MainScreen() {
             contentContainerStyle={{ gap: 12, paddingBottom: 28 }}
           >
             <Text style={{ fontSize: 20, fontWeight: "900", color: C.text }}>
-              Manage product
+              Manage {manage?.name || "Product"} ({manage?.sku || "—"})
             </Text>
             <Button
               label="Quick stock adjustment"
               secondary
               onPress={() => manage && openStockAdjustment(manage)}
             />
-            <Text style={{ color: C.text }}>Product name</Text>
-            <Input value={name} onChangeText={setName} />
-            <Text style={{ color: C.text }}>Price per kilo (₱)</Text>
-            <Input
-              value={price}
-              onChangeText={setPrice}
-              keyboardType="decimal-pad"
-            />
-            <Text style={{ color: C.text }}>Price per sack (₱)</Text>
-            <Input
-              value={sackPrice}
-              onChangeText={setSackPrice}
-              keyboardType="decimal-pad"
-            />
-            <Text style={{ color: C.text }}>Stock quantity (kg)</Text>
-            <Input
-              value={stock}
-              onChangeText={setStock}
-              keyboardType="decimal-pad"
-            />
-            {image ? (
-              <Image
-                source={{ uri: image }}
-                style={{
-                  width: 76,
-                  height: 76,
-                  borderRadius: 10,
-                  backgroundColor: C.bg,
-                }}
-              />
-            ) : (
-              <View
-                style={{
-                  width: 76,
-                  height: 76,
-                  borderRadius: 10,
-                  backgroundColor: C.bg,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 10, color: C.muted }}>No image</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+              <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
+                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Product name</Text>
+                <Input value={name} onChangeText={setName} />
               </View>
-            )}
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Button label="Choose image" secondary onPress={chooseImage} />
+              <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
+                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Price per kilo (₱)</Text>
+                <Input value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
               </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  label="Clear image"
-                  secondary
-                  onPress={() => setImage(null)}
-                />
+              <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
+                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Price per sack (₱)</Text>
+                <Input value={sackPrice} onChangeText={setSackPrice} keyboardType="decimal-pad" />
+              </View>
+              <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
+                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Stock quantity (kg)</Text>
+                <Input value={stock} onChangeText={setStock} keyboardType="decimal-pad" />
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg }}>
+              {image ? (
+                <Image source={{ uri: image }} resizeMode="cover" style={{ width: 88, height: 88, borderRadius: 9, backgroundColor: C.white }} />
+              ) : (
+                <View style={{ width: 88, height: 88, borderRadius: 9, backgroundColor: C.white, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontSize: 10, color: C.muted }}>No image</Text>
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 7 }}>
+                <Text style={{ fontSize: 11, fontWeight: "900", color: C.text }}>Product image</Text>
+                <Button label="Choose image" compact secondary onPress={chooseImage} />
+                <Button label="Clear image" compact secondary onPress={() => setImage(null)} />
               </View>
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
