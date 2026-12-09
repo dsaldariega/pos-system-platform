@@ -10,5 +10,6 @@ export function calculateKg(input:number,mode:SaleMode,pricePerKg:number,sackKg=
   return result;
 }
 export function assertStockAvailable(requestedKg:number,remainingKg:number):void {
+  if(!Number.isFinite(requestedKg)||requestedKg<=0)throw new Error('Requested quantity must be greater than zero.');
   if(!Number.isFinite(remainingKg)||remainingKg<0||requestedKg>remainingKg+1e-8)throw new Error('Requested quantity exceeds the remaining stock for this order.');
 }
