@@ -108,9 +108,666 @@ export function MainScreen() {
   }, [toast]);
   const { width, height } = useWindowDimensions();
   const safe = useSafeAreaInsets();
-  const isWide = width > 760 && width > height;
+  const isWide = width > 760;
   const modalCentered = true;
-  const cols = width > 1100 ? 4 : width > 650 ? 3 : 2;
+  const cols = width > 1240 ? 5 : width > 960 ? 4 : width > 640 ? 3 : 2;
+  const reload = async () => {
+    await refresh();
+    const [s, sl, a, cs] = await Promise.all([
+      getStats(),
+      getSales(),
+      getAudits(),
+      getCategorySales(),
+    ]);
+    setStats(s);
+    setSales(sl);
+    setAudit(a);
+    setCategorySales(cs);
+  };
+  useEffect(() => {
+    reload().catch((e) => notify(String(e), "error"));
+  }, []);
+  const subcategories = useMemo(
+    () =>
+      category === "All"
+        ? []
+        : Array.from(
+            new Set(
+              items
+                .filter((p) => p.category === category)
+                .map((p) => p.subcategory),
+            ),
+          ).sort(),
+    [items, category],
+  );
+  const filtered = useMemo(
+    () =>
+      sortProducts(
+        items.filter(
+          (p) =>
+            (category === "All" || p.category === category) &&
+            (subcategory === "All" || p.subcategory === subcategory) &&
+            (p.name + " " + p.sku + " " + p.category + " " + p.subcategory)
+              .toLowerCase()
+              .includes(search.toLowerCase()),
+        ),
+        sort,
+      ),
+    [items, category, subcategory, search, sort],
+  );
+  const total = cart.reduce((n, l) => n + l.lineTotal, 0);
+  const stockAlerts = items
+    .filter((p) => p.stock_qty <= 0 || p.stock_qty <= p.low_stock_threshold)
+    .sort((a, b) => a.stock_qty - b.stock_qty);
+  const salesDelta =
+    stats.yesterday > 0
+      ? ((stats.today - stats.yesterday) / stats.yesterday) * 100
+      : null;
+  const remaining = (p: Product) =>
+    p.stock_qty -
+    cart
+      .filter((l) => l.product.id === p.id)
+      .reduce((n, l) => n + l.quantityKg, 0);
+  function addLine() {
+    if (!selected) return;
+    let calc;
+    try {
+      if (mode === "PESO" && !selected.allow_peso_sale)
+        throw Error("Peso sales are disabled for this product.");
+      calc = calculateSale(
+        Number(qty),
+        mode,
+        selected.price_per_kg,
+        selected.sack_kg,
+        selected.sack_price,
+      );
+      assertStockAvailable(calc.quantityKg, remaining(selected));
+    } catch (e) {
+      notify(String(e), "warning");
+      return;
+    }
+    const old = cart.find(
+      (l) => l.product.id === selected.id && l.saleMode === mode,
+    );
+    const line = {
+      product: selected,
+      quantityKg: (old?.quantityKg || 0) + calc.quantityKg,
+      unitPrice: calc.unitPrice,
+      lineTotal: (old?.lineTotal || 0) + calc.lineTotal,
+      saleMode: mode,
+    };
+    setCart(
+      old
+        ? cart.map((l) =>
+            l.product.id === selected.id && l.saleMode === mode ? line : l,
+          )
+        : [...cart, line],
+    );
+    setSelected(null);
+  }
+  function openManage(p: Product) {
+    setManage(p);
+    setName(p.name);
+    setPrice(String(p.price_per_kg));
+    setSackPrice(String(p.sack_price));
+    setStock(String(p.stock_qty));
+    setImage(p.image_uri);
+  }
+  function openStockAdjustment(p: Product) {
+    setManage(null);
+    setAdjustProduct(p);
+    setAdjustMode("ADD");
+    setAdjustAmount("");
+    setAdjustReason("");
+  }
+  async function saveStockAdjustment() {
+    if (!adjustProduct) return;
+    try {
+      await adjustStock(
+        adjustProduct.id,
+        adjustMode,
+        Number(adjustAmount),
+        adjustReason,
+      );
+      setAdjustProduct(null);
+      await reload();
+      notify("Stock adjustment saved to the audit log.", "success");
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  }
+  async function save() {
+    if (!manage) return;
+    if (!name.trim() || !price.trim() || !sackPrice.trim() || !stock.trim()) {
+      notify("Product name, price, and stock are required.", "warning");
+      return;
+    }
+    try {
+      await saveProduct({
+        ...manage,
+        name,
+        price_per_kg: Number(price),
+        sack_price: Number(sackPrice),
+        stock_qty: Number(stock),
+        image_uri: image,
+      });
+      setManage(null);
+      await reload();
+      notify("Product changes saved.", "success");
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  }
+  async function chooseImage() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      notify("Allow photo access to choose a product image.", "warning");
+      return;
+    }
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      quality: 0.75,
+    });
+    if (!r.canceled) {
+      const source = r.assets[0].uri;
+      const ext = source.split(".").pop()?.split("?")[0] || "jpg";
+      const base = FileSystem.documentDirectory;
+      if (!base) throw Error("App storage is unavailable.");
+      const target = base + "product-" + Date.now() + "." + ext;
+      await FileSystem.copyAsync({ from: source, to: target });
+      setImage(target);
+    }
+  }
+  async function importCsv() {
+    try {
+      const f = await DocumentPicker.getDocumentAsync({
+        type: ["text/csv", "text/comma-separated-values"],
+        copyToCacheDirectory: true,
+      });
+      if (f.canceled) return;
+      const text = await FileSystem.readAsStringAsync(f.assets[0].uri);
+      const n = await importInventoryCsv(text);
+      await reload();
+      notify(
+        n +
+          " products updated. Existing sales and product records were preserved.",
+        "success",
+      );
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  }
+  async function exportCsv(kind: "inventory" | "audit" | "sales") {
+    try {
+      const cell = (v: any) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+      let lines: string[] = [];
+      if (kind === "inventory")
+        lines = [
+          "sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,allow_peso_sale,low_stock_threshold,stock_qty,batch,expiry",
+          ...items.map((p) =>
+            [
+              p.sku,
+              p.name,
+              p.category,
+              p.subcategory,
+              p.price_per_kg,
+              p.sack_kg,
+              p.sack_price,
+              p.allow_peso_sale,
+              p.low_stock_threshold,
+              p.stock_qty,
+              p.batch_number,
+              p.expiry_date,
+            ]
+              .map(cell)
+              .join(","),
+          ),
+        ];
+      if (kind === "audit")
+        lines = [
+          "timestamp,action_type,product_name,reference_no,old_value,new_value,delta_display,details",
+          ...audit.map((a) =>
+            [
+              a.timestamp,
+              a.action_type,
+              a.product_name,
+              a.reference_no,
+              a.old_value,
+              a.new_value,
+              a.delta_display,
+              a.details,
+            ]
+              .map(cell)
+              .join(","),
+          ),
+        ];
+      if (kind === "sales")
+        lines = [
+          "invoice_no,created_at,items_summary,total_amount,amount_tendered,change_amount",
+          ...sales.map((s) =>
+            [
+              s.invoice_no,
+              s.created_at,
+              s.items_summary,
+              s.total_amount,
+              s.amount_tendered,
+              s.change_amount,
+            ]
+              .map(cell)
+              .join(","),
+          ),
+        ];
+      const cache = FileSystem.cacheDirectory;
+      if (!cache) throw Error("App cache is unavailable.");
+      const uri = cache + "agrivet-" + kind + ".csv";
+      await FileSystem.writeAsStringAsync(uri, lines.join("\n"));
+      if (await Sharing.isAvailableAsync())
+        await Sharing.shareAsync(uri, { mimeType: "text/csv" });
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  }
+
+  if (loading) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: C.bg,
+        }}
+      >
+        <Text style={{ color: C.text }}>Preparing local database…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: safe.top }}>
+      <View
+        style={{
+          backgroundColor: C.white,
+          borderBottomWidth: 1,
+          borderBottomColor: C.border,
+          paddingHorizontal: 14,
+          paddingVertical: 9,
+          gap: 8,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text
+              style={{
+                fontSize: width > 700 ? 18 : 16,
+                fontWeight: "900",
+                color: C.text,
+              }}
+            >
+              {({ POS: "AgriVet POS — Touch Counter", Dashboard: "AgriVet POS — Owner Dashboard", Inventory: "AgriVet POS — Inventory & Stock Manager", Reports: "AgriVet POS — Sales Reports & History", Audit: "AgriVet POS — System Audit Log" } as Record<Tab, string>)[tab]}
+            </Text>
+            <Text style={{ fontSize: 10, color: C.muted }}>
+              Inventory · Sales · Audit · Offline ready
+            </Text>
+          </View>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+            }}
+          >
+            <View
+              style={{
+                paddingHorizontal: 9,
+                paddingVertical: 6,
+                borderRadius: 18,
+                backgroundColor:
+                  salesDelta === null
+                    ? C.bg
+                    : salesDelta >= 0
+                      ? "#DCFCE7"
+                      : "#FEE2E2",
+                borderWidth: 1,
+                borderColor:
+                  salesDelta === null
+                    ? C.border
+                    : salesDelta >= 0
+                      ? "#86EFAC"
+                      : "#FCA5A5",
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: "900",
+                  color:
+                    salesDelta === null
+                      ? C.muted
+                      : salesDelta >= 0
+                        ? "#15803D"
+                        : "#DC2626",
+                }}
+              >
+                {salesDelta === null
+                  ? "Today " + money(stats.today || 0)
+                  : (salesDelta >= 0 ? "↑ " : "↓ ") +
+                    Math.abs(salesDelta).toFixed(1) +
+                    "%"}{" "}
+                <Text style={{ fontWeight: "600" }}>vs yesterday</Text>
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Stock alerts"
+              accessibilityState={{ expanded: alertsOpen }}
+              onPress={() => setAlertsOpen((v) => !v)}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                borderRadius: 18,
+                backgroundColor: stockAlerts.length ? "#FEF3C7" : C.bg,
+                borderWidth: 1,
+                borderColor: stockAlerts.length ? "#FCD34D" : C.border,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: "900",
+                  color: stockAlerts.length ? "#B45309" : C.muted,
+                }}
+              >
+                ⚠ {stockAlerts.length} alerts
+              </Text>
+            </Pressable>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+            >
+              {[
+                { id: "forest", color: "#2D6A4F" },
+                { id: "ocean", color: "#1D6FA5" },
+                { id: "terracotta", color: "#B45309" },
+                { id: "plum", color: "#6D28D9" },
+              ].map((a) => (
+                <Pressable
+                  key={a.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.id + " accent"}
+                  accessibilityState={{ selected: accent === a.id }}
+                  onPress={() => setAccent(a.id as ThemeAccent)}
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: 9,
+                    backgroundColor: a.color,
+                    borderWidth: accent === a.id ? 2 : 1,
+                    borderColor: C.text,
+                  }}
+                />
+              ))}
+              <Pressable accessibilityRole="button" accessibilityLabel={themeMode === "dark" ? "Dark Mode enabled. Switch to Light Mode" : "Light Mode enabled. Switch to Dark Mode"} onPress={() => setThemeMode(themeMode === "dark" ? "light" : "dark")} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: C.pale, borderWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={{ fontSize: 11, color: C.green }}>{themeMode === "dark" ? "☀" : "☾"}</Text>
+                <Text style={{ fontSize: 10, fontWeight: "900", color: C.green }}>{themeMode === "dark" ? "Dark Mode" : "Light Mode"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <Modal
+        visible={alertsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAlertsOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 18,
+            backgroundColor: "#0007",
+          }}
+        >
+          <View
+            style={{
+              width: "100%",
+              maxWidth: 480,
+              maxHeight: "80%",
+              backgroundColor: C.white,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: C.border,
+              padding: 14,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
+                Inventory alerts · {stockAlerts.length}
+              </Text>
+              <Pressable onPress={() => setAlertsOpen(false)} hitSlop={10}>
+                <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
+              </Pressable>
+            </View>
+            <ScrollView>
+              {stockAlerts.length ? (
+                stockAlerts.slice(0, 20).map((p) => (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => {
+                      setTab("Inventory");
+                      setInvSearch(p.name);
+                      setInvStatus("ALL");
+                      setAlertsOpen(false);
+                    }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      paddingVertical: 10,
+                      borderBottomWidth: 1,
+                      borderBottomColor: C.border,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{ flex: 1, fontSize: 12, color: C.text }}
+                    >
+                      {p.name}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: "900",
+                        color: p.stock_qty <= 0 ? C.red : "#B45309",
+                      }}
+                    >
+                      {p.stock_qty <= 0
+                        ? "OUT OF STOCK"
+                        : p.stock_qty.toFixed(2) + " kg · LOW"}
+                    </Text>
+                  </Pressable>
+                ))
+              ) : (
+                <Text
+                  style={{ fontSize: 12, color: C.muted, paddingVertical: 12 }}
+                >
+                  No stock alerts. All products are above their low-stock
+                  threshold.
+                </Text>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <View style={{ flex: 1, flexDirection: isWide ? "row" : "column" }}>
+        {isWide && (
+          <View
+            style={{
+              width: 76,
+              backgroundColor: C.green,
+              borderRightWidth: 0,
+              borderRightColor: C.green,
+              paddingVertical: 10,
+              paddingHorizontal: 5,
+              gap: 6,
+            }}
+          >
+            <View style={{ alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.18)", marginBottom: 4 }}>
+              <Text style={{ fontSize: 13, fontWeight: "900", letterSpacing: 0.4, color: "#FFFFFF" }}>AgriVet</Text>
+            </View>
+            {tabs.map((t) => (
+              <Pressable
+                key={t}
+                accessibilityRole="button"
+                accessibilityState={{ selected: tab === t }}
+                onPress={() => setTab(t)}
+                style={{
+                  minHeight: 58,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 9,
+                  backgroundColor: tab === t ? C.greenMid : "transparent",
+                  paddingHorizontal: 2,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "800",
+                    import React, { useEffect, useMemo, useState } from "react";
+import {
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useApp } from "@/context/provider";
+import type { Product, CartLine, SortOption, Category } from "@/types";
+import { useTheme } from "@/context/theme";
+import type { ThemeAccent } from "@/context/theme";
+import { sortProducts } from "@/utils/sort";
+import { calculateSale, assertStockAvailable } from "@/utils/sales";
+import {
+  getAudits,
+  getSales,
+  getStats,
+  getCategorySales,
+  completeSale,
+  saveProduct,
+  importInventoryCsv,
+  adjustStock,
+} from "@/db/repository";
+import {
+  Button,
+  Input,
+  Panel,
+  FilterDropdown,
+  ToastNotification,
+} from "@/components/ui";
+import { ProductCard } from "@/components/product-card";
+import { SalesHistoryTable } from "@/components/sales-history-table";
+import { DataTable } from "@/components/data-table";
+type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
+const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Audit"];
+const sorts: { label: string; value: SortOption }[] = [
+  { label: "A–Z", value: "name_asc" },
+  { label: "Z–A", value: "name_desc" },
+  { label: "Price ↑", value: "price_asc" },
+  { label: "Price ↓", value: "price_desc" },
+  { label: "Stock ↓", value: "stock_desc" },
+  { label: "Stock ↑", value: "stock_asc" },
+  { label: "Available first", value: "available_first" },
+];
+const money = (n: number) => "₱" + n.toFixed(2);
+export function MainScreen() {
+  const { items, loading, refresh } = useApp();
+  const {
+    mode: themeMode,
+    accent,
+    colors: C,
+    setMode: setThemeMode,
+    setAccent,
+  } = useTheme();
+  const [tab, setTab] = useState<Tab>("POS"),
+    [category, setCategory] = useState<"All" | Category>("All"),
+    [subcategory, setSubcategory] = useState("All"),
+    [search, setSearch] = useState(""),
+    [sort, setSort] = useState<SortOption>("name_asc"),
+    [cart, setCart] = useState<CartLine[]>([]),
+    [selected, setSelected] = useState<Product | null>(null),
+    [manage, setManage] = useState<Product | null>(null),
+    [adjustProduct, setAdjustProduct] = useState<Product | null>(null),
+    [adjustMode, setAdjustMode] = useState<"ADD" | "DEDUCT">("ADD"),
+    [adjustAmount, setAdjustAmount] = useState(""),
+    [adjustReason, setAdjustReason] = useState(""),
+    [checkoutOpen, setCheckoutOpen] = useState(false),
+    [qty, setQty] = useState("0"),
+    [mode, setSaleMode] = useState<"KILO" | "SACK" | "PESO">("KILO"),
+    [tender, setTender] = useState("0"),
+    [name, setName] = useState(""),
+    [price, setPrice] = useState(""),
+    [sackPrice, setSackPrice] = useState(""),
+    [stock, setStock] = useState(""),
+    [image, setImage] = useState<string | null>(null),
+    [stats, setStats] = useState<any>({}),
+    [sales, setSales] = useState<any[]>([]),
+    [categorySales, setCategorySales] = useState<any[]>([]),
+    [audit, setAudit] = useState<any[]>([]),
+    [auditSearch, setAuditSearch] = useState(""),
+    [auditType, setAuditType] = useState("ALL"),
+    [invSearch, setInvSearch] = useState(""),
+    [invStatus, setInvStatus] = useState<"ALL" | "OUT" | "LOW" | "HEALTHY">(
+      "ALL",
+    ),
+    [alertsOpen, setAlertsOpen] = useState(false),
+    [toast, setToast] = useState<{
+      message: string;
+      type: "success" | "warning" | "error" | "info";
+    } | null>(null);
+  const notify = (
+    message: string,
+    type: "success" | "warning" | "error" | "info" = "info",
+  ) => setToast({ message, type });
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const { width, height } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const isWide = width > 760;
+  const modalCentered = true;
+  const cols = width > 1240 ? 5 : width > 960 ? 4 : width > 640 ? 3 : 2;
   const reload = async () => {
     await refresh();
     const [s, sl, a, cs] = await Promise.all([
@@ -625,19 +1282,16 @@ export function MainScreen() {
           <View
             style={{
               width: 76,
-              backgroundColor: C.white,
-              borderRightWidth: 1,
-              borderRightColor: C.border,
+              backgroundColor: C.green,
+              borderRightWidth: 0,
+              borderRightColor: C.green,
               paddingVertical: 10,
               paddingHorizontal: 5,
               gap: 6,
             }}
           >
-            <View style={{ alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.border, gap: 4 }}>
-              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: C.pale, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontSize: 22, fontWeight: "900", color: C.green }}>✚</Text>
-              </View>
-              <Text style={{ fontSize: 9, fontWeight: "900", color: C.green }}>AgriVet POS</Text>
+            <View style={{ alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.18)", marginBottom: 4 }}>
+              <Text style={{ fontSize: 13, fontWeight: "900", letterSpacing: 0.4, color: "#FFFFFF" }}>AgriVet</Text>
             </View>
             {tabs.map((t) => (
               <Pressable
@@ -650,7 +1304,7 @@ export function MainScreen() {
                   alignItems: "center",
                   justifyContent: "center",
                   borderRadius: 9,
-                  backgroundColor: tab === t ? C.pale : "transparent",
+                  backgroundColor: tab === t ? C.greenMid : "transparent",
                   paddingHorizontal: 2,
                 }}
               >
@@ -658,7 +1312,7 @@ export function MainScreen() {
                   style={{
                     fontSize: 10,
                     fontWeight: "800",
-                    color: tab === t ? C.green : C.muted,
+                    
                     textAlign: "center",
                   }}
                 >
@@ -729,7 +1383,9 @@ export function MainScreen() {
                     </Pressable>
                   ))}
                 </ScrollView>
-                {category !== "All" && (
+                {category === "All" ? (
+                  <View style={{ minHeight: 28, justifyContent: "center" }}><Text style={{ fontSize: 11, color: C.muted }}>Filter Subcategories (A–Z): Select a category above.</Text></View>
+                ) : (
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
