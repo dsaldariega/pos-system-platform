@@ -2,7 +2,8 @@ import React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Panel } from "@/components/ui";
 import { SalesHistoryTable } from "@/components/sales-history-table";
-type ScreenProps = { screenProps: any };
+import type { ScreenViewModel } from "@/screens/screen-props";
+type ScreenProps = { screenProps: ScreenViewModel };
 
 export function DashboardScreen({ screenProps: p }: ScreenProps) {
   const { items, C, setTab, category, name, stock, stats, sales, categorySales, width, height, total, stockAlerts, money } = p;
