@@ -1,10 +1,11 @@
-import type { Product, CartLine, SortOption, Category } from "@/types";
+import type { Product, CartLine, SortOption, Category, Sale, AuditEntry } from "@/types";
+import type { ThemeColors } from "@/context/theme";
 
 export type Setter<T> = (value: T | ((current: T) => T)) => void;
 
 export interface ScreenViewModel {
   items: Product[];
-  C: any;
+  C: ThemeColors;
   category: "All" | Category;
   setCategory: Setter<"All" | Category>;
   subcategory: string;
@@ -32,9 +33,9 @@ export interface ScreenViewModel {
   sorts: { label: string; value: SortOption }[];
   setTab: Setter<"POS" | "Dashboard" | "Inventory" | "Reports" | "Audit">;
   stock: string;
-  stats: any;
-  sales: any[];
-  categorySales: any[];
+  stats: { today: number; count: number; yesterday: number; month: number; previousMonth: number; sealed: number; low: number; inventoryCount: number };
+  sales: Sale[];
+  categorySales: { category: string; total: number }[];
   stockAlerts: Product[];
   price: string;
   image: string | null;
@@ -46,7 +47,7 @@ export interface ScreenViewModel {
   importCsv: () => Promise<void>;
   exportCsv: (kind: "inventory" | "audit" | "sales") => Promise<void>;
   sortProducts: typeof import("@/utils/sort").sortProducts;
-  audit: any[];
+  audit: AuditEntry[];
   auditSearch: string;
   setAuditSearch: Setter<string>;
   auditType: string;
