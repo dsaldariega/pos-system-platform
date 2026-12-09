@@ -687,13 +687,13 @@ export function MainScreen() {
               backgroundColor: C.green,
               borderRightWidth: 0,
               borderRightColor: C.green,
-              paddingVertical: 10,
-              paddingHorizontal: 5,
+              paddingVertical: 12,
+              paddingHorizontal: 4,
               gap: 6,
             }}
           >
-            <View style={{ alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.18)", marginBottom: 4 }}>
-              <Text style={{ fontSize: 13, fontWeight: "900", letterSpacing: 0.4, color: "#FFFFFF" }}>Agrivet</Text>
+            <View style={{ alignItems: "center", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.18)", marginBottom: 4, width: "100%" }}>
+              <Text style={{ fontSize: 13, fontWeight: "800", letterSpacing: 0.4, color: "#FFFFFF", textAlign: "center" }}>Agrivet</Text>
             </View>
             {tabs.map((t) => (
               <Pressable
@@ -702,19 +702,23 @@ export function MainScreen() {
                 accessibilityState={{ selected: tab === t }}
                 onPress={() => setTab(t)}
                 style={{
+                  width: "100%",
                   minHeight: 58,
+                  paddingVertical: 9,
+                  paddingHorizontal: 2,
+                  borderRadius: 8,
+                  backgroundColor: tab === t ? C.greenMid : "transparent",
+                  flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: 9,
-                  backgroundColor: tab === t ? C.greenMid : "transparent",
-                  paddingHorizontal: 2,
+                  gap: 3,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 10,
-                    fontWeight: "800",
-                    
+                    fontWeight: "600",
+                    color: tab === t ? "#FFFFFF" : "rgba(255,255,255,0.75)",
                     textAlign: "center",
                   }}
                 >
