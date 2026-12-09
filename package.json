@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "check": "npm run typecheck && npm test && npm run doctor",
-    "test": "tsx --test src/db/seed.test.ts src/utils/sort.test.ts src/utils/csv.test.ts"
+    "test": "tsx --test src/db/seed.test.ts src/utils/sort.test.ts src/utils/csv.test.ts src/utils/sales.test.ts"
   },
   "dependencies": {
     "expo": "~58.1.1",

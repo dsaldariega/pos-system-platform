@@ -1,9 +1,17 @@
 # AgriVet POS
 
-Offline-first POS, inventory, reports, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
+Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
 
-Install dependencies with npm install, then run npx expo start. Run npm run typecheck for static validation.
+## Run locally
+1. Install Node.js 22.13+ and dependencies with `npm install`.
+2. Start Expo with `npx expo start`.
+3. Run validation with `npm run check`.
 
-The first launch creates the local schema and seeds 60 products with zero stock. Checkout revalidates stock inside one SQLite transaction, records the sale and line items, deducts stock, and writes audit entries. Inventory CSV import accepts name and stock_qty columns (aliases product/item and stock/quantity/qty/kg are accepted); price_per_kg or price is optional.
+## Local database
+The first launch creates the SQLite schema and seeds exactly 60 products (16 Cat Food, 13 Dog Food, 31 Chicken Feeds), each with 0.00 kg stock. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records sale and sale-item rows, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
 
-main is reserved for stable releases. dev is the active development branch.
+## CSV
+Inventory import accepts the supplied sample schema, including `name`, `stock_base`, and `kilo_or_unit_price`. It also accepts simplified headers such as `name,stock_qty,price_per_kg`. Inventory, sales, and audit logs can be exported as CSV.
+
+## Development
+`main` is reserved for stable releases; active development happens on `dev`.

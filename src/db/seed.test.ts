@@ -10,7 +10,7 @@ test('catalog contains exactly 60 products in the requested categories', () => {
   assert.equal(new Set(SEED_PRODUCTS.map(p => p.name.toLowerCase())).size, 60);
 });
 
-test('Ready Mix is canonical and no Reddy Mix spelling remains', () => {
+test('Ready Mix is the canonical feed name', () => {
   assert.ok(SEED_PRODUCTS.some(p => p.name === 'Ready Mix'));
   assert.ok(!SEED_PRODUCTS.some(p => /reddys? mix/i.test(p.name)));
 });
