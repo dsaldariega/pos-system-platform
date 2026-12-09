@@ -2,7 +2,8 @@ import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Input, FilterDropdown } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-type ScreenProps = { screenProps: any };
+import type { ScreenViewModel } from "@/screens/screen-props";
+type ScreenProps = { screenProps: ScreenViewModel };
 
 export function AuditScreen({ screenProps: p }: ScreenProps) {
   const { C, sales, audit, auditSearch, setAuditSearch, auditType, setAuditType, width, exportCsv } = p;
