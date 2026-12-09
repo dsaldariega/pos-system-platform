@@ -208,8 +208,8 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                                     item.stock_qty <= 0
                                       ? C.red
                                       : item.stock_qty <= item.low_stock_threshold
-                                        ? "#B45309"
-                                        : "#15803D",
+                                        ? C.warning
+                                        : C.success,
                                 }}
                               >
                                 {item.stock_qty.toFixed(2)} kg

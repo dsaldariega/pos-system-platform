@@ -86,7 +86,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                               fontWeight: "900",
                               color:
                                 card.kind === "out"
-                                  ? "#DC2626"
+                                  ? C.red
                                   : card.kind === "stock"
                                     ? (stats.sealed + stats.low) /
                                         Math.max(1, items.length) >
@@ -95,8 +95,8 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                                       : (stats.sealed + stats.low) /
                                             Math.max(1, items.length) >
                                           0.2
-                                        ? "#B45309"
-                                        : "#15803D"
+                                        ? C.warning
+                                        : C.success
                                     : C.text,
                             }}
                           >
@@ -195,7 +195,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
                                     )) *
                                     100 +
                                   "%",
-                                backgroundColor: C.green,
+                                backgroundColor: C.primary,
                                 borderRadius: 5,
                               }}
                             />

@@ -542,16 +542,16 @@ export function MainScreen() {
                 paddingHorizontal: 10,
                 paddingVertical: 7,
                 borderRadius: 18,
-                backgroundColor: stockAlerts.length ? "#FEF3C7" : C.bg,
+                backgroundColor: stockAlerts.length ? C.warningBg : C.bg,
                 borderWidth: 1,
-                borderColor: stockAlerts.length ? "#FCD34D" : C.border,
+                borderColor: stockAlerts.length ? C.warning : C.border,
               }}
             >
               <Text
                 style={{
                   fontSize: 10,
                   fontWeight: "900",
-                  color: stockAlerts.length ? "#B45309" : C.muted,
+                  color: stockAlerts.length ? C.warning : C.muted,
                 }}
               >
                 ⚠ {stockAlerts.length} alerts
@@ -584,7 +584,7 @@ export function MainScreen() {
               ))}
               <Pressable accessibilityRole="button" accessibilityLabel={themeMode === "dark" ? "Dark Mode enabled. Switch to Light Mode" : "Light Mode enabled. Switch to Dark Mode"} onPress={() => setThemeMode(themeMode === "dark" ? "light" : "dark")} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: C.pale, borderWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Text style={{ fontSize: 11, color: C.green }}>{themeMode === "dark" ? "☀" : "☾"}</Text>
-                <Text style={{ fontSize: 10, fontWeight: "900", color: C.green }}>{themeMode === "dark" ? "Dark Mode" : "Light Mode"}</Text>
+                <Text style={{ fontSize: 10, fontWeight: "900", color: C.green }}>{themeMode === "dark" ? "Light Mode" : "Dark Mode"}</Text>
               </Pressable>
             </View>
           </View>
@@ -664,7 +664,7 @@ export function MainScreen() {
                       style={{
                         fontSize: 10,
                         fontWeight: "900",
-                        color: p.stock_qty <= 0 ? C.red : "#B45309",
+                        color: p.stock_qty <= 0 ? C.red : C.warning,
                       }}
                     >
                       {p.stock_qty <= 0
@@ -691,9 +691,9 @@ export function MainScreen() {
           <View
             style={{
               width: 76,
-              backgroundColor: C.green,
+              backgroundColor: C.sidebar,
               borderRightWidth: 0,
-              borderRightColor: C.green,
+              borderRightColor: C.sidebar,
               paddingVertical: 12,
               paddingHorizontal: 4,
               gap: 6,
@@ -714,7 +714,7 @@ export function MainScreen() {
                   paddingVertical: 9,
                   paddingHorizontal: 2,
                   borderRadius: 8,
-                  backgroundColor: tab === t ? C.greenMid : "transparent",
+                  backgroundColor: tab === t ? C.navActive : "transparent",
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
@@ -781,14 +781,14 @@ export function MainScreen() {
                 alignItems: "center",
                 paddingVertical: 11,
                 borderBottomWidth: tab === t ? 3 : 0,
-                borderBottomColor: C.green,
+                borderBottomColor: C.border,
               }}
             >
               <Text
                 style={{
                   fontSize: width < 390 ? 9 : 11,
                   fontWeight: "800",
-                  color: tab === t ? C.green : C.muted,
+                  color: tab === t ? C.greenMid : C.muted,
                 }}
               >
                 {t}

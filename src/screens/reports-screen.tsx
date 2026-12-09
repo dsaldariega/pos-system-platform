@@ -97,7 +97,7 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
                                     )) *
                                     100 +
                                   "%",
-                                backgroundColor: C.green,
+                                backgroundColor: C.primary,
                                 borderRadius: 5,
                               }}
                             />

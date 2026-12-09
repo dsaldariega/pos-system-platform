@@ -6,8 +6,8 @@ export function ProductCard({ p, onPress }: { p: Product; onPress: () => void })
  const { colors: C } = useTheme();
  const out = p.stock_qty <= 0;
  const low = !out && p.stock_qty <= p.low_stock_threshold;
- const stockColor = out ? C.red : low ? '#D97706' : '#15803D';
- const stockBg = out ? '#FEE2E2' : low ? '#FEF3C7' : '#DCFCE7';
+ const stockColor = out ? C.red : low ? C.warning : C.success;
+ const stockBg = out ? C.redBg : low ? C.warningBg : C.successBg;
  return <Pressable accessibilityRole="button" accessibilityLabel={p.name+(out?', out of stock':', '+p.stock_qty.toFixed(2)+' kilograms available')} accessibilityState={{disabled:out}} disabled={out} onPress={onPress} style={({pressed})=>({flex:1,minHeight:112,paddingHorizontal:9,paddingVertical:8,backgroundColor:C.white,borderWidth:1,borderColor:C.border,borderRadius:9,opacity:out?0.7:pressed?0.86:1,flexDirection:'row',alignItems:'stretch',justifyContent:'space-between',gap:7,overflow:'hidden'})}>
   <View style={{flex:1,minWidth:0,justifyContent:'space-between'}}>
    <View><Text numberOfLines={1} style={{fontSize:8.5,fontWeight:'800',textTransform:'uppercase',color:C.greenMid,letterSpacing:0.25}}>{p.category}</Text><Text numberOfLines={2} style={{fontSize:11.5,lineHeight:14,fontWeight:'700',color:C.text,marginTop:2}}>{p.name}</Text></View>

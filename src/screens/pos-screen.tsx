@@ -49,7 +49,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                             paddingHorizontal: 10,
                             borderRadius: 8,
                             borderWidth: 1,
-                            borderColor: category === c.value ? C.green : C.border,
+                            borderColor: category === c.value ? C.greenMid : C.border,
                             backgroundColor:
                               category === c.value ? C.pale : C.white,
                             alignItems: "center",
@@ -60,7 +60,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                             style={{
                               fontSize: 11,
                               fontWeight: "800",
-                              color: category === c.value ? C.green : C.text,
+                              color: category === c.value ? C.greenMid : C.text,
                             }}
                           >
                             {c.label}
@@ -101,7 +101,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                                   paddingVertical: 5,
                                   borderRadius: 8,
                                   borderWidth: 1,
-                                  borderColor: subcategory === value ? C.green : C.border,
+                                  borderColor: subcategory === value ? C.greenMid : C.border,
                                   backgroundColor: subcategory === value ? C.pale : C.white,
                                   justifyContent: "center",
                                 }}
@@ -110,7 +110,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                                   style={{
                                     fontSize: 10,
                                     fontWeight: "700",
-                                    color: subcategory === value ? C.green : C.text,
+                                    color: subcategory === value ? C.greenMid : C.text,
                                   }}
                                 >
                                   {value}
