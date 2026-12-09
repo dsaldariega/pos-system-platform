@@ -40,6 +40,7 @@ import { DashboardScreen } from "@/screens/dashboard-screen";
 import { InventoryScreen } from "@/screens/inventory-screen";
 import { ReportsScreen } from "@/screens/reports-screen";
 import { AuditScreen } from "@/screens/audit-screen";
+import type { ScreenViewModel } from "@/screens/screen-props";
 type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
 const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Audit"];
 const sorts: { label: string; value: SortOption }[] = [
@@ -380,7 +381,7 @@ export function MainScreen() {
     }
   }
 
-  const screenProps = {
+  const screenProps: ScreenViewModel = {
     items,
     C,
     category,
