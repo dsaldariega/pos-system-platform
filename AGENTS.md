@@ -8,4 +8,5 @@
 - Keep the 60-item seed catalog at zero stock. Use the canonical product name `Ready Mix`.
 - Persist picked product photos under the app document directory, not the temporary picker cache.
 - Preserve an audit entry for stock, price, product detail, sale, and CSV-import changes.
+- Keep the v10 forest theme, selectable accent palettes, and light/dark appearance available across shared components.
 - Before considering a phase complete, run `npm run check` and manually exercise POS, Manage, CSV import/export, and checkout failure recovery.

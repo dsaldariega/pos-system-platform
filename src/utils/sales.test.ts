@@ -7,6 +7,7 @@ test('Kilo, Sack and Peso inputs convert to kilograms',()=>{
   assert.equal(calculateKg(1,'SACK',40),50);
   assert.equal(calculateKg(1,'SACK',40,20),20);
   assert.equal(calculateKg(200,'PESO',40),5);
+  assert.equal(calculateKg(100,'PESO',42),2.381);
 });
 test('sale totals follow the selected sale mode and configured sack price',()=>{
   assert.deepEqual(calculateSale(2,'KILO',40,20,750),{quantityKg:2,lineTotal:80,unitPrice:40});

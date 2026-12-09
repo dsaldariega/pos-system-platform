@@ -3,15 +3,36 @@
 Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
 
 ## Run locally
+
 1. Install Node.js 22.13+ and dependencies with `npm install`.
 2. Start Expo with `npx expo start`.
 3. Run validation with `npm run check`.
 
 ## Local database
-The first launch creates the SQLite schema and seeds exactly 60 products (16 Cat Food, 13 Dog Food, 31 Chicken Feeds), each with 0.00 kg stock. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records sale and sale-item rows, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved. Sack conversion is product-specific: 20 kg for Cat/Dog Food and 50 kg for Chicken Feeds, matching the supplied inventory template.
 
-## CSV
-Inventory import accepts the supplied sample schema, including `name`, `stock_base`, and `kilo_or_unit_price`. It also accepts simplified headers such as `name,stock_qty,price_per_kg`. Inventory, sales, and audit logs can be exported as CSV.
+The first launch creates the SQLite schema and seeds exactly 60 products (16 Cat Food, 13 Dog Food, 31 Chicken Feeds), each with 0.00 kg stock. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records the sale and item snapshots, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
+
+The interface follows the v10 forest-green prototype and includes selectable Forest, Ocean, Terracotta, and Plum accents plus light/dark appearance modes.
+
+Sack size is product-specific: 20 kg for Cat/Dog Food and 50 kg for Chicken Feeds. Kilo, sack, and peso sales use their corresponding price calculation; peso sales deduct the equivalent kilograms while retaining the entered peso amount. Sack prices are stored independently from per-kilo prices.
+
+Existing databases are upgraded through additive migrations. The app does not reset the product catalog, sales, or audit history during schema updates.
+
+## Inventory CSV
+
+The importer supports the supplied prototype template, including:
+
+- `sku`, `name`, `category`, `subcategory`
+- `allow_scoop`, `sack_kg`, `sack_price`, `kilo_or_unit_price`
+- `stock_base`, `low_threshold`, `batch`, and `expiry`
+
+It also accepts the equivalent app export headers such as `allow_peso_sale`, `price_per_kg`, `stock_qty`, `batch_number`, and `expiry_date`. Rows match existing products by SKU first, then by product name. Imports update matched products without replacing the catalog or removing historical sales. Invalid rows roll back the import; unmatched rows are skipped and included in the import audit summary.
+
+Inventory, sales, and audit logs can be exported as CSV.
 
 ## Development
-`main` is reserved for stable releases; active development happens on `dev`.
+
+- Keep active development on `dev`; `main` is reserved for stable releases.
+- Keep POS operations fully offline; no required backend or login.
+- Route database writes through `src/db/repository.ts`.
+- Preserve transactional stock validation and audit logging for every relevant change.
