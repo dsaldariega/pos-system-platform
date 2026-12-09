@@ -414,10 +414,7 @@ export function MainScreen() {
             >
               {({ POS: "AgriVet POS — Touch Counter", Dashboard: "AgriVet POS — Owner Dashboard", Inventory: "AgriVet POS — Inventory & Stock Manager", Reports: "AgriVet POS — Sales Reports & History", Audit: "AgriVet POS — System Audit Log" } as Record<Tab, string>)[tab]}
             </Text>
-            <Text style={{ fontSize: 10, color: C.muted }}>
-              Inventory · Sales · Audit · Offline ready
-            </Text>
-          </View>
+                      </View>
           <View
             style={{
               flexDirection: "row",
@@ -1069,7 +1066,7 @@ export function MainScreen() {
                 color: C.text,
               }}
             >
-              {tab === "POS" ? "AgriVet POS" : tab}
+              {({ POS: "AgriVet POS — Touch Counter", Dashboard: "AgriVet POS — Owner Dashboard", Inventory: "AgriVet POS — Inventory & Stock Manager", Reports: "AgriVet POS — Sales Reports & History", Audit: "AgriVet POS — System Audit Log" } as Record<Tab, string>)[tab]}
             </Text>
             <Text style={{ fontSize: 10, color: C.muted }}>
               Inventory · Sales · Audit · Offline ready
