@@ -1,4 +1,5 @@
 import React from "react";
+import type { Product } from "@/types";
 import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
@@ -8,7 +9,8 @@ import { DataTable } from "@/components/data-table";
 type ScreenProps = { screenProps: any };
 
 export function InventoryScreen({ screenProps: p }: ScreenProps) {
-  const { items, C, category, subcategory, sort, setSort, name, price, stock, image, invSearch, setInvSearch, invStatus, setInvStatus, width, height, openManage, importCsv, exportCsv, money, sorts, sortProducts } = p;
+  const { items: rawItems, C, category, subcategory, sort, setSort, name, price, stock, image, invSearch, setInvSearch, invStatus, setInvStatus, width, height, openManage, importCsv, exportCsv, money, sorts, sortProducts } = p;
+  const items = rawItems as Product[];
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
                   <View style={{ gap: 3 }}>
