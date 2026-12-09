@@ -950,6 +950,8 @@ export function MainScreen() {
               maxWidth: 620,
               alignSelf: "center",
               backgroundColor: C.white,
+              borderWidth: 1,
+              borderColor: C.border,
               borderRadius: modalCentered ? 20 : 0,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
@@ -983,18 +985,22 @@ export function MainScreen() {
                 <Input value={stock} onChangeText={setStock} keyboardType="decimal-pad" />
               </View>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg }}>
-              {image ? (
-                <Image source={{ uri: image }} resizeMode="cover" style={{ width: 88, height: 88, borderRadius: 9, backgroundColor: C.white }} />
-              ) : (
-                <View style={{ width: 88, height: 88, borderRadius: 9, backgroundColor: C.white, alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontSize: 10, color: C.muted }}>No image</Text>
+            <View style={{ padding: 10, borderRadius: 11, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, gap: 9 }}>
+              <Text style={{ fontSize: 12, fontWeight: "900", color: C.text }}>Product image preview</Text>
+              <View style={{ width: "100%", height: Math.min(210, Math.max(150, width * 0.34)), borderRadius: 9, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+                {image ? (
+                  <Image source={{ uri: image }} resizeMode="contain" style={{ width: "100%", height: "100%" }} />
+                ) : (
+                  <Text style={{ fontSize: 12, color: C.muted }}>No image selected</Text>
+                )}
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Button label="Choose image" compact secondary onPress={chooseImage} />
                 </View>
-              )}
-              <View style={{ flex: 1, gap: 7 }}>
-                <Text style={{ fontSize: 11, fontWeight: "900", color: C.text }}>Product image</Text>
-                <Button label="Choose image" compact secondary onPress={chooseImage} />
-                <Button label="Clear image" compact secondary onPress={() => setImage(null)} />
+                <View style={{ flex: 1 }}>
+                  <Button label="Clear image" compact secondary disabled={!image} onPress={() => setImage(null)} />
+                </View>
               </View>
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
