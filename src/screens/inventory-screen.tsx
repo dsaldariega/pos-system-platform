@@ -80,7 +80,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                         onPress={importCsv}
                       />
                       <Button
-                        label="↑ Export"
+                        label="↑ Export CSV"
                         compact
                         tone="export"
                         onPress={() => exportCsv("inventory")}

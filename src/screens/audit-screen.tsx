@@ -27,9 +27,9 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       </Text>
                     </View>
                     <Button
-                      label="Export CSV"
+                      label="↑ Export CSV"
                       compact
-                      secondary
+                      tone="export"
                       onPress={() => exportCsv("audit")}
                     />
                   </View>
@@ -66,14 +66,14 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                       onSelect={setAuditType}
                     />
                   </View>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2 }}>
+                  <ScrollView horizontal style={{ height: 76, flexGrow: 0, flexShrink: 0 }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 2, alignItems: "stretch" }}>
                     {[
                       ["Total Audit Records", audit.length],
                       ["Stocks Updates", audit.filter((a) => a.action_type === "STOCK_UPDATE").length],
                       ["Sales Transactions", audit.filter((a) => a.action_type === "SALE").length],
                       ["Price/Item Updates", audit.filter((a) => ["PRICE_UPDATE", "PRODUCT_EDIT"].includes(a.action_type)).length],
                     ].map(([label, value]) => (
-                      <View key={String(label)} style={{ width: 156, minHeight: 68, backgroundColor: C.white, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, justifyContent: "center", gap: 3 }}>
+                      <View key={String(label)} style={{ width: 156, height: 68, backgroundColor: C.white, borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, justifyContent: "center", gap: 3 }}>
                         <Text numberOfLines={1} style={{ fontSize: 9, color: C.muted }}>{label}</Text>
                         <Text style={{ fontWeight: "900", fontSize: 18, color: C.text }}>{value}</Text>
                       </View>
