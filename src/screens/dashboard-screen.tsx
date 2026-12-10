@@ -1,6 +1,6 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { ScreenHeader, SummaryCard } from "@/components/ui";
+import { Panel, ScreenHeader, SummaryCard } from "@/components/ui";
 import { CategorySalesPanel } from "@/components/category-sales-panel";
 import { SalesHistoryTable } from "@/components/sales-history-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
