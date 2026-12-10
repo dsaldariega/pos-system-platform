@@ -240,7 +240,10 @@ export function SummaryCard({
     <View
       style={[
         {
-          minHeight: 112,
+          minHeight: 120,
+          width: "100%",
+          flex: 1,
+          alignSelf: "stretch",
           padding: 13,
           borderRadius: C.radiusCard,
           borderWidth: 1,

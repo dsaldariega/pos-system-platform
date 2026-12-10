@@ -27,7 +27,12 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
       <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
         Dashboard
       </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <View style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "stretch",
+          gap: 8,
+        }}>
         {[
           {
             label: "Today sales",

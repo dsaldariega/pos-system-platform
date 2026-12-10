@@ -25,7 +25,12 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
       <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
         Reports
       </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <View style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "stretch",
+          gap: 8,
+        }}>
         {[
           {
             label: "Average order today",

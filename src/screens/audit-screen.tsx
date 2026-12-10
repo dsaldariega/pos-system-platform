@@ -44,6 +44,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
         style={{
           flexDirection: "row",
           flexWrap: "wrap",
+          alignItems: "stretch",
           gap: 8,
           width: "100%",
         }}
@@ -73,14 +74,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
               minWidth: width > 760 ? 135 : 120,
             }}
           >
-            <SummaryCard
-              style={{
-                minHeight: 104,
-                width: "100%",
-                justifyContent: "flex-start",
-                gap: 8,
-              }}
-            >
+            <SummaryCard>
               <Text
                 numberOfLines={2}
                 style={{
