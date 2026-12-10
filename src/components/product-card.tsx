@@ -29,8 +29,12 @@ export function ProductCard({
       disabled={out}
       onPress={onPress}
       style={({ pressed }) => ({
-        flex: 1,
-        minHeight: 198,
+        width: "100%",
+        height: 236,
+        minHeight: 236,
+        maxHeight: 236,
+        flexGrow: 0,
+        flexShrink: 0,
         padding: 10,
         backgroundColor: C.white,
         borderRadius: C.radiusCard,
