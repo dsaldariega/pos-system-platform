@@ -15,6 +15,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { useApp } from "@/context/provider";
 import type { Product, CartLine, SortOption, Category } from "@/types";
 import { useTheme } from "@/context/theme";
@@ -114,6 +115,7 @@ export function MainScreen() {
   }, [toast]);
   const checkoutLock = useRef(false);
   const { width, height } = useWindowDimensions();
+  const isPortrait = height > width;
   const safe = useSafeAreaInsets();
   const isWide = width > 900 || (width > 760 && width > height * 1.08);
   const modalCentered = true;
@@ -508,6 +510,63 @@ export function MainScreen() {
     setAuditType,
   };
 
+  if (isPortrait) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: C.bg,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingHorizontal: 32,
+          paddingVertical: 24,
+        }}
+      >
+        <StatusBar hidden />
+        <View
+          style={{
+            width: 112,
+            height: 112,
+            borderRadius: 56,
+            backgroundColor: C.white,
+            borderWidth: 1,
+            borderColor: C.border,
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: 24,
+          }}
+        >
+          <Text style={{ fontSize: 58, fontWeight: "800", color: C.green }}>
+            ↻
+          </Text>
+        </View>
+        <Text
+          style={{
+            color: C.text,
+            fontSize: 24,
+            fontWeight: "900",
+            textAlign: "center",
+            marginBottom: 10,
+          }}
+        >
+          Please rotate your device
+        </Text>
+        <Text
+          style={{
+            color: C.muted,
+            fontSize: 15,
+            lineHeight: 22,
+            textAlign: "center",
+            maxWidth: 340,
+          }}
+        >
+          AgriVet POS works best in landscape orientation. Turn your device
+          sideways to continue.
+        </Text>
+      </View>
+    );
+  }
+
   if (loading) {
     return (
       <View
@@ -525,6 +584,7 @@ export function MainScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: safe.top }}>
+      <StatusBar hidden={false} />
       <View
         style={{
           backgroundColor: C.white,
