@@ -2,7 +2,7 @@ import React from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import type { Product, SortOption } from "@/types";
 
-import { Button, Input, FilterDropdown, TablePanel } from "@/components/ui";
+import { Button, Input, FilterDropdown, TablePanel, ScreenHeader } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -34,14 +34,10 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
   } = p;
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
-      <View style={{ gap: 3 }}>
-        <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
-          Inventory
-        </Text>
-        <Text style={{ fontSize: 12, color: C.muted }}>
-          Manage product details, pricing, and available stock.
-        </Text>
-      </View>
+      <ScreenHeader
+        title="Inventory"
+        description="Manage product details, pricing, and available stock."
+      />
       <TablePanel
         style={{ flex: 1, minHeight: 0 }}
         title="Inventory Records"

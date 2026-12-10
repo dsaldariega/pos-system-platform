@@ -6,6 +6,7 @@ import {
   FilterDropdown,
   SummaryCard,
   TablePanel,
+  ScreenHeader,
 } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
@@ -24,22 +25,10 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
   } = p;
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <View style={{ gap: 3 }}>
-          <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
-            Audit
-          </Text>
-          <Text style={{ fontSize: 12, color: C.muted }}>
-            A traceable history of inventory and sales activity.
-          </Text>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Audit"
+        description="A traceable history of inventory and sales activity."
+      />
       <View
         style={{
           flexDirection: "row",

@@ -228,6 +228,26 @@ export function FilterDropdown({
   );
 }
 
+export function ScreenHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description?: string;
+}) {
+  const { colors: C } = useTheme();
+  return (
+    <View style={{ width: "100%", gap: 3 }}>
+      <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
+        {title}
+      </Text>
+      {description ? (
+        <Text style={{ fontSize: 12, color: C.muted }}>{description}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function SummaryCard({
   children,
   style,

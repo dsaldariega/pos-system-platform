@@ -1,6 +1,7 @@
 import React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { Panel, SummaryCard } from "@/components/ui";
+import { ScreenHeader, SummaryCard } from "@/components/ui";
+import { CategorySalesPanel } from "@/components/category-sales-panel";
 import { SalesHistoryTable } from "@/components/sales-history-table";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
@@ -24,9 +25,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
   } = p;
   return (
     <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }}>
-      <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
-        Dashboard
-      </Text>
+      <ScreenHeader title="Dashboard" />
       <View style={{
           flexDirection: "row",
           flexWrap: "wrap",
@@ -164,61 +163,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
           </View>
         ))}
       </View>
-      <Panel>
-        <Text style={{ fontWeight: "800", color: C.text }}>
-          Category sales today
-        </Text>
-        {categorySales.length ? (
-          categorySales.map((c) => (
-            <View key={c.category} style={{ gap: 4, paddingVertical: 5 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Text style={{ color: C.text, fontSize: 12 }}>
-                  {c.category}
-                </Text>
-                <Text
-                  style={{
-                    color: C.text,
-                    fontWeight: "800",
-                    fontSize: 12,
-                  }}
-                >
-                  {money(c.total)}
-                </Text>
-              </View>
-              <View
-                style={{
-                  height: 7,
-                  backgroundColor: C.bg,
-                  borderRadius: 5,
-                  overflow: "hidden",
-                }}
-              >
-                <View
-                  style={{
-                    height: 7,
-                    width:
-                      (Math.max(0, c.total) /
-                        Math.max(1, ...categorySales.map((x) => x.total))) *
-                        100 +
-                      "%",
-                    backgroundColor: C.primary,
-                    borderRadius: 5,
-                  }}
-                />
-              </View>
-            </View>
-          ))
-        ) : (
-          <Text style={{ color: C.muted }}>
-            No category sales recorded today.
-          </Text>
-        )}
-      </Panel>
+      <CategorySalesPanel categorySales={categorySales} money={money} />
       <Panel>
         <View
           style={{
