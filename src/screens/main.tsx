@@ -863,8 +863,6 @@ export function MainScreen() {
               maxHeight: "100%",
               alignSelf: "center",
               borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
-              borderTopLeftRadius: 22,
-              borderTopRightRadius: 22,
               overflow: "hidden",
             }}
           >
@@ -991,8 +989,6 @@ export function MainScreen() {
               borderWidth: 1,
               borderColor: C.border,
               borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
-              borderTopLeftRadius: 22,
-              borderTopRightRadius: 22,
               padding: 18,
             }}
             contentContainerStyle={{ gap: 12, paddingBottom: 28 }}
@@ -1081,8 +1077,6 @@ export function MainScreen() {
               alignSelf: "center",
               padding: 20,
               borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
-              borderTopLeftRadius: 22,
-              borderTopRightRadius: 22,
               gap: 12,
             }}
           >
@@ -1168,8 +1162,6 @@ export function MainScreen() {
               alignSelf: "center",
               padding: 20,
               borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
-              borderTopLeftRadius: 22,
-              borderTopRightRadius: 22,
               gap: 12,
             }}
           >
