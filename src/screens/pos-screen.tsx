@@ -60,23 +60,23 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
     return (
       <View style={{ flex: 1, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 8, gap: 8 }}>
         <Input value={search} onChangeText={setSearch} placeholder="Search products or scan barcode" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, maxHeight: 44 }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: 44, maxHeight: 44 }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
           {categories.map((item) => {
             const active = category === item.value;
             return <Pressable key={item.value} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setCategory(item.value); setSubcategory("All"); }}
-              style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 14, borderRadius: C.radiusControl, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white, justifyContent: "center", opacity: pressed ? 0.78 : 1 })}>
+              style={({ pressed }) => ({ height: 44, minHeight: 44, paddingHorizontal: 14, borderRadius: C.radiusControl, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white, justifyContent: "center", opacity: pressed ? 0.78 : 1 })}>
               <Text style={{ fontSize: 12, fontWeight: "800", color: active ? C.greenMid : C.text }}>{item.label}</Text>
             </Pressable>;
           })}
         </ScrollView>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, zIndex: 8, minHeight: 38 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, zIndex: 8, height: 44, minHeight: 44 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            {category === "All" ? <Text numberOfLines={1} style={{ fontSize: 11, color: C.muted }}>Browse all available products</Text> : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
+            {category === "All" ? <Text numberOfLines={1} style={{ height: 44, textAlignVertical: "center", fontSize: 11, color: C.muted }}>Browse all available products</Text> : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ height: 44, maxHeight: 44, flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
                 {["All", ...subcategories].map((value) => {
                   const active = subcategory === value;
                   return <Pressable key={value} onPress={() => setSubcategory(value)} accessibilityRole="button" accessibilityState={{ selected: active }}
-                    style={{ minHeight: 34, paddingHorizontal: 10, justifyContent: "center", borderRadius: C.radiusCompact, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white }}>
+                    style={{ height: 44, minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderRadius: C.radiusCompact, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white }}>
                     <Text style={{ fontSize: 11, fontWeight: "700", color: active ? C.greenMid : C.text }}>{value}</Text>
                   </Pressable>;
                 })}
