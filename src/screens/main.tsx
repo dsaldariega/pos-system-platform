@@ -117,9 +117,10 @@ export function MainScreen() {
   const { width, height } = useWindowDimensions();
   const isPortrait = height > width;
   const safe = useSafeAreaInsets();
-  const isWide = width > 900 || (width > 760 && width > height * 1.08);
+  const isCompact = width <= 900;
+  const isWide = width > 900;
   const modalCentered = true;
-  const cols = width > 1240 ? 5 : width > 960 ? 4 : width > 640 ? 3 : 2;
+  const cols = isCompact ? 2 : width > 1240 ? 5 : width > 960 ? 4 : 3;
   const reload = async () => {
     await refresh();
     const [s, sl, a, cs] = await Promise.all([
@@ -481,6 +482,7 @@ export function MainScreen() {
     width,
     height,
     isWide,
+    isCompact,
     cols,
     subcategories,
     filtered,
@@ -590,9 +592,9 @@ export function MainScreen() {
           backgroundColor: C.white,
           borderBottomWidth: 1,
           borderBottomColor: C.border,
-          paddingHorizontal: 14,
-          paddingVertical: 9,
-          gap: 8,
+          paddingHorizontal: isCompact ? 10 : 14,
+          paddingVertical: isCompact ? 6 : 9,
+          gap: isCompact ? 6 : 8,
         }}
       >
         <View
@@ -606,7 +608,7 @@ export function MainScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text
               style={{
-                fontSize: width > 700 ? 18 : 16,
+                fontSize: isCompact ? 14 : width > 700 ? 18 : 16,
                 fontWeight: "900",
                 color: C.text,
               }}

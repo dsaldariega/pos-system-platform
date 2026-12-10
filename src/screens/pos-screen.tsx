@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import type { SortOption } from "@/types";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
@@ -29,6 +29,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
     width,
     height,
     isWide,
+    isCompact,
     cols,
     subcategories,
     filtered,
@@ -43,6 +44,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
     { label: "Dog Food", value: "Dog Food" },
     { label: "Chicken Feeds", value: "Chicken Feeds" },
   ] as const;
+
+  const [cartExpanded, setCartExpanded] = useState(false);
 
   const lineQuantity = (line: (typeof cart)[number]) => {
     if (line.saleMode === "SACK") {
@@ -226,12 +229,22 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           width: isWide ? Math.max(300, Math.min(360, width * 0.27)) : "100%",
           flex: isWide ? 0 : 0,
           flexShrink: 0,
-          height: isWide ? undefined : Math.max(240, Math.round(height * 0.4)),
-          maxHeight: isWide
-            ? undefined
-            : Math.max(300, Math.round(height * 0.42)),
-          padding: 16,
-          gap: 12,
+          height: isCompact
+            ? cartExpanded
+              ? Math.max(180, Math.round(height * 0.42))
+              : 116
+            : isWide
+              ? undefined
+              : Math.max(240, Math.round(height * 0.4)),
+          maxHeight: isCompact
+            ? cartExpanded
+              ? Math.max(190, Math.round(height * 0.44))
+              : 124
+            : isWide
+              ? undefined
+              : Math.max(300, Math.round(height * 0.42)),
+          padding: isCompact ? 10 : 16,
+          gap: isCompact ? 8 : 12,
         }}
       >
         <View
@@ -250,15 +263,30 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
               {cart.length} {cart.length === 1 ? "line item" : "line items"}
             </Text>
           </View>
-          <Button
-            label="Clear"
-            compact
-            secondary
-            disabled={!cart.length}
-            onPress={() => setCart([])}
-          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {(!isCompact || cartExpanded) && (
+              <Button
+                label="Clear"
+                compact
+                secondary
+                disabled={!cart.length}
+                onPress={() => setCart([])}
+              />
+            )}
+            {isCompact && (
+              <Button
+                label={cartExpanded ? "Hide" : "View"}
+                compact
+                secondary
+                onPress={() => setCartExpanded((current) => !current)}
+              />
+            )}
+          </View>
         </View>
-        <View style={{ height: 1, backgroundColor: C.border }} />
+        {(!isCompact || cartExpanded) && (
+          <View style={{ height: 1, backgroundColor: C.border }} />
+        )}
+        {(!isCompact || cartExpanded) && (
         <ScrollView
           style={{ flex: 1, minHeight: 60 }}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 4 }}
@@ -450,42 +478,55 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
             ))
           )}
         </ScrollView>
-        <View style={{ height: 1, backgroundColor: C.border }} />
+        )}
+        {(!isCompact || cartExpanded) && (
+          <View style={{ height: 1, backgroundColor: C.border }} />
+        )}
         <View
           style={{
-            flexDirection: "row",
+            flexDirection: isCompact ? "row" : "column",
+            alignItems: isCompact ? "center" : "stretch",
             justifyContent: "space-between",
-            alignItems: "center",
-            gap: 8,
+            gap: isCompact ? 8 : 12,
           }}
         >
-          <View style={{ gap: 2 }}>
-            <Text style={{ fontSize: 12, fontWeight: "800", color: C.muted }}>
-              AMOUNT DUE
-            </Text>
-            <Text
-              style={{
-                fontSize: 26,
-                fontWeight: "900",
-                color: C.green,
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {money(total)}
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 12, fontWeight: "800", color: C.muted }}>
+                AMOUNT DUE
+              </Text>
+              <Text
+                style={{
+                  fontSize: isCompact ? 17 : 26,
+                  fontWeight: "900",
+                  color: C.green,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {money(total)}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 11, color: C.muted }}>
+              {cart.reduce((sum, line) => sum + line.quantityKg, 0).toFixed(2)} kg
             </Text>
           </View>
-          <Text style={{ fontSize: 11, color: C.muted }}>
-            {cart.reduce((sum, line) => sum + line.quantityKg, 0).toFixed(2)} kg
-          </Text>
+          <Button
+            label={(isCompact ? "Checkout · " : "Proceed to checkout · ") + money(total)}
+            compact={isCompact}
+            disabled={!cart.length}
+            onPress={() => {
+              setTender(total.toFixed(2));
+              setCheckoutOpen(true);
+            }}
+          />
         </View>
-        <Button
-          label={"Proceed to checkout · " + money(total)}
-          disabled={!cart.length}
-          onPress={() => {
-            setTender(total.toFixed(2));
-            setCheckoutOpen(true);
-          }}
-        />
       </Panel>
     </View>
   );

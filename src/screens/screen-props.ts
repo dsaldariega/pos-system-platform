@@ -33,6 +33,7 @@ export interface ScreenViewModel {
   width: number;
   height: number;
   isWide: boolean;
+  isCompact: boolean;
   cols: number;
   subcategories: string[];
   filtered: Product[];
