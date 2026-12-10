@@ -1564,20 +1564,22 @@ export function MainScreen() {
             backgroundColor: "#0007",
           }}
         >
-          <View
+          <ScrollView
             style={{
               backgroundColor: C.white,
               width: "100%",
               maxWidth: 560,
               maxHeight: "94%",
               alignSelf: "center",
-              padding: 20,
               borderTopLeftRadius: C.radiusModal,
               borderTopRightRadius: C.radiusModal,
               borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
               borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
-              gap: 12,
+              overflow: "hidden",
             }}
+            contentContainerStyle={{ padding: 20, gap: 12 }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator
           >
             <Text style={{ fontSize: 20, fontWeight: "900", color: C.text }}>
               Checkout
@@ -1698,7 +1700,7 @@ export function MainScreen() {
                 />
               </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
