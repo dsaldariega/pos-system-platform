@@ -31,11 +31,7 @@ import {
   importInventoryCsv,
   adjustStock,
 } from "@/db/repository";
-import {
-  Button,
-  Input,
-  ToastNotification,
-} from "@/components/ui";
+import { Button, Input, ToastNotification } from "@/components/ui";
 import { PosScreen } from "@/screens/pos-screen";
 import { DashboardScreen } from "@/screens/dashboard-screen";
 import { InventoryScreen } from "@/screens/inventory-screen";
@@ -170,12 +166,23 @@ export function MainScreen() {
   const calculatorPreview = useMemo(() => {
     if (!selected) return null;
     try {
-      return calculateSale(Number(qty), mode, selected.price_per_kg, selected.sack_kg, selected.sack_price);
+      return calculateSale(
+        Number(qty),
+        mode,
+        selected.price_per_kg,
+        selected.sack_kg,
+        selected.sack_price,
+      );
     } catch {
       return null;
     }
   }, [selected, qty, mode]);
-  const calculatorPresets = mode === "KILO" ? ["0.25", "0.5", "0.75", "1", "2", "5"] : mode === "SACK" ? ["1", "2", "3", "5"] : ["20", "50", "100", "200"];
+  const calculatorPresets =
+    mode === "KILO"
+      ? ["0.25", "0.5", "0.75", "1", "2", "5"]
+      : mode === "SACK"
+        ? ["1", "2", "3", "5"]
+        : ["20", "50", "100", "200"];
 
   const stockAlerts = items
     .filter((p) => p.stock_qty <= 0 || p.stock_qty <= p.low_stock_threshold)
@@ -189,7 +196,10 @@ export function MainScreen() {
     cart
       .filter((l) => l.product.id === p.id)
       .reduce((n, l) => n + l.quantityKg, 0);
-  const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
+  const calculatorExceedsStock =
+    !!selected &&
+    !!calculatorPreview &&
+    calculatorPreview.quantityKg > remaining(selected);
   function addLine() {
     if (!selected) return;
     let calc;
@@ -228,17 +238,24 @@ export function MainScreen() {
     setSelected(null);
   }
   function adjustCartLine(line: CartLine, direction: "increase" | "decrease") {
-    const step = line.saleMode === "KILO" ? 0.25 : line.saleMode === "SACK" ? 1 : 10;
-    const currentInput = line.saleMode === "KILO"
-      ? line.quantityKg
-      : line.saleMode === "SACK"
-        ? line.quantityKg / line.product.sack_kg
-        : line.lineTotal;
-    const nextInput = Number((currentInput + (direction === "increase" ? step : -step)).toFixed(2));
+    const step =
+      line.saleMode === "KILO" ? 0.25 : line.saleMode === "SACK" ? 1 : 10;
+    const currentInput =
+      line.saleMode === "KILO"
+        ? line.quantityKg
+        : line.saleMode === "SACK"
+          ? line.quantityKg / line.product.sack_kg
+          : line.lineTotal;
+    const nextInput = Number(
+      (currentInput + (direction === "increase" ? step : -step)).toFixed(2),
+    );
     const matchesLine = (candidate: CartLine) =>
-      candidate.product.id === line.product.id && candidate.saleMode === line.saleMode;
+      candidate.product.id === line.product.id &&
+      candidate.saleMode === line.saleMode;
     if (nextInput <= 0) {
-      setCart((current) => current.filter((candidate) => !matchesLine(candidate)));
+      setCart((current) =>
+        current.filter((candidate) => !matchesLine(candidate)),
+      );
       return;
     }
     try {
@@ -250,14 +267,27 @@ export function MainScreen() {
         line.product.sack_price,
       );
       const reservedByOtherLines = cart
-        .filter((candidate) => candidate.product.id === line.product.id && !matchesLine(candidate))
+        .filter(
+          (candidate) =>
+            candidate.product.id === line.product.id && !matchesLine(candidate),
+        )
         .reduce((sum, candidate) => sum + candidate.quantityKg, 0);
-      assertStockAvailable(calculation.quantityKg, line.product.stock_qty - reservedByOtherLines);
-      setCart((current) => current.map((candidate) =>
-        matchesLine(candidate)
-          ? { ...candidate, quantityKg: calculation.quantityKg, unitPrice: calculation.unitPrice, lineTotal: calculation.lineTotal }
-          : candidate,
-      ));
+      assertStockAvailable(
+        calculation.quantityKg,
+        line.product.stock_qty - reservedByOtherLines,
+      );
+      setCart((current) =>
+        current.map((candidate) =>
+          matchesLine(candidate)
+            ? {
+                ...candidate,
+                quantityKg: calculation.quantityKg,
+                unitPrice: calculation.unitPrice,
+                lineTotal: calculation.lineTotal,
+              }
+            : candidate,
+        ),
+      );
     } catch (error) {
       notify(String(error), "warning");
     }
@@ -521,7 +551,17 @@ export function MainScreen() {
                 color: C.text,
               }}
             >
-              {({ POS: "POS — Touch Counter", Dashboard: "Owner Dashboard", Inventory: "Inventory & Stock Manager", Reports: "Sales Reports & History", Audit: "System Audit Log" } as Record<Tab, string>)[tab]}
+              {
+                (
+                  {
+                    POS: "POS — Touch Counter",
+                    Dashboard: "Owner Dashboard",
+                    Inventory: "Inventory & Stock Manager",
+                    Reports: "Sales Reports & History",
+                    Audit: "System Audit Log",
+                  } as Record<Tab, string>
+                )[tab]
+              }
             </Text>
           </View>
           <View
@@ -622,9 +662,36 @@ export function MainScreen() {
                   }}
                 />
               ))}
-              <Pressable accessibilityRole="button" accessibilityLabel={themeMode === "dark" ? "Dark Mode enabled. Switch to Light Mode" : "Light Mode enabled. Switch to Dark Mode"} onPress={() => setThemeMode(themeMode === "dark" ? "light" : "dark")} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: C.pale, borderWidth: 1, borderColor: C.border, flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={{ fontSize: 11, color: C.green }}>{themeMode === "dark" ? "☀" : "☾"}</Text>
-                <Text style={{ fontSize: 10, fontWeight: "900", color: C.green }}>{themeMode === "dark" ? "Light Mode" : "Dark Mode"}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  themeMode === "dark"
+                    ? "Dark Mode enabled. Switch to Light Mode"
+                    : "Light Mode enabled. Switch to Dark Mode"
+                }
+                onPress={() =>
+                  setThemeMode(themeMode === "dark" ? "light" : "dark")
+                }
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 8,
+                  backgroundColor: C.pale,
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <Text style={{ fontSize: 11, color: C.green }}>
+                  {themeMode === "dark" ? "☀" : "☾"}
+                </Text>
+                <Text
+                  style={{ fontSize: 10, fontWeight: "900", color: C.green }}
+                >
+                  {themeMode === "dark" ? "Light Mode" : "Dark Mode"}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -739,8 +806,27 @@ export function MainScreen() {
               gap: 6,
             }}
           >
-            <View style={{ alignItems: "center", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.18)", marginBottom: 4, width: "100%" }}>
-              <Text style={{ fontSize: 13, fontWeight: "800", letterSpacing: 0.4, color: "#FFFFFF", textAlign: "center" }}>Agrivet</Text>
+            <View
+              style={{
+                alignItems: "center",
+                paddingVertical: 6,
+                borderBottomWidth: 1,
+                borderBottomColor: "rgba(255,255,255,0.18)",
+                marginBottom: 4,
+                width: "100%",
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: "800",
+                  letterSpacing: 0.4,
+                  color: "#FFFFFF",
+                  textAlign: "center",
+                }}
+              >
+                Agrivet
+              </Text>
             </View>
             {tabs.map((t) => (
               <Pressable
@@ -862,7 +948,10 @@ export function MainScreen() {
               maxWidth: 560,
               maxHeight: "100%",
               alignSelf: "center",
-              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderTopLeftRadius: C.radiusModal,
+              borderTopRightRadius: C.radiusModal,
+              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               overflow: "hidden",
             }}
           >
@@ -870,95 +959,213 @@ export function MainScreen() {
               style={{ flexShrink: 1 }}
               contentContainerStyle={{ padding: 20, gap: 12 }}
               keyboardShouldPersistTaps="handled"
-              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              keyboardDismissMode={
+                Platform.OS === "ios" ? "interactive" : "on-drag"
+              }
               showsVerticalScrollIndicator={false}
             >
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ fontSize: 15, fontWeight: "900", color: C.text }}>{selected?.name}</Text>
-              <Pressable onPress={() => setSelected(null)} hitSlop={10}><Text style={{ fontSize: 20, color: C.muted }}>×</Text></Pressable>
-            </View>
-            <Text style={{ fontSize: 11, color: C.muted }}>
-              Price per Kilo: {money(selected?.price_per_kg || 0)}/kg  |  Sack ({selected?.sack_kg || 0}kg): {money(selected?.sack_price || 0)}
-            </Text>
-            <Text style={{ fontSize: 11, fontWeight: "700", color: C.greenMid }}>
-              Available Stock: {selected ? remaining(selected).toFixed(2) : "0"} kg
-            </Text>
-            <View style={{ flexDirection: "row", gap: 7 }}>
-              {(["KILO", "SACK", "PESO"] as const).map((m) => (
-                <View key={m} style={{ flex: 1 }}>
-                  <Button
-                    label={m === "KILO" ? "By Kilo (kg)" : m === "SACK" ? "By Sack" : "By Peso (₱)"}
-                    disabled={m === "PESO" && !selected?.allow_peso_sale}
-                    secondary={mode !== m}
-                    onPress={() => {
-                      setSaleMode(m);
-                      setQty("0");
-                    }}
-                  />
-                </View>
-              ))}
-            </View>
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 11, fontWeight: "700", color: C.muted }}>
-                {mode === "KILO" ? "Type Quantity Directly (kg):" : mode === "SACK" ? "Type Number of Sacks Directly:" : "Type Peso Amount Directly (₱):"}
-              </Text>
-              <Input
-                value={qty}
-                onChangeText={(v) => setQty(v.replace(/[^0-9.]/g, "").replace(/^0+(?=\d)/, "") || "0")}
-                keyboardType="decimal-pad"
-                autoFocus
-                onSubmitEditing={addLine}
-                placeholder="Type number or use keypad..."
-              />
-            </View>
-            {calculatorPreview && (
-              <View style={{ padding: 9, borderRadius: 10, borderWidth: 2, borderColor: calculatorExceedsStock ? C.red : C.greenMid, backgroundColor: C.bg, alignItems: "center", gap: 3 }}>
-                <Text style={{ fontSize: 23, fontWeight: "900", color: C.text }}>
-                  {mode === "PESO" ? money(Number(qty) || 0) : mode === "KILO" ? (Number(qty) || 0) + " kg" : (Number(qty) || 0) + " sack(s)"}
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{ fontSize: 15, fontWeight: "900", color: C.text }}
+                >
+                  {selected?.name}
                 </Text>
-                <Text style={{ fontSize: 12, color: C.muted, fontWeight: "600" }}>
-                  {calculatorPreview.quantityKg.toFixed(3)} kg → {money(calculatorPreview.lineTotal)}
-                </Text>
+                <Pressable onPress={() => setSelected(null)} hitSlop={10}>
+                  <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
+                </Pressable>
               </View>
-            )}
-            {calculatorExceedsStock && (
-              <Text style={{ padding: 8, borderRadius: 8, backgroundColor: C.redBg, color: C.red, fontSize: 11, fontWeight: "800", textAlign: "center" }}>
-                Error: {calculatorPreview?.quantityKg.toFixed(3)} kg exceeds available stock ({remaining(selected!).toFixed(2)} kg)!
+              <Text style={{ fontSize: 11, color: C.muted }}>
+                Price per Kilo: {money(selected?.price_per_kg || 0)}/kg | Sack (
+                {selected?.sack_kg || 0}kg): {money(selected?.sack_price || 0)}
               </Text>
-            )}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 5 }}>
-              {calculatorPresets.map((v) => <Button key={v} label={v} compact secondary onPress={() => setQty(v)} />)}
-            </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "⌫"].map((v) => (
-                <View key={v} style={{ width: "31%" }}>
-                  <Button label={v} secondary onPress={() => setQty((old) => v === "⌫" ? old.slice(0, -1) || "0" : old === "0" && v !== "." ? v : old + v)} />
-                </View>
-              ))}
-              <View style={{ width: "100%" }}><Button label="Clear Calculator" secondary onPress={() => setQty("0")} /></View>
-            </View>
-            <Text style={{ fontWeight: "800", color: C.green }}>
-              {selected?.sack_kg || 50} kg per sack · Total{" "}
-              {money(
-                mode === "PESO"
-                  ? Number(qty)
-                  : mode === "SACK"
-                    ? Number(qty) * (selected?.sack_price || 0)
-                    : Number(qty) * (selected?.price_per_kg || 0),
-              )}
-            </Text>
-            <View style={{ flexDirection: "row", gap: 7 }}>
-              <View style={{ flex: 1 }}>
-                <Button
-                  label="Cancel"
-                  secondary
-                  onPress={() => setSelected(null)}
+              <Text
+                style={{ fontSize: 11, fontWeight: "700", color: C.greenMid }}
+              >
+                Available Stock:{" "}
+                {selected ? remaining(selected).toFixed(2) : "0"} kg
+              </Text>
+              <View style={{ flexDirection: "row", gap: 7 }}>
+                {(["KILO", "SACK", "PESO"] as const).map((m) => (
+                  <View key={m} style={{ flex: 1 }}>
+                    <Button
+                      label={
+                        m === "KILO"
+                          ? "By Kilo (kg)"
+                          : m === "SACK"
+                            ? "By Sack"
+                            : "By Peso (₱)"
+                      }
+                      disabled={m === "PESO" && !selected?.allow_peso_sale}
+                      secondary={mode !== m}
+                      onPress={() => {
+                        setSaleMode(m);
+                        setQty("0");
+                      }}
+                    />
+                  </View>
+                ))}
+              </View>
+              <View style={{ gap: 4 }}>
+                <Text
+                  style={{ fontSize: 11, fontWeight: "700", color: C.muted }}
+                >
+                  {mode === "KILO"
+                    ? "Type Quantity Directly (kg):"
+                    : mode === "SACK"
+                      ? "Type Number of Sacks Directly:"
+                      : "Type Peso Amount Directly (₱):"}
+                </Text>
+                <Input
+                  value={qty}
+                  onChangeText={(v) =>
+                    setQty(
+                      v.replace(/[^0-9.]/g, "").replace(/^0+(?=\d)/, "") || "0",
+                    )
+                  }
+                  keyboardType="decimal-pad"
+                  autoFocus
+                  onSubmitEditing={addLine}
+                  placeholder="Type number or use keypad..."
                 />
               </View>
-              <View style={{ flex: 1 }}>
-                <Button label="Add to Order" disabled={!calculatorPreview || calculatorPreview.lineTotal <= 0 || calculatorExceedsStock} onPress={addLine} />
+              {calculatorPreview && (
+                <View
+                  style={{
+                    padding: 9,
+                    borderRadius: 10,
+                    borderWidth: 2,
+                    borderColor: calculatorExceedsStock ? C.red : C.greenMid,
+                    backgroundColor: C.bg,
+                    alignItems: "center",
+                    gap: 3,
+                  }}
+                >
+                  <Text
+                    style={{ fontSize: 23, fontWeight: "900", color: C.text }}
+                  >
+                    {mode === "PESO"
+                      ? money(Number(qty) || 0)
+                      : mode === "KILO"
+                        ? (Number(qty) || 0) + " kg"
+                        : (Number(qty) || 0) + " sack(s)"}
+                  </Text>
+                  <Text
+                    style={{ fontSize: 12, color: C.muted, fontWeight: "600" }}
+                  >
+                    {calculatorPreview.quantityKg.toFixed(3)} kg →{" "}
+                    {money(calculatorPreview.lineTotal)}
+                  </Text>
+                </View>
+              )}
+              {calculatorExceedsStock && (
+                <Text
+                  style={{
+                    padding: 8,
+                    borderRadius: 8,
+                    backgroundColor: C.redBg,
+                    color: C.red,
+                    fontSize: 11,
+                    fontWeight: "800",
+                    textAlign: "center",
+                  }}
+                >
+                  Error: {calculatorPreview?.quantityKg.toFixed(3)} kg exceeds
+                  available stock ({remaining(selected!).toFixed(2)} kg)!
+                </Text>
+              )}
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                  gap: 5,
+                }}
+              >
+                {calculatorPresets.map((v) => (
+                  <Button
+                    key={v}
+                    label={v}
+                    compact
+                    secondary
+                    onPress={() => setQty(v)}
+                  />
+                ))}
               </View>
-            </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {[
+                  "7",
+                  "8",
+                  "9",
+                  "4",
+                  "5",
+                  "6",
+                  "1",
+                  "2",
+                  "3",
+                  ".",
+                  "0",
+                  "⌫",
+                ].map((v) => (
+                  <View key={v} style={{ width: "31%" }}>
+                    <Button
+                      label={v}
+                      secondary
+                      onPress={() =>
+                        setQty((old) =>
+                          v === "⌫"
+                            ? old.slice(0, -1) || "0"
+                            : old === "0" && v !== "."
+                              ? v
+                              : old + v,
+                        )
+                      }
+                    />
+                  </View>
+                ))}
+                <View style={{ width: "100%" }}>
+                  <Button
+                    label="Clear Calculator"
+                    secondary
+                    onPress={() => setQty("0")}
+                  />
+                </View>
+              </View>
+              <Text style={{ fontWeight: "800", color: C.green }}>
+                {selected?.sack_kg || 50} kg per sack · Total{" "}
+                {money(
+                  mode === "PESO"
+                    ? Number(qty)
+                    : mode === "SACK"
+                      ? Number(qty) * (selected?.sack_price || 0)
+                      : Number(qty) * (selected?.price_per_kg || 0),
+                )}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 7 }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Cancel"
+                    secondary
+                    onPress={() => setSelected(null)}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label="Add to Order"
+                    disabled={
+                      !calculatorPreview ||
+                      calculatorPreview.lineTotal <= 0 ||
+                      calculatorExceedsStock
+                    }
+                    onPress={addLine}
+                  />
+                </View>
+              </View>
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
@@ -988,7 +1195,10 @@ export function MainScreen() {
               backgroundColor: C.white,
               borderWidth: 1,
               borderColor: C.border,
-              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderTopLeftRadius: C.radiusModal,
+              borderTopRightRadius: C.radiusModal,
+              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               padding: 18,
             }}
             contentContainerStyle={{ gap: 12, paddingBottom: 28 }}
@@ -1003,37 +1213,107 @@ export function MainScreen() {
             />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Product name</Text>
+                <Text
+                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                >
+                  Product name
+                </Text>
                 <Input value={name} onChangeText={setName} />
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Price per kilo (₱)</Text>
-                <Input value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+                <Text
+                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                >
+                  Price per kilo (₱)
+                </Text>
+                <Input
+                  value={price}
+                  onChangeText={setPrice}
+                  keyboardType="decimal-pad"
+                />
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Price per sack (₱)</Text>
-                <Input value={sackPrice} onChangeText={setSackPrice} keyboardType="decimal-pad" />
+                <Text
+                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                >
+                  Price per sack (₱)
+                </Text>
+                <Input
+                  value={sackPrice}
+                  onChangeText={setSackPrice}
+                  keyboardType="decimal-pad"
+                />
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>Stock quantity (kg)</Text>
-                <Input value={stock} onChangeText={setStock} keyboardType="decimal-pad" />
+                <Text
+                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                >
+                  Stock quantity (kg)
+                </Text>
+                <Input
+                  value={stock}
+                  onChangeText={setStock}
+                  keyboardType="decimal-pad"
+                />
               </View>
             </View>
-            <View style={{ padding: 10, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, gap: 9 }}>
-              <Text style={{ fontSize: 12, fontWeight: "900", color: C.text }}>Product image preview</Text>
-              <View style={{ width: "100%", height: Math.min(210, Math.max(150, width * 0.34)), borderRadius: C.radiusImage, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+            <View
+              style={{
+                padding: 10,
+                borderRadius: C.radiusControl,
+                borderWidth: 1,
+                borderColor: C.border,
+                backgroundColor: C.surfaceAlt,
+                gap: 9,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: "900", color: C.text }}>
+                Product image preview
+              </Text>
+              <View
+                style={{
+                  width: "100%",
+                  height: Math.min(210, Math.max(150, width * 0.34)),
+                  borderRadius: C.radiusImage,
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  backgroundColor: C.bg,
+                  overflow: "hidden",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
                 {image ? (
-                  <Image source={{ uri: image }} resizeMode="contain" style={{ width: "100%", height: "100%" }} />
+                  <Image
+                    source={{ uri: image }}
+                    resizeMode="contain"
+                    style={{ width: "100%", height: "100%" }}
+                  />
                 ) : (
-                  <Text style={{ fontSize: 12, color: C.muted }}>No image selected</Text>
+                  <Text style={{ fontSize: 12, color: C.muted }}>
+                    No image selected
+                  </Text>
                 )}
               </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
                 <View style={{ flex: 1 }}>
-                  <Button label="Choose image" compact secondary onPress={chooseImage} />
+                  <Button
+                    label="Choose image"
+                    compact
+                    secondary
+                    onPress={chooseImage}
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Button label="Clear image" compact secondary disabled={!image} onPress={() => setImage(null)} />
+                  <Button
+                    label="Clear image"
+                    compact
+                    secondary
+                    disabled={!image}
+                    onPress={() => setImage(null)}
+                  />
                 </View>
               </View>
             </View>
@@ -1076,7 +1356,10 @@ export function MainScreen() {
               maxHeight: "94%",
               alignSelf: "center",
               padding: 20,
-              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderTopLeftRadius: C.radiusModal,
+              borderTopRightRadius: C.radiusModal,
+              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               gap: 12,
             }}
           >
@@ -1088,32 +1371,98 @@ export function MainScreen() {
               {adjustProduct?.stock_qty.toFixed(2)} kg
             </Text>
             <View style={{ flexDirection: "row", gap: 5 }}>
-              {([
-                ["SET", "Set Exact Stock"],
-                ["ADD", "+ Add Restock"],
-                ["DEDUCT", "− Deduct / Spoilage"],
-              ] as const).map(([value, label]) => (
+              {(
+                [
+                  ["SET", "Set Exact Stock"],
+                  ["ADD", "+ Add Restock"],
+                  ["DEDUCT", "− Deduct / Spoilage"],
+                ] as const
+              ).map(([value, label]) => (
                 <View key={value} style={{ flex: 1 }}>
-                  <Button label={label} compact secondary={adjustMode !== value} onPress={() => {
-                    setAdjustMode(value);
-                    setAdjustAmount(value === "SET" ? String(adjustProduct?.stock_qty ?? 0) : value === "ADD" ? String(adjustProduct?.sack_kg ?? 0) : "5");
-                  }} />
+                  <Button
+                    label={label}
+                    compact
+                    secondary={adjustMode !== value}
+                    onPress={() => {
+                      setAdjustMode(value);
+                      setAdjustAmount(
+                        value === "SET"
+                          ? String(adjustProduct?.stock_qty ?? 0)
+                          : value === "ADD"
+                            ? String(adjustProduct?.sack_kg ?? 0)
+                            : "5",
+                      );
+                    }}
+                  />
                 </View>
               ))}
             </View>
             <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>
-              {adjustMode === "SET" ? "Set New Exact Stock Quantity (kg)" : adjustMode === "ADD" ? "Quantity to Add / Restock (kg)" : "Quantity to Deduct / Remove (kg)"}
+              {adjustMode === "SET"
+                ? "Set New Exact Stock Quantity (kg)"
+                : adjustMode === "ADD"
+                  ? "Quantity to Add / Restock (kg)"
+                  : "Quantity to Deduct / Remove (kg)"}
             </Text>
-            <Input value={adjustAmount} onChangeText={(v) => setAdjustAmount(v.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" placeholder="0.00" />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 5 }}>
-              {(adjustMode === "SET" ? ["0", "25", "50", "100", "150"] : adjustMode === "ADD" ? ["10", "20", "25", "50", "100"] : ["1", "5", "10", "25"]).map((v) => (
-                <Button key={v} label={(adjustMode === "ADD" ? "+" : adjustMode === "DEDUCT" ? "−" : "") + v + " kg"} compact secondary onPress={() => setAdjustAmount(v)} />
+            <Input
+              value={adjustAmount}
+              onChangeText={(v) => setAdjustAmount(v.replace(/[^0-9.]/g, ""))}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+            />
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "center",
+                gap: 5,
+              }}
+            >
+              {(adjustMode === "SET"
+                ? ["0", "25", "50", "100", "150"]
+                : adjustMode === "ADD"
+                  ? ["10", "20", "25", "50", "100"]
+                  : ["1", "5", "10", "25"]
+              ).map((v) => (
+                <Button
+                  key={v}
+                  label={
+                    (adjustMode === "ADD"
+                      ? "+"
+                      : adjustMode === "DEDUCT"
+                        ? "−"
+                        : "") +
+                    v +
+                    " kg"
+                  }
+                  compact
+                  secondary
+                  onPress={() => setAdjustAmount(v)}
+                />
               ))}
             </View>
-            <View style={{ padding: 9, borderRadius: 10, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.bg, gap: 3 }}>
-              <Text style={{ fontSize: 10, color: C.muted, fontWeight: "700" }}>BEFORE → AFTER STOCK</Text>
+            <View
+              style={{
+                padding: 9,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: C.greenMid,
+                backgroundColor: C.bg,
+                gap: 3,
+              }}
+            >
+              <Text style={{ fontSize: 10, color: C.muted, fontWeight: "700" }}>
+                BEFORE → AFTER STOCK
+              </Text>
               <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
-                {(adjustProduct?.stock_qty || 0).toFixed(2)} kg → {(adjustMode === "SET" ? Number(adjustAmount) : adjustMode === "ADD" ? (adjustProduct?.stock_qty || 0) + Number(adjustAmount) : (adjustProduct?.stock_qty || 0) - Number(adjustAmount)).toFixed(2)} kg
+                {(adjustProduct?.stock_qty || 0).toFixed(2)} kg →{" "}
+                {(adjustMode === "SET"
+                  ? Number(adjustAmount)
+                  : adjustMode === "ADD"
+                    ? (adjustProduct?.stock_qty || 0) + Number(adjustAmount)
+                    : (adjustProduct?.stock_qty || 0) - Number(adjustAmount)
+                ).toFixed(2)}{" "}
+                kg
               </Text>
             </View>
             <Text style={{ color: C.text }}>Reason</Text>
@@ -1161,7 +1510,10 @@ export function MainScreen() {
               maxHeight: "94%",
               alignSelf: "center",
               padding: 20,
-              borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, borderBottomLeftRadius: modalCentered ? C.radiusModal : 0, borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderTopLeftRadius: C.radiusModal,
+              borderTopRightRadius: C.radiusModal,
+              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
               gap: 12,
             }}
           >
@@ -1257,7 +1609,9 @@ export function MainScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Button
-                  label={checkoutSubmitting ? "Processing sale…" : "Complete sale"}
+                  label={
+                    checkoutSubmitting ? "Processing sale…" : "Complete sale"
+                  }
                   disabled={checkoutSubmitting}
                   onPress={async () => {
                     if (checkoutLock.current) return;

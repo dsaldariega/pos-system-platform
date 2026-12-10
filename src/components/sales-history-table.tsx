@@ -1,1 +1,160 @@
-import React,{useMemo,useState} from 'react';import {Text} from 'react-native';import type {Sale} from '@/types';import {useTheme} from '@/context/theme';import {Button,Input,FilterDropdown,TablePanel} from '@/components/ui';import {DataTable} from '@/components/data-table';const money=(n:number)=>'₱'+Number(n||0).toFixed(2);export function SalesHistoryTable({sales,onViewAudit,onViewReport,limit}:{sales:Sale[];onViewAudit:()=>void;onViewReport:()=>void;limit?:number}){const {colors:C}=useTheme();const [search,setSearch]=useState('');const [period,setPeriod]=useState('ALL');const today=new Date();const todayKey=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');const monthKey=todayKey.slice(0,7);const filtered=useMemo(()=>sales.filter(s=>{const date=String(s.created_at||'').split(' ')[0];const matchesPeriod=period==='ALL'||(period==='TODAY'&&date===todayKey)||(period==='MONTH'&&date.startsWith(monthKey));const matchesSearch=(String(s.invoice_no||'')+' '+String(s.items_summary||'')+' '+String(s.total_amount||'')).toLowerCase().includes(search.toLowerCase());return matchesPeriod&&matchesSearch;}),[sales,period,todayKey,monthKey,search]);const rows=limit?filtered.slice(0,limit):filtered;return <TablePanel title="Sales History" description="Review recorded transactions and find sales by invoice, item, or amount." search={<Input value={search} onChangeText={setSearch} placeholder="Search sales…" />} filters={<FilterDropdown label="Period" value={period==='ALL'?'All sales':period==='TODAY'?'Today':'This month'} options={[{label:'All sales',value:'ALL'},{label:'Today',value:'TODAY'},{label:'This month',value:'MONTH'}]} onSelect={setPeriod}/>} actions={<><Button label="View Full Audit Log" compact secondary onPress={onViewAudit}/><Button label="Sales Report" compact secondary onPress={onViewReport}/></>}><DataTable rows={rows} minWidth={620} keyExtractor={s=>String(s.id)} columns={[{key:'invoice',label:'INVOICE',width:145,render:s=><Text numberOfLines={1} style={{fontSize:10,fontWeight:'800',color:C.text}}>{s.invoice_no}</Text>},{key:'date',label:'DATE',width:100,render:s=><Text style={{fontSize:10,color:C.text}}>{String(s.created_at||'').split(' ')[0]||'—'}</Text>},{key:'time',label:'TIME',width:76,render:s=><Text style={{fontSize:10,color:C.muted}}>{(String(s.created_at||'').split(' ')[1]||'').slice(0,5)||'—'}</Text>},{key:'items',label:'ITEMS',width:205,render:s=><Text numberOfLines={1} style={{fontSize:10,color:C.text}}>{s.items_summary||((s.item_count||0)+' items')}</Text>},{key:'total',label:'TOTAL',width:94,render:s=><Text style={{fontSize:10,fontWeight:'900',color:C.text}}>{money(s.total_amount)}</Text>}]}/></TablePanel>}
+import React, { useMemo, useState } from "react";
+import { Text } from "react-native";
+import type { Sale } from "@/types";
+import { useTheme } from "@/context/theme";
+import { Button, Input, FilterDropdown, TablePanel } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
+const money = (n: number) => "₱" + Number(n || 0).toFixed(2);
+export function SalesHistoryTable({
+  sales,
+  onViewAudit,
+  onViewReport,
+  limit,
+}: {
+  sales: Sale[];
+  onViewAudit: () => void;
+  onViewReport: () => void;
+  limit?: number;
+}) {
+  const { colors: C } = useTheme();
+  const [search, setSearch] = useState("");
+  const [period, setPeriod] = useState("ALL");
+  const today = new Date();
+  const todayKey = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+  const monthKey = todayKey.slice(0, 7);
+  const filtered = useMemo(
+    () =>
+      sales.filter((s) => {
+        const date = String(s.created_at || "").split(" ")[0];
+        const matchesPeriod =
+          period === "ALL" ||
+          (period === "TODAY" && date === todayKey) ||
+          (period === "MONTH" && date.startsWith(monthKey));
+        const matchesSearch = (
+          String(s.invoice_no || "") +
+          " " +
+          String(s.items_summary || "") +
+          " " +
+          String(s.total_amount || "")
+        )
+          .toLowerCase()
+          .includes(search.toLowerCase());
+        return matchesPeriod && matchesSearch;
+      }),
+    [sales, period, todayKey, monthKey, search],
+  );
+  const rows = limit ? filtered.slice(0, limit) : filtered;
+  return (
+    <TablePanel
+      title="Sales History"
+      description="Review recorded transactions and find sales by invoice, item, or amount."
+      search={
+        <Input
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search sales…"
+        />
+      }
+      filters={
+        <FilterDropdown
+          label="Period"
+          value={
+            period === "ALL"
+              ? "All sales"
+              : period === "TODAY"
+                ? "Today"
+                : "This month"
+          }
+          options={[
+            { label: "All sales", value: "ALL" },
+            { label: "Today", value: "TODAY" },
+            { label: "This month", value: "MONTH" },
+          ]}
+          onSelect={setPeriod}
+        />
+      }
+      actions={
+        <>
+          <Button
+            label="View Full Audit Log"
+            compact
+            secondary
+            onPress={onViewAudit}
+          />
+          <Button
+            label="Sales Report"
+            compact
+            secondary
+            onPress={onViewReport}
+          />
+        </>
+      }
+    >
+      <DataTable
+        rows={rows}
+        minWidth={620}
+        keyExtractor={(s) => String(s.id)}
+        columns={[
+          {
+            key: "invoice",
+            label: "INVOICE",
+            width: 145,
+            render: (s) => (
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 10, fontWeight: "800", color: C.text }}
+              >
+                {s.invoice_no}
+              </Text>
+            ),
+          },
+          {
+            key: "date",
+            label: "DATE",
+            width: 100,
+            render: (s) => (
+              <Text style={{ fontSize: 10, color: C.text }}>
+                {String(s.created_at || "").split(" ")[0] || "—"}
+              </Text>
+            ),
+          },
+          {
+            key: "time",
+            label: "TIME",
+            width: 76,
+            render: (s) => (
+              <Text style={{ fontSize: 10, color: C.muted }}>
+                {(String(s.created_at || "").split(" ")[1] || "").slice(0, 5) ||
+                  "—"}
+              </Text>
+            ),
+          },
+          {
+            key: "items",
+            label: "ITEMS",
+            width: 205,
+            render: (s) => (
+              <Text numberOfLines={1} style={{ fontSize: 10, color: C.text }}>
+                {s.items_summary || (s.item_count || 0) + " items"}
+              </Text>
+            ),
+          },
+          {
+            key: "total",
+            label: "TOTAL",
+            width: 94,
+            render: (s) => (
+              <Text style={{ fontSize: 10, fontWeight: "900", color: C.text }}>
+                {money(s.total_amount)}
+              </Text>
+            ),
+          },
+        ]}
+      />
+    </TablePanel>
+  );
+}
