@@ -16,8 +16,9 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  const [name,setName]=useState(profile.name),[address,setAddress]=useState(profile.address??""),[contact,setContact]=useState(profile.contact??""),[logo,setLogo]=useState(profile.logoUri);
  const [backup,setBackup]=useState<Backup|null>(null),[confirm,setConfirm]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [resetOpen,setResetOpen]=useState(false),[resetConfirm,setResetConfirm]=useState("");
+ const [allowMissingImages,setAllowMissingImages]=useState(false);
  const lock=useRef(false);
- useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");}},[visible]);
+ useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);}},[visible]);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
  const close=()=>{if(!lock.current)onClose();};
  async function saveFile(b:Backup,recovery=false){
@@ -41,7 +42,9 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  }
  async function restore(){
   if(!backup||confirm!=="RESTORE"||!canRestore)throw Error("Clear the current order before restoring.");
-  const recovery=await saveFile(await exportBackup(),true);
+  const current=await exportBackup();
+  if(current.omittedImages?.length&&!allowMissingImages)throw Error("Current recovery backup has unreadable images. Allow unavailable images to be omitted before restoring.");
+  const recovery=await saveFile(current,true);
   await restoreBackup(backup,profile.id);
   setBackup(null);setConfirm("");setMessage("Restored. Recovery copy: "+recovery);onRestored();
  }
@@ -57,7 +60,9 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <View style={{height:1,backgroundColor:C.border}}/>
  <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
  <Text style={{color:C.muted}}>Export a complete JSON backup with products, sales, activity, settings and images. Save it locally or choose a cloud storage app from your device's share sheet. Direct cloud synchronization is not connected.</Text>
- <Button label="Export / share backup" disabled={busy} onPress={()=>void run(async()=>{const b=await exportBackup();const uri=await saveFile(b);if(await Sharing.isAvailableAsync())await Sharing.shareAsync(uri,{mimeType:"application/json"});setMessage("Backup saved: "+uri);})}/>
+ <Button label="Export / share backup" disabled={busy} onPress={()=>void run(async()=>{const b=await exportBackup();const uri=await saveFile(b);if(await Sharing.isAvailableAsync())await Sharing.shareAsync(uri,{mimeType:"application/json"});setMessage("Backup saved: "+uri+(b.omittedImages?.length?" · "+b.omittedImages.length+" unreadable image reference(s) omitted; business records retained.":""));})}/>
+ <Text style={{color:C.muted}}>If old photos are inaccessible, backups retain business records and report omitted images.</Text>
+ <Button label={allowMissingImages?"✓ Allow unavailable images to be omitted":"Allow unavailable images to be omitted"} secondary disabled={busy} onPress={()=>setAllowMissingImages(v=>!v)}/>
  <Button label="Select backup to restore" secondary disabled={busy||!canRestore} onPress={()=>void run(pick)}/>
  {!canRestore?<Text style={{color:C.warning}}>Clear the current order before restoring.</Text>:null}
  {backup?<View style={{padding:12,gap:8,borderWidth:1,borderColor:C.warning,borderRadius:C.radiusCard}}>
@@ -68,7 +73,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <Button label="Restore backup" disabled={busy||!canRestore||confirm!=="RESTORE"} onPress={()=>void run(restore)}/>
  <Button label="Cancel restore" secondary disabled={busy} onPress={()=>setBackup(null)}/>
  </View>:null}
- <View style={{height:1,backgroundColor:C.border}}/><Text style={{color:C.red,fontWeight:"800"}}>Reset POS</Text><Text style={{color:C.muted}}>Delete this business and all its operational records, then return to setup. A recovery backup is required first. Export a copy outside the app before resetting.</Text><Button label="Reset POS…" secondary disabled={busy||!canRestore} onPress={()=>setResetOpen(true)}/>{resetOpen?<View style={{gap:8,borderWidth:1,borderColor:C.red,borderRadius:C.radiusCard,padding:12}}><Text style={{color:C.red}}>Type RESET POS to permanently remove the current business.</Text><Input value={resetConfirm} onChangeText={setResetConfirm} placeholder="RESET POS"/><Button label="Delete business and reset" disabled={busy||!canRestore||resetConfirm!=="RESET POS"} onPress={()=>void run(async()=>{await resetBusiness(profile.id,resetConfirm);onRestored();})}/><Button label="Cancel reset" secondary disabled={busy} onPress={()=>setResetOpen(false)}/></View>:null}
+ <View style={{height:1,backgroundColor:C.border}}/><Text style={{color:C.red,fontWeight:"800"}}>Reset POS</Text><Text style={{color:C.muted}}>Delete this business and all its operational records, then return to setup. A recovery backup is required first. Export a copy outside the app before resetting.</Text><Button label="Reset POS…" secondary disabled={busy||!canRestore} onPress={()=>setResetOpen(true)}/>{resetOpen?<View style={{gap:8,borderWidth:1,borderColor:C.red,borderRadius:C.radiusCard,padding:12}}><Text style={{color:C.red}}>Type RESET POS to permanently remove the current business.</Text><Input value={resetConfirm} onChangeText={setResetConfirm} placeholder="RESET POS"/><Button label="Delete business and reset" disabled={busy||!canRestore||resetConfirm!=="RESET POS"} onPress={()=>void run(async()=>{await resetBusiness(profile.id,resetConfirm,allowMissingImages);onRestored();})}/><Button label="Cancel reset" secondary disabled={busy} onPress={()=>setResetOpen(false)}/></View>:null}
  {message?<Text accessibilityLiveRegion="polite" style={{color:C.text}}>{message}</Text>:null}
  <Button label={busy?"Working…":"Close"} secondary disabled={busy} onPress={close}/>
  </ScrollView></View></Modal>;

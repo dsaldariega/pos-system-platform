@@ -3,9 +3,10 @@ import {serializeWrite} from "./write-queue";
 import {exportBackup} from "./backup-repository";
 import * as FS from "expo-file-system/legacy";
 /** Only reachable through explicit confirmation. Backup must succeed before deleting. */
-export async function resetBusiness(businessId:string,confirmation:string){
+export async function resetBusiness(businessId:string,confirmation:string,allowMissingImages=false){
  if(confirmation!=="RESET POS")throw Error("Type RESET POS to confirm.");
  const backup=await exportBackup();
+ if(backup.omittedImages?.length&&!allowMissingImages)throw Error("Recovery backup has "+backup.omittedImages.length+" unreadable image reference(s). No records were deleted. Confirm that unavailable images may be omitted and retry.");
  if(backup.tables.business_profiles[0].id!==businessId)throw Error("Business mismatch.");
  if(!FS.documentDirectory)throw Error("Storage unavailable.");
  const uri=FS.documentDirectory+"unipos-before-reset-"+Date.now()+".json";

@@ -1,3 +1,4 @@
+import {collectBackupImages} from "./backup-images";
 import * as FS from "expo-file-system/legacy";
 import { getDb } from "./database";
 import { serializeWrite } from "./write-queue";
@@ -11,12 +12,9 @@ export async function exportBackup():Promise<Backup>{
   await db.withTransactionAsync(async()=>{for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);});
   return result;
  });
- const images:Record<string,string>=Object.create(null);
- for(const row of [...tables.business_profiles,...tables.products]){
-  const uri=row.logo_uri??row.image_uri;
-  if(typeof uri==="string"&&!Object.prototype.hasOwnProperty.call(images,uri))images[uri]=await FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64});
- }
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:2,createdAt:new Date().toISOString(),tables,images});
+ const {images,omitted}=await collectBackupImages(tables,uri=>FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64}));
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:2,createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+
 }
 /** Restore the same business or recover onto a completely empty installation. */
 export async function restoreBackup(input:unknown,businessId:string|null){

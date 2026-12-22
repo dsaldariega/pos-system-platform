@@ -10,7 +10,7 @@ export const BACKUP_TABLES = {
 } as const;
 export type TableName=keyof typeof BACKUP_TABLES;
 export type Row=Record<string,string|number|null>;
-export type Backup={format:"unipos-backup",version:1,schemaVersion:2,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>};
+export type Backup={format:"unipos-backup",version:1,schemaVersion:2,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
 export function validateBackup(value:unknown):Backup{
  if(!value||typeof value!=="object")throw Error("Invalid backup.");
  const b=value as Backup;
