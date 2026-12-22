@@ -47,3 +47,6 @@ Schema v6 adds one pending checkout per business. The staged canonical screen sa
 
 ## Canonical reporting and stock controls
 Staged Retail inventory now uses the common DataTable and stock adjustment dialog. Reports aggregate legacy and canonical sales without modifying source history; current stock movement activity uses canonical ledger records. Reports use local-day boundaries from UTC SQLite timestamps. Legacy non-sale activity, report CSV exports, and recovery/reset routing are not yet integrated. Retail remains gated.
+
+## Universal recovery core
+Backup format 6 explicitly identifies the universal operational engine, including empty businesses. The common recovery core preserves canonical and legacy history, validates stock ledger, remaps images, blocks unresolved checkouts, and supports transactional replacement/reset. Legacy backup formats remain accepted; staged v4 canonical data without an engine marker cannot be restored automatically. Reset now snapshots and deletes under one serialized transaction. Universal restore remains gated in the production wrapper until Retail routing and profile schema activation are complete. The canonical host must share the same serialization boundary with recovery operations. Tests added, not executed.

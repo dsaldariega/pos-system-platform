@@ -11,11 +11,11 @@ export const BACKUP_TABLES = {
 } as const;
 export type TableName=keyof typeof BACKUP_TABLES;
 export type Row=Record<string,string|number|null>;
-export type Backup={format:"unipos-backup",version:1,schemaVersion:2|3|4,universal?:UniversalBackupTables,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
+export type Backup={format:"unipos-backup",version:1,schemaVersion:2|3|4|6,operationalEngine?:"legacy"|"universal",universal?:UniversalBackupTables,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
 export function validateBackup(value:unknown):Backup{
  if(!value||typeof value!=="object")throw Error("Invalid backup.");
  const b=value as Backup;
- if(b.format!=="unipos-backup"||b.version!==1||![2,3,4].includes(b.schemaVersion)||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
+ if(b.format!=="unipos-backup"||b.version!==1||![2,3,4,6].includes(b.schemaVersion)||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
  for(const [table,columns] of Object.entries(BACKUP_TABLES)){
   const rows=b.tables[table as TableName];
   if(!Array.isArray(rows))throw Error("Missing table: "+table);
@@ -27,7 +27,7 @@ export function validateBackup(value:unknown):Backup{
  const profiles=b.tables.business_profiles;
  if(profiles.length!==1||b.tables.business_settings.length!==1)throw Error("Expected one business.");
  const p=profiles[0],id=p.id;
- if(typeof id!=="string"||!id||typeof p.name!=="string"||!p.name.trim()||p.template_id!=="agrivet"||p.currency!=="PHP")throw Error("Invalid business identity.");
+ if(typeof id!=="string"||!id||typeof p.name!=="string"||!p.name.trim()||!["agrivet","general-retail"].includes(String(p.template_id))||p.currency!=="PHP")throw Error("Invalid business identity.");
  for(const table of Object.keys(BACKUP_TABLES) as TableName[])if(table!=="business_profiles"&&b.tables[table].some(row=>row.business_id!==id))throw Error("Business ownership mismatch.");
  const settings=b.tables.business_settings[0];
  if(settings.template_version!==1||!["product-grid","compact-list"].includes(String(settings.layout_id))||typeof settings.appearance_json!=="string")throw Error("Invalid business settings.");
@@ -41,13 +41,16 @@ export function validateBackup(value:unknown):Backup{
  for(const row of b.tables.sale_items){if(!["KILO","SACK","PESO"].includes(String(row.sale_mode)))throw Error("Invalid sale mode.");for(const key of ["quantity_kg","unit_price","line_total"])if(typeof row[key]!=="number"||Number(row[key])<=0)throw Error("Invalid sale line.");}
  for(const row of [...profiles,...b.tables.products]){const uri=row.logo_uri??row.image_uri;if(uri!==null&&uri!==undefined&&(typeof uri!=="string"||!Object.prototype.hasOwnProperty.call(b.images,uri)))throw Error("Missing backup image.");}
  for(const data of Object.values(b.images))if(typeof data!=="string"||!data.length||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))throw Error("Invalid image data.");
- if(b.schemaVersion===3||b.schemaVersion===4){
+ if(b.schemaVersion===6){if(b.operationalEngine!=="universal")throw Error("Invalid backup engine.");}
+ else if(b.operationalEngine!==undefined||p.template_id!=="agrivet")throw Error("Invalid legacy backup engine or template.");
+ if(b.schemaVersion===3||b.schemaVersion===4||b.schemaVersion===6){
   if(b.schemaVersion===3&&b.universal){
    if(!Array.isArray(b.universal.universal_products)||!Array.isArray(b.universal.universal_sales))throw Error("Invalid universal backup tables.");
    b.universal={...b.universal,universal_products:b.universal.universal_products.map(p=>({...p,subcategory:"",image_uri:null,batch_number:null,expiry_date:null,allow_value_sale:0})),universal_sales:b.universal.universal_sales.map(s=>({...s,request_payload:null}))};
    b.schemaVersion=4;
   }
   const canonical=validateUniversalTables(b.universal,id);
+  if(b.schemaVersion===6&&p.template_id==="general-retail"&&(b.tables.products.length||b.tables.sales.length||b.tables.sale_items.length||b.tables.audit_logs.length||canonical.universal_products.some(row=>row.stock_unit!=="piece"||row.allow_value_sale!==0)))throw Error("Retail backup contains incompatible records.");
   for(const p of canonical.universal_products)if(typeof p.image_uri==="string"&&!Object.prototype.hasOwnProperty.call(b.images,p.image_uri))throw Error("Missing universal backup image.");
  }
  else if(b.universal!==undefined)throw Error("Legacy backup cannot contain universal tables.");

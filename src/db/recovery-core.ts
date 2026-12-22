@@ -1,0 +1,69 @@
+import type {CheckoutDatabase} from "./universal-checkout";
+import {BACKUP_TABLES,type Backup,type Row,type TableName,validateBackup} from "./backup-format";
+import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables} from "./universal-backup";
+import {deleteUniversalTables,insertUniversalTables} from "./universal-persistence";
+import {collectBackupImages} from "./backup-images";
+const names=Object.keys(BACKUP_TABLES) as TableName[];
+const operational=["sale_items","audit_logs","sales","products","business_categories"] as const;
+export async function assertNoPending(db:CheckoutDatabase){
+ if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM pending_checkouts"))?.n)throw Error("Resolve the unconfirmed checkout before backup, restore or reset.");
+}
+/** Caller owns transaction and serializes all access. */
+export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=>Promise<string>):Promise<Backup>{
+ await assertNoPending(db);
+ const profiles=await db.getAllAsync<{id:string;operational_engine:string}>("SELECT id,operational_engine FROM business_profiles");
+ if(profiles.length!==1)throw Error("Expected one configured business.");
+ const engine=profiles[0].operational_engine;
+ if(engine!=="legacy"&&engine!=="universal")throw Error("Unknown operational engine.");
+ const tables={} as Backup["tables"],universal=emptyUniversalTables();
+ for(const table of names)tables[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);
+ for(const table of universalNames)universal[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table);
+ const hasCanonical=universalNames.some(t=>universal[t].length);
+ const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?6:hasCanonical?4:2,...(engine==="universal"?{operationalEngine:"universal"}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+}
+async function clearOperational(db:CheckoutDatabase,id:string){
+ await deleteUniversalTables(db,id);
+ for(const table of operational)await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[id]);
+}
+async function integrity(db:CheckoutDatabase){if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");}
+export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,businessId:string|null,remap:ReadonlyMap<string,string>){
+ const b=validateBackup(input),p=b.tables.business_profiles[0],s=b.tables.business_settings[0],target=String(p.id);
+ const engine=b.schemaVersion===6?"universal":"legacy";
+ if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
+ await assertNoPending(db);
+ const current=await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles");
+ const image=(uri:unknown)=>typeof uri==="string"?remap.get(uri)??null:null;
+ if(businessId===null){
+  if(current.length)throw Error("Fresh restore requires an unconfigured business.");
+  for(const table of [...names,...universalNames])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
+  await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,created_at) VALUES(?,?,?,?,?,?,?,?)",[target,p.name,image(p.logo_uri),p.address,p.contact,p.template_id,p.currency,p.created_at]);
+  await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[target,s.template_version,s.layout_id,s.appearance_json]);
+ }else{
+  if(current.length!==1||current[0].id!==businessId||target!==businessId||current[0].template_id!==p.template_id||current[0].currency!==p.currency||current[0].operational_engine!==engine)throw Error("Business or operational engine mismatch.");
+  // Temporarily permit historical legacy record restoration inside this transaction only.
+  await db.runAsync("UPDATE business_profiles SET operational_engine='legacy' WHERE id=?",[target]);
+  await clearOperational(db,target);
+  await db.runAsync("UPDATE business_profiles SET name=?,logo_uri=?,address=?,contact=?,created_at=? WHERE id=?",[p.name,image(p.logo_uri),p.address,p.contact,p.created_at,target]);
+  await db.runAsync("UPDATE business_settings SET template_version=?,layout_id=?,appearance_json=? WHERE business_id=?",[s.template_version,s.layout_id,s.appearance_json,target]);
+ }
+ for(const table of ["business_categories","products","sales","sale_items","audit_logs"] as const){
+  const cols=BACKUP_TABLES[table];
+  for(const row of b.tables[table])await db.runAsync("INSERT INTO "+table+"("+cols.join(",")+") VALUES("+cols.map(()=>"?").join(",")+")",cols.map(c=>c==="image_uri"?image(row[c]):row[c]));
+ }
+ if(engine==="universal"&&b.universal)await insertUniversalTables(db,target,{...b.universal,universal_products:b.universal.universal_products.map(row=>({...row,image_uri:image(row.image_uri)}))});
+ await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
+ await integrity(db);
+}
+export async function deleteBusinessRecords(db:CheckoutDatabase,id:string){
+ await assertNoPending(db);
+ const profiles=await db.getAllAsync<{id:string}>("SELECT id FROM business_profiles");
+ if(profiles.length!==1||profiles[0].id!==id)throw Error("Business changed.");
+ await db.runAsync("UPDATE business_profiles SET operational_engine='legacy' WHERE id=?",[id]);
+ await clearOperational(db,id);
+ await db.runAsync("DELETE FROM business_settings WHERE business_id=?",[id]);
+ await db.execAsync("DROP TRIGGER protect_business_profile_delete");
+ await db.runAsync("DELETE FROM business_profiles WHERE id=?",[id]);
+ await db.execAsync("CREATE TRIGGER protect_business_profile_delete BEFORE DELETE ON business_profiles BEGIN SELECT RAISE(ABORT,'Business deletion is not supported'); END;");
+ await integrity(db);
+}
