@@ -1,3 +1,4 @@
+import {ThemePicker} from "../appearance/theme-picker";
 import {demoCatalog} from "@/templates/demo-catalog";
 import * as DocumentPicker from "expo-document-picker";
 import {restoreBackup} from "@/db/backup-repository";
@@ -8,7 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { Button,Input } from "@/components/ui";
-import { useTheme,createTheme,type ThemeAccent,type ThemeMode } from "@/context/theme";
+import { useTheme,createTheme,type ThemeAccent } from "@/context/theme";
 import { BUSINESS_CURRENCY } from "@/utils/currency";
 import { TEMPLATE_REGISTRY } from "@/templates/registry";
 import { createBusiness } from "@/db/business-repository";
@@ -22,7 +23,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const [address,setAddress]=useState("");
   const [contact,setContact]=useState("");
   const [logo,setLogo]=useState<string|null>(null);
-  const [mode,setMode]=useState<ThemeMode>("light");
+  const mode="light" as const;
   const [accent,setAccent]=useState<ThemeAccent>("forest");
   const [confirmed,setConfirmed]=useState(false);
   const [catalog,setCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
@@ -76,11 +77,10 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     </View>
     <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:12,gap:12}}>
       <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:12}}>
-      {step===0?<><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Your records stay on this device.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setConfirmed(false);navigate(2);}}/></View>
-<View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></>:null}</View>
-</>:null}
-      {step===1?<>
-<View style={panel}>
+      {step===0?<View style={{gap:12}}><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Your records stay on this device.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setConfirmed(false);navigate(2);}}/></View>
+<View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
+</View>:null}
+      {step===1?<View style={panel}>
             {heading("Business details")}
             <Text style={{color:C.text}}>Business name *</Text><Input value={name} onChangeText={setName} placeholder="Your business name"/>
             <Text style={{color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
@@ -90,10 +90,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
               <Button label="Choose logo" secondary disabled={busy} onPress={()=>void perform(chooseLogo)}/>
               {logo?<Button label="Remove" secondary disabled={busy} onPress={()=>setLogo(null)}/>:null}
             </View>
-          </View>
-</>:null}
-      {step===2?<>
-<View style={panel}>
+          </View>:null}
+      {step===2?<View style={panel}>
             {heading("Business template")}
             {TEMPLATE_REGISTRY.map(t=><View key={t.id} style={{padding:10,borderWidth:1,borderColor:t.status==="available"?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.status==="available"?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.status==="available"?"Selected":"Coming soon"}</Text>
@@ -102,25 +100,21 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{paddingVertical:10}}>
               <Text style={{color:C.text}}>{confirmed?"☑":"☐"} I understand that changing the template requires setting up a different business.</Text>
             </Pressable>
-          </View>
-</>:null}
-      {step===3?<>
-<View style={panel}>
+          </View>:null}
+      {step===3?<View style={panel}>
             {heading("Appearance")}
-            <View style={{flexDirection:"row",gap:6}}>{(["light","dark"] as const).map(v=><View key={v} style={{flex:1}}><Button compact label={v==="light"?"Light":"Dark"} secondary={mode!==v} onPress={()=>setMode(v)}/></View>)}</View>
-            <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{(["forest","ocean","terracotta","plum"] as const).map(v=><Button key={v} compact label={v} secondary={accent!==v} onPress={()=>setAccent(v)}/>)}</View>
+            <Text style={{color:C.muted}}>Choose your business color theme. Light mode is the default; switch modes anytime in the POS.</Text>
+            <ThemePicker value={accent} disabled={busy} onChange={v=>{if(v!=="custom")setAccent(v);}}/>
             <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:10,padding:12,gap:8}}>
               <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:6,flexDirection:"row",gap:8,alignItems:"center"}}>
                 {logo?<Image source={{uri:logo}} style={{width:32,height:32}} resizeMode="contain"/>:null}
-                <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{name.trim()||"Your business"}</Text>
+                <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{demo?"DEMO — AgriVet":name.trim()||"Your business"}</Text>
               </View>
               <Text style={{color:preview.text}}>Product Grid</Text>
               <Text style={{color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
             </View>
-          </View>
-</>:null}
-      {step===4?<><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>AgriVet & Feed Supply · {mode} · {accent}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<>
-<View style={panel}>
+          </View>:null}
+      {step===4?<View style={{gap:12}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>AgriVet & Feed Supply · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
             {heading("Product catalog (optional)")}
             <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
             <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(shareCatalogTemplate)}/>
@@ -130,8 +124,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
               {catalog.products.length>5?<Text style={{color:C.muted}}>and {catalog.products.length-5} more</Text>:null}
               <Button label="Remove CSV" secondary disabled={busy} onPress={()=>setCatalog(null)}/>
             </View>:null}
-          </View>
-</>:null}</>:null}
+          </View>:null}</View>:null}
       {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
       </View>
     </ScrollView>

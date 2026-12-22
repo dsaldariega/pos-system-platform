@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useColorScheme } from "react-native";
-import type { AppearanceConfiguration } from "../theme/types";
+import type { AppearanceConfiguration, ThemePresetId } from "../theme/types";
 import { CUSTOM_DEFAULTS,validateCustomColors } from "../theme/custom";
 export type ThemeMode = "light" | "dark";
-export type ThemeAccent = "forest" | "ocean" | "terracotta" | "plum";
+export type ThemeAccent = Exclude<ThemePresetId,"custom">;
 export type ThemeColors = {
   green: string;
   greenMid: string;
@@ -84,6 +84,10 @@ const accents: Record<
     darkActive: "#6240A0",
     darkText: "#C4B5FD",
   },
+  teal: {green:"#115E59",greenMid:"#0F766E",pale:"#CCFBF1",darkPrimary:"#134E4A",darkNav:"#102F2D",darkActive:"#0F766E",darkText:"#5EEAD4"},
+  slate: {green:"#334155",greenMid:"#475569",pale:"#E2E8F0",darkPrimary:"#263447",darkNav:"#17212E",darkActive:"#475569",darkText:"#CBD5E1"},
+  rose: {green:"#9F1239",greenMid:"#BE123C",pale:"#FFE4E6",darkPrimary:"#64152E",darkNav:"#391521",darkActive:"#A61B48",darkText:"#FDA4AF"},
+  indigo: {green:"#3730A3",greenMid:"#4338CA",pale:"#E0E7FF",darkPrimary:"#302B72",darkNav:"#201C40",darkActive:"#4842A7",darkText:"#A5B4FC"},
 };
 export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
   const a = accents[accent];
@@ -96,14 +100,7 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
       modeOverlay: "rgba(8,12,10,0.58)",
       sidebar: a.darkNav,
       navActive: a.darkActive,
-      pale:
-        accent === "forest"
-          ? "rgba(45,106,79,0.28)"
-          : accent === "ocean"
-            ? "rgba(29,111,165,0.28)"
-            : accent === "terracotta"
-              ? "rgba(180,83,9,0.28)"
-              : "rgba(109,40,217,0.28)",
+      pale: a.darkActive+"47",
       bg: "#121513",
       white: "#1B201D",
       surfaceAlt: "#222824",

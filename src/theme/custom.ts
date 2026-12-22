@@ -1,5 +1,5 @@
 import type { CustomColors, AppearanceConfiguration } from "./types";
-import { isHexColor } from "./types";
+import { isHexColor, THEME_PRESETS } from "./types";
 export function contrast(a:string,b:string){
   const luminance=(s:string)=>{const v=[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2];};
   const x=luminance(a),y=luminance(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
@@ -16,6 +16,6 @@ export function validateCustomColors(mode:"light"|"dark",input:CustomColors){
  return c;
 }
 export function validateAppearance(a:AppearanceConfiguration){
- if(!["light","dark","system"].includes(a.mode)||!["forest","ocean","terracotta","plum","custom"].includes(a.preset))throw Error("Invalid appearance.");
+ if(!["light","dark","system"].includes(a.mode)||!([...THEME_PRESETS,"custom"] as string[]).includes(a.preset))throw Error("Invalid appearance.");
  if(a.preset==="custom")for(const mode of ["light","dark"] as const)validateCustomColors(mode,a.customColors?.[mode]??CUSTOM_DEFAULTS[mode]);
 }

@@ -1,3 +1,4 @@
+import {THEME_PRESETS} from "../theme/types";
 import { validateAppearance } from "../theme/custom";
 import { assertActiveBusiness } from "./business-scope";
 import { serializeWrite } from "./write-queue";
@@ -47,7 +48,7 @@ export async function createBusiness(definition:BusinessDefinition, products:rea
   assertNewBusinessProfile(profile);
   const template=getOperationalTemplate(profile.templateId);
   if(configuration.templateVersion!==template.version || configuration.layoutId!=="product-grid")throw Error("Unsupported initial configuration.");
-  if(!["light","dark"].includes(configuration.appearance.mode)||!["forest","ocean","terracotta","plum"].includes(configuration.appearance.preset))throw Error("Unsupported initial appearance.");
+  if(!["light","dark"].includes(configuration.appearance.mode)||!(THEME_PRESETS as readonly string[]).includes(configuration.appearance.preset))throw Error("Unsupported initial appearance.");
   const db=await getDb();
   await serializeWrite(()=>db.withTransactionAsync(async()=>{
     if((await db.getFirstAsync<{count:number}>("SELECT COUNT(*) count FROM business_profiles"))?.count)throw Error("A business already exists.");

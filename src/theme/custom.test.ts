@@ -10,3 +10,5 @@ test("malformed and low-contrast colors are rejected",()=>{
  assert.throws(()=>validateCustomColors("dark",{...CUSTOM_DEFAULTS.dark,accent:"#xyz"}),/HEX/);
  assert.doesNotThrow(()=>validateAppearance({mode:"system",preset:"custom"}));
 });
+
+test("additional color presets are valid persisted appearances",()=>{for(const preset of ["teal","slate","rose","indigo"] as const)for(const mode of ["light","dark","system"] as const)assert.doesNotThrow(()=>validateAppearance({preset,mode}));});

@@ -1,6 +1,7 @@
 export type AppearanceMode = "light" | "dark" | "system";
 export type HexColor = `#${string}`;
-export type ThemePresetId = "forest" | "ocean" | "terracotta" | "plum" | "custom";
+export const THEME_PRESETS = ["forest","ocean","terracotta","plum","teal","slate","rose","indigo"] as const;
+export type ThemePresetId = (typeof THEME_PRESETS)[number] | "custom";
 export interface CustomColors {
   primary: HexColor;
   accent: HexColor;

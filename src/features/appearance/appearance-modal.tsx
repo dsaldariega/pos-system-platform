@@ -1,3 +1,4 @@
+import {ThemePicker} from "./theme-picker";
 import React,{useEffect,useState,useRef} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
 import {Button,Input} from "@/components/ui";
@@ -28,7 +29,7 @@ export function AppearanceModal({visible,onClose,onSave}:{visible:boolean;onClos
  <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business appearance</Text>
  <Text style={{color:C.muted}}>Choose a preset or customize colors separately for light and dark mode.</Text>
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{(["light","dark","system"] as const).map(v=><Button key={v} label={v} compact secondary={draft.mode!==v} onPress={()=>{setDraft(a=>({...a,mode:v}));if(v!=="system")setEditing(v);}}/>)}</View>
- <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{(["forest","ocean","terracotta","plum","custom"] as const).map(v=><Button key={v} compact label={v} secondary={draft.preset!==v} onPress={()=>setDraft(a=>({...a,preset:v}))}/>)}</View>
+ <ThemePicker value={draft.preset} allowCustom disabled={busy} onChange={preset=>setDraft(a=>({...a,preset}))}/>
  {draft.preset==="custom"?<><View style={{flexDirection:"row",gap:6}}>{(["light","dark"] as const).map(v=><Button key={v} label={"Edit "+v} compact secondary={editing!==v} onPress={()=>setEditing(v)}/>)}</View>
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["primary","accent","background","surface","border","text","mutedText"] as const).map(key=><View key={key} style={{width:"48%",flexGrow:1,gap:4}}><Text style={{color:C.text}}>{key}</Text><Input value={custom[key]??""} onChangeText={v=>color(key,v)}/></View>)}</View>
  <Button label="Reset custom colors" secondary onPress={()=>setDraft(a=>({...a,customColors:undefined}))}/></>:null}
