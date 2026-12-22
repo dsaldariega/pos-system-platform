@@ -24,7 +24,6 @@ import { StatusBar } from "expo-status-bar";
 import { useApp } from "@/context/provider";
 import type { Product, SortOption, Category } from "@/types";
 import { useTheme } from "@/context/theme";
-import type { ThemeAccent } from "@/context/theme";
 import type { AppearanceConfiguration } from "@/theme/types";
 import type { PosLayoutId } from "@/layouts/types";
 import { saveAppearance,savePosLayout } from "@/db/business-repository";
@@ -51,14 +50,14 @@ import { InventoryScreen } from "@/screens/inventory-screen";
 import { ReportsScreen } from "@/screens/reports-screen";
 import { AuditScreen } from "@/screens/audit-screen";
 import type { ScreenViewModel } from "@/screens/screen-props";
-type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
-const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Audit"];
+type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Activity";
+const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Activity"];
 const tabIcons: Record<Tab, string> = {
   POS: "▣",
   Dashboard: "▦",
   Inventory: "⬡",
   Reports: "▥",
-  Audit: "☷",
+  Activity: "☷",
 };
 const sorts: { label: string; value: SortOption }[] = [
   { label: "A–Z", value: "name_asc" },
@@ -77,7 +76,6 @@ export function MainScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const {
     mode: themeMode,
-    accent,
     colors: C,
     appearance,
     setAppearance,
@@ -231,7 +229,7 @@ export function MainScreen() {
       );
       setAdjustProduct(null);
       await reload();
-      notify("Stock adjustment saved to the audit log.", "success");
+      notify("Stock adjustment saved to activity history.", "success");
     } catch (e) {
       notify(String(e), "error");
     }
@@ -507,7 +505,7 @@ export function MainScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: safe.top }}>
-      <StatusBar hidden={false} />
+      <StatusBar hidden={false} style={themeMode==="dark"?"light":"dark"}/>
       <View
         style={{
           backgroundColor: C.white,
@@ -527,7 +525,8 @@ export function MainScreen() {
           }}
         >
           <View style={{ flex: 1, gap: 2 }}>
-            <Text
+            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize:11,fontWeight:"700"}}>{business.profile.name}</Text>:null}
+            <Text numberOfLines={1}
               style={{
                 fontSize: isCompact ? 14 : width > 700 ? 18 : 16,
                 fontWeight: "900",
@@ -537,11 +536,11 @@ export function MainScreen() {
               {
                 (
                   {
-                    POS: "POS — Touch Counter",
-                    Dashboard: "Owner Dashboard",
-                    Inventory: "Inventory & Stock Manager",
-                    Reports: "Sales Reports & History",
-                    Audit: "System Audit Log",
+                    POS: "Point of sale",
+                    Dashboard: "Dashboard",
+                    Inventory: "Inventory",
+                    Reports: "Reports",
+                    Audit: "Activity history",
                   } as Record<Tab, string>
                 )[tab]
               }
@@ -556,7 +555,7 @@ export function MainScreen() {
               justifyContent: "flex-end",
             }}
           >
-            <View
+            {!isCompact && <View
               style={{
                 paddingHorizontal: 9,
                 paddingVertical: 6,
@@ -595,7 +594,7 @@ export function MainScreen() {
                     "%"}{" "}
                 <Text style={{ fontWeight: "600" }}>vs yesterday</Text>
               </Text>
-            </View>
+            </View>}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Stock alerts"
@@ -604,6 +603,7 @@ export function MainScreen() {
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 7,
+                minHeight:44,justifyContent:"center",
                 borderRadius: 18,
                 backgroundColor: stockAlerts.length ? C.warningBg : C.bg,
                 borderWidth: 1,
@@ -624,29 +624,6 @@ export function MainScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
               <Button label="Appearance" compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
-              {[
-                { id: "forest", color: "#2D6A4F" },
-                { id: "ocean", color: "#1D6FA5" },
-                { id: "terracotta", color: "#B45309" },
-                { id: "plum", color: "#6D28D9" },
-              ].map((a) => (
-                <Pressable
-                  key={a.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={a.id + " accent"}
-                  accessibilityState={{ selected: accent === a.id }}
-                  disabled={appearanceBusy}
-                  onPress={() => void quickAppearance({...appearance,preset:a.id as ThemeAccent})}
-                  style={{
-                    width: 16,
-                    height: 16,
-                    borderRadius: 9,
-                    backgroundColor: a.color,
-                    borderWidth: accent === a.id ? 2 : 1,
-                    borderColor: C.text,
-                  }}
-                />
-              ))}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -654,12 +631,14 @@ export function MainScreen() {
                     ? "Dark Mode enabled. Switch to Light Mode"
                     : "Light Mode enabled. Switch to Dark Mode"
                 }
+                disabled={appearanceBusy}
                 onPress={() =>
                   void quickAppearance({...appearance,mode:themeMode === "dark" ? "light" : "dark"})
                 }
                 style={{
                   paddingHorizontal: 10,
                   paddingVertical: 7,
+                  minHeight:44,
                   borderRadius: 8,
                   backgroundColor: C.pale,
                   borderWidth: 1,
@@ -869,7 +848,7 @@ export function MainScreen() {
 
           {tab === "Reports" && <ReportsScreen screenProps={screenProps} />}
 
-          {tab === "Audit" && <AuditScreen screenProps={screenProps} />}
+          {tab === "Activity" && <AuditScreen screenProps={screenProps} />}
         </View>
       </View>
 

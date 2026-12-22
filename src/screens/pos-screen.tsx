@@ -39,7 +39,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   const list=p.layout==="compact-list";
   const columns=list?1:cols;
   const layoutToggle=<View style={{flexDirection:"row",gap:4}}>{(["product-grid","compact-list"] as const).map(v=><Button key={v} label={v==="product-grid"?"Grid":"List"} compact secondary={p.layout!==v} disabled={p.layoutBusy} onPress={()=>void p.changeLayout(v)}/>)}</View>;
-  const renderProduct=(item:(typeof filtered)[number])=>list?<Pressable accessibilityRole="button" accessibilityLabel={item.name} disabled={item.stock_qty<=0} onPress={()=>selectProduct(item)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,minHeight:60,borderRadius:C.radiusCard,borderWidth:1,borderColor:C.border,backgroundColor:C.white,opacity:item.stock_qty<=0?0.65:1}}>{item.image_uri?<Image source={{uri:item.image_uri}} style={{width:42,height:42,borderRadius:C.radiusImage}}/>:<View style={{width:42,height:42,backgroundColor:C.bg,borderRadius:C.radiusImage}}/>}<View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:C.text,fontWeight:"800"}}>{item.name}</Text><Text numberOfLines={1} style={{color:C.muted,fontSize:11}}>{item.sku} · {item.category} · {item.stock_qty.toFixed(2)} kg</Text></View><Text style={{color:C.green,fontWeight:"800"}}>{money(item.price_per_kg)}/kg</Text></Pressable>:<View style={{flex:1,minWidth:0}}><ProductCard p={item} onPress={()=>selectProduct(item)}/></View>;
+  const renderProduct=(item:(typeof filtered)[number])=>list?<Pressable accessibilityRole="button" accessibilityLabel={item.name+(item.stock_qty<=0?", out of stock":", "+item.stock_qty+" kilograms available")} accessibilityState={{disabled:item.stock_qty<=0}} disabled={item.stock_qty<=0} onPress={()=>selectProduct(item)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,minHeight:60,borderRadius:C.radiusCard,borderWidth:1,borderColor:C.border,backgroundColor:C.white,opacity:item.stock_qty<=0?0.65:1}}>{item.image_uri?<Image source={{uri:item.image_uri}} style={{width:42,height:42,borderRadius:C.radiusImage}}/>:<View style={{width:42,height:42,backgroundColor:C.bg,borderRadius:C.radiusImage}}/>}<View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:C.text,fontWeight:"800"}}>{item.name}</Text><Text numberOfLines={1} style={{color:C.muted,fontSize:11}}>{item.sku} · {item.category}</Text><Text numberOfLines={1} style={{fontSize:11,fontWeight:"700",color:item.stock_qty<=0?C.red:item.stock_qty<=item.low_stock_threshold?C.warning:C.success}}>{item.stock_qty<=0?"Out of stock":item.stock_qty.toFixed(2)+" kg"+(item.stock_qty<=item.low_stock_threshold?" · Low stock":" available")}</Text></View><Text style={{color:C.green,fontWeight:"800"}}>{money(item.price_per_kg)}/kg</Text></Pressable>:<View style={{flex:1,minWidth:0}}><ProductCard p={item} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;
+  const emptyCatalog=<View style={{padding:20,alignItems:"center",gap:8}}><Text style={{color:C.text,fontWeight:"800",fontSize:15}}>{p.items.length?"No products found":"Your catalog is empty"}</Text><Text style={{color:C.muted,textAlign:"center"}}>{p.items.length?"Try a different search or category.":"Add your first product or import a CSV catalog in Inventory."}</Text>{!p.items.length?<Button label="Open inventory" compact onPress={()=>p.setTab("Inventory")}/>:null}</View>;
   const categories = [{ label: "All products", value: "All" }, ...p.categories.map(name => ({ label: name, value: name }))];
 
   const [cartExpanded, setCartExpanded] = useState(false);
@@ -84,7 +85,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
         </View>
         <FlatList style={{ flex: 1 }} key={list?"phone-list":"phone-grid"} data={filtered} numColumns={list?1:2} keyExtractor={(item) => String(item.id)}
           columnWrapperStyle={list?undefined:{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
-          ListEmptyComponent={<View style={{ padding: 24, alignItems: "center", gap: 6 }}><Text style={{ fontSize: 14, fontWeight: "800", color: C.text }}>No products found</Text><Text style={{ fontSize: 11, color: C.muted }}>Try another search or category.</Text></View>}
+          ListEmptyComponent={emptyCatalog}
           renderItem={({item})=>renderProduct(item)} />
         <Panel style={{ padding: 10, gap: 8, flexShrink: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -115,9 +116,9 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={"Decrease " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "decrease")} style={{ width: 42, height: 42, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.text }}>−</Text></Pressable>
+                        <Pressable accessibilityRole="button" accessibilityLabel={"Decrease " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "decrease")} style={{ width: 44, height: 44, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.text }}>−</Text></Pressable>
                         <Text style={{ minWidth: 72, textAlign: "center", fontSize: 12, fontWeight: "800", color: C.text }}>{lineQuantity(line)}</Text>
-                        <Pressable accessibilityRole="button" accessibilityLabel={"Increase " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "increase")} style={{ width: 42, height: 42, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.pale, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.greenMid }}>+</Text></Pressable>
+                        <Pressable accessibilityRole="button" accessibilityLabel={"Increase " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "increase")} style={{ width: 44, height: 44, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.pale, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.greenMid }}>+</Text></Pressable>
                       </View>
                       <Pressable accessibilityRole="button" accessibilityLabel={"Remove " + line.product.name + " from order"} onPress={() => removeLine(line)} style={{ minWidth: 54, minHeight: 42, paddingHorizontal: 10, borderRadius: C.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: C.redBg }}><Text style={{ fontSize: 11, fontWeight: "800", color: C.red }}>Remove</Text></Pressable>
                     </View>
@@ -276,16 +277,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
-          ListEmptyComponent={
-            <View style={{ padding: 28, alignItems: "center", gap: 6 }}>
-              <Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>
-                No products found
-              </Text>
-              <Text style={{ fontSize: 12, color: C.muted }}>
-                Try another search term or category.
-              </Text>
-            </View>
-          }
+          ListEmptyComponent={emptyCatalog}
           renderItem={({item})=>renderProduct(item)}
         />
       </View>

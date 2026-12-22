@@ -41,7 +41,7 @@ export interface ScreenViewModel {
   total: number;
   money: (amount: number) => string;
   sorts: { label: string; value: SortOption }[];
-  setTab: Setter<"POS" | "Dashboard" | "Inventory" | "Reports" | "Audit">;
+  setTab: Setter<"POS" | "Dashboard" | "Inventory" | "Reports" | "Activity">;
   stock: string;
   stats: {
     today: number;

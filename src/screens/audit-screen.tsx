@@ -26,7 +26,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
   return (
     <View style={{ flex: 1, padding: 12, gap: 8 }}>
       <ScreenHeader
-        title="Audit"
+        title="Activity"
         description="A traceable history of inventory and sales activity."
       />
       <View
@@ -39,7 +39,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
         }}
       >
         {[
-          ["Total Audit Records", audit.length],
+          ["Activity records", audit.length],
           [
             "Stock Updates",
             audit.filter((a) => a.action_type === "STOCK_UPDATE").length,
@@ -85,7 +85,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
       </View>
       <TablePanel
         style={{ flex: 1, minHeight: 0 }}
-        title="System Audit Trail"
+        title="Activity history"
         description="Tracks sales, stock updates, price changes, and product edits."
         actions={
           <Button
@@ -114,6 +114,8 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                   ["PRICE_UPDATE", "Price"],
                   ["PRODUCT_EDIT", "Edits"],
                   ["CSV_IMPORT", "Imports"],
+                  ["PRODUCT_CREATE","New products"],
+                  ["CATEGORY_CREATE","New categories"],
                 ] as string[][]
               ).find((x) => x[0] === auditType)?.[1] || "All activity"
             }
@@ -124,6 +126,8 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
               { label: "Price", value: "PRICE_UPDATE" },
               { label: "Edits", value: "PRODUCT_EDIT" },
               { label: "Imports", value: "CSV_IMPORT" },
+              {label:"New products",value:"PRODUCT_CREATE"},
+              {label:"New categories",value:"CATEGORY_CREATE"},
             ]}
             onSelect={setAuditType}
           />
@@ -174,7 +178,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                     color: C.text,
                   }}
                 >
-                  {a.action_type.replace("_", " ")}
+                  {a.action_type.replace(/_/g, " ")}
                 </Text>
               ),
             },

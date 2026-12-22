@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  AccessibilityInfo,
+  Modal,
   Pressable,
   ScrollView,
   Text,
@@ -48,7 +50,7 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: compact ? 40 : 48,
+        minHeight: compact ? 44 : 48,
         paddingHorizontal: compact ? 13 : 18,
         paddingVertical: compact ? 8 : 13,
         borderRadius: compact ? C.radiusCompact : C.radiusControl,
@@ -158,72 +160,18 @@ export function FilterDropdown({
         </Text>
         <Text style={{ fontSize: 13, color: C.muted }}>{open ? "⌃" : "⌄"}</Text>
       </Pressable>
-      {open && (
-        <>
-          <Pressable
-            onPress={() => setOpen(false)}
-            style={{
-              position: "absolute",
-              top: 0,
-              bottom: -600,
-              left: -600,
-              right: -600,
-              zIndex: 1,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              top: 48,
-              left: 0,
-              width: 220,
-              maxHeight: 280,
-              zIndex: 2,
-              backgroundColor: C.surfaceAlt,
-              borderWidth: 1,
-              borderColor: C.border,
-              borderRadius: C.radiusControl,
-              padding: 5,
-              elevation: 8,
-              shadowColor: "#000",
-              shadowOpacity: 0.16,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 5 },
-            }}
-          >
-            <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
-              {options.map((option) => (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    onSelect(option.value);
-                    setOpen(false);
-                  }}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: 10,
-                    paddingVertical: 9,
-                    borderRadius: C.radiusCompact,
-                    backgroundColor:
-                      option.value === value ? C.pale : "transparent",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: option.value === value ? "900" : "600",
-                      color: C.text,
-                    }}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
+      <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
+        <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}>
+          <Pressable accessibilityLabel="Dismiss menu" onPress={()=>setOpen(false)} style={{position:"absolute",top:0,bottom:0,left:0,right:0}}/>
+          <View style={{alignSelf:"center",width:"100%",maxWidth:360,maxHeight:"90%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:12,gap:8,borderWidth:1,borderColor:C.border}}>
+            <Text style={{fontSize:16,fontWeight:"800",color:C.text}}>{label}</Text>
+            <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled">
+              {options.map(option=><Pressable key={option.value} accessibilityRole="button" accessibilityState={{selected:option.value===value}} onPress={()=>{setOpen(false);onSelect(option.value);}} style={{minHeight:44,padding:12,justifyContent:"center",borderRadius:C.radiusControl,backgroundColor:option.value===value?C.pale:C.white}}><Text style={{color:C.text,fontWeight:option.value===value?"800":"500"}}>{option.label}</Text></Pressable>)}
             </ScrollView>
+            <Button label="Close" secondary compact onPress={()=>setOpen(false)}/>
           </View>
-        </>
-      )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -260,7 +208,7 @@ export function SummaryCard({
     <View
       style={[
         {
-          minHeight: 120,
+          minHeight: 126,
           width: "100%",
           flex: 1,
           alignSelf: "stretch",
@@ -271,7 +219,7 @@ export function SummaryCard({
           backgroundColor: C.white,
           gap: 8,
           elevation: 1,
-          justifyContent: "flex-start",
+          justifyContent: "space-between",
         },
         style,
       ]}
@@ -425,11 +373,10 @@ export function ToastNotification({
           ? C.red
           : C.info;
   useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: 180,
-      useNativeDriver: true,
-    }).start();
+    let active=true;
+    opacity.setValue(0);
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced=>{if(active)Animated.timing(opacity,{toValue:1,duration:reduced?0:180,useNativeDriver:true}).start();}).catch(()=>{if(active)opacity.setValue(1);});
+    return ()=>{active=false;opacity.stopAnimation();};
   }, [opacity, message]);
   return (
     <Animated.View

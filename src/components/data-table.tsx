@@ -1,6 +1,6 @@
 import React from "react";
 import type { ReactNode } from "react";
-import { ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useTheme } from "@/context/theme";
 export type DataTableColumn<T> = {
   key: string;
@@ -20,10 +20,8 @@ export function DataTable<T>({
   keyExtractor: (row: T) => string;
 }) {
   const { colors: C } = useTheme();
-  const { width } = useWindowDimensions();
   const tableWidth = Math.max(
     minWidth,
-    width - 24,
     columns.reduce((total, column) => total + column.width, 0) + 24,
   );
   return (
@@ -61,7 +59,7 @@ export function DataTable<T>({
                 key={c.key}
                 style={{
                   width: c.width,
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: "900",
                   color: C.muted,
                 }}
@@ -70,7 +68,7 @@ export function DataTable<T>({
               </Text>
             ))}
           </View>
-          {rows.map((row) => (
+          {rows.map((row,index) => (
             <View
               key={keyExtractor(row)}
               style={{
@@ -79,6 +77,7 @@ export function DataTable<T>({
                 paddingHorizontal: 12,
                 paddingVertical: 8,
                 minHeight: 48,
+                backgroundColor:index%2?C.surfaceAlt:C.white,
                 borderBottomWidth: 1,
                 borderColor: C.border,
               }}

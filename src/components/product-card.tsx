@@ -6,9 +6,11 @@ import { useTheme } from "@/context/theme";
 export function ProductCard({
   p,
   onPress,
+  compact=false,
 }: {
   p: Product;
   onPress: () => void;
+  compact?:boolean;
 }) {
   const { colors: C } = useTheme();
   const out = p.stock_qty <= 0;
@@ -30,9 +32,9 @@ export function ProductCard({
       onPress={onPress}
       style={({ pressed }) => ({
         width: "100%",
-        height: 236,
-        minHeight: 236,
-        maxHeight: 236,
+        height: compact ? 218 : 246,
+        minHeight: compact ? 218 : 246,
+        maxHeight: compact ? 218 : 246,
         flexGrow: 0,
         flexShrink: 0,
         padding: 10,
@@ -41,14 +43,14 @@ export function ProductCard({
         borderWidth: 1,
         borderColor: out ? C.red : C.border,
         opacity: pressed ? 0.86 : 1,
-        gap: 9,
+        gap: compact ? 6 : 9,
         overflow: "hidden",
         elevation: 1,
       })}
     >
       <View
         style={{
-          height: 78,
+          height: compact ? 64 : 88,
           width: "100%",
           borderRadius: C.radiusImage,
           borderWidth: 1,
@@ -141,7 +143,7 @@ export function ProductCard({
           </View>
           <Text
             style={{
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: "900",
               color: C.greenMid,
               fontVariant: ["tabular-nums"],

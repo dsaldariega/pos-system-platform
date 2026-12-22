@@ -73,7 +73,7 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
       <CategorySalesPanel categorySales={categorySales} money={money} />
       <SalesHistoryTable
         sales={sales}
-        onViewAudit={() => setTab("Audit")}
+        onViewAudit={() => setTab("Activity")}
         onViewReport={() => exportCsv("sales")}
       />
     </ScrollView>
