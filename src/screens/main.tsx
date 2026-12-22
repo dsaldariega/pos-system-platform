@@ -544,7 +544,7 @@ export function MainScreen() {
                     Dashboard: "Dashboard",
                     Inventory: "Inventory",
                     Reports: "Reports",
-                    Audit: "Activity history",
+                    Activity: "Activity history",
                   } as Record<Tab, string>
                 )[tab]
               }
