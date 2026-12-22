@@ -1,25 +1,61 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { Product } from "@/types";
-import { getDb } from "@/db/database";
+import type { BusinessDefinition } from "@/business/types";
+import { getBusinessDefinition } from "@/db/business-repository";
 import { getProducts } from "@/db/repository";
+import { useTheme } from "@/context/theme";
 type Value = {
   items: Product[];
   loading: boolean;
+  business: BusinessDefinition;
   refresh: () => Promise<void>;
 };
 const Ctx = createContext<Value | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<Product[]>([]);
+  const [business, setBusiness] = useState<BusinessDefinition | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const { colors: C } = useTheme();
   const refresh = async () => setItems(await getProducts());
   useEffect(() => {
-    getDb()
-      .then(getProducts)
-      .then(setItems)
-      .finally(() => setLoading(false));
-  }, []);
+    let active = true;
+    setLoading(true);
+    setError(null);
+    async function initialize() {
+      try {
+        const definition = await getBusinessDefinition();
+        const products = definition ? await getProducts() : [];
+        if (active) { setBusiness(definition); setItems(products); }
+      } catch (failure) {
+        if (active) setError(failure instanceof Error ? failure.message : String(failure));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void initialize();
+    return () => { active = false; };
+  }, [attempt]);
+  if (loading || error || !business) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12, backgroundColor: C.bg }}>
+        {loading ? <ActivityIndicator color={C.primary} /> : null}
+        <Text style={{ color: C.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>
+          {loading ? "Preparing UniPOS" : error ? "Unable to open local data" : "No business configured"}
+        </Text>
+        <Text style={{ color: C.muted, textAlign: "center" }}>
+          {loading ? "Checking local database." : error ? error : "Your inventory is empty. Business setup will be available in Phase 4."}
+        </Text>
+        {error ? <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)} style={{ padding: 14, borderRadius: C.radiusControl, backgroundColor: C.primaryButton }}>
+          <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>Retry</Text>
+        </Pressable> : null}
+      </View>
+    );
+  }
   return (
-    <Ctx.Provider value={{ items, loading, refresh }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ items, loading, business, refresh }}>{children}</Ctx.Provider>
   );
 }
 export function useApp() {

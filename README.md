@@ -1,6 +1,6 @@
 # UniPOS System Platform
 
-Formerly AgriVet POS. Phase 2A establishes the platform domain foundation; the running business remains the legacy AgriVet implementation. See [architecture notes](docs/architecture.md).
+Formerly AgriVet POS. Phase 2B introduces versioned local migrations and persisted business identity; legacy AgriVet installations retain their records. See [architecture notes](docs/architecture.md).
 
 Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
 
@@ -12,13 +12,13 @@ Offline-first POS, inventory, reporting, and audit-log app built with Expo, Reac
 
 ## Local database
 
-The first launch creates the SQLite schema and seeds exactly 60 products (16 Cat Food, 13 Dog Food, 31 Chicken Feeds), each with 0.00 kg stock. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records the sale and item snapshots, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
+Fresh installations create an empty, unconfigured SQLite database; no products or operational records are seeded. Until Phase 4 onboarding is implemented, fresh installations display an unconfigured-business screen. Existing legacy databases are migrated to a persisted AgriVet profile after a local recovery snapshot; all existing catalog records are retained. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records the sale and item snapshots, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
 
 The interface follows the v10 forest-green prototype and includes selectable Forest, Ocean, Terracotta, and Plum accents plus light/dark appearance modes.
 
 Sack size is product-specific: 20 kg for Cat/Dog Food and 50 kg for Chicken Feeds. Kilo, sack, and peso sales use their corresponding price calculation; peso sales deduct the equivalent kilograms while retaining the entered peso amount. Sack prices are stored independently from per-kilo prices.
 
-Existing databases are upgraded through additive migrations. The app does not reset the product catalog, sales, or audit history during schema updates.
+Existing databases are upgraded through transactional, versioned additive migrations. A WAL-consistent recovery snapshot is retained alongside the local database before upgrading legacy data. The app does not reset the product catalog, sales, or audit history during schema updates.
 
 ## Inventory CSV
 

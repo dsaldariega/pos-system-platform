@@ -1,4 +1,4 @@
-# UniPOS System Platform — Phase 2A
+# UniPOS System Platform — Phase 2A–2B
 
 ## Domain boundaries
 
@@ -13,11 +13,21 @@
 
 Multi-business-ready persistence with one business initially; empty inventory for new businesses; single-page landscape onboarding; coming-soon template cards; customizable colors; two layouts; permanently locked template selection; PHP only; Activity navigation; local and optional cloud backup. Cloud provider remains undecided.
 
-## Phase boundary
+## Phase 2A boundary
 
 Phase 2A introduces types, defaults, validation policies and platform identity only. Runtime business identity uses the legacy display fallback until Phase 2B/4. The existing database name, Android package, iOS bundle identifier, Expo slug, scheme and seed behavior remain unchanged. No schema migration, product creation, onboarding, new layout, backup service or custom theme UI is implemented here. Template immutability is a domain guard now; persistence enforcement follows in later phases. Existing numeric storage and calculations are unchanged.
 
-Phase 2B must inspect historical schemas and validate recoverable migration before changing initialization. Phase 2C scopes repositories. Phase 2D extracts shared POS operations. Phase 2E reviews parity and documentation.
+## Phase 2B: database foundation
+
+- Schema version 1 uses SQLite user_version and a single startup transaction. The historical schema upgrades for missing sack size, sack price, peso flag, batch/expiry and sale-item category are retained. Existing sack prices are never recalculated.
+- A legacy database is identified by the four operational tables, not product count. A partial or unrecognized schema is rejected. Existing empty legacy catalogs remain empty. Fresh databases have no business profile or operational records.
+- Before legacy schema writes, integrity and foreign-key checks run and VACUUM INTO creates a WAL-consistent recovery copy beside the database. Snapshot failure prevents migration. Keep these private recovery copies until migration is verified; they are database-only, not portable business backups. Product image files remain in their original locations.
+- Existing rows receive the stable legacy-agrivet business ID without rewriting their primary keys. Row counts and relationships are validated before commit. The old SQLite filename, package identifiers, numeric values and checkout code remain unchanged.
+- Business profiles/settings persist the AgriVet template, PHP and default appearance/layout. Template, currency and ID are immutable. The default legacy business_id on operational tables is a temporary compatibility bridge for existing INSERT statements; triggers validate ownership and sale-item relationships. Full repository scoping and business-specific uniqueness are Phase 2C, not complete yet.
+- The startup provider blocks operational screens until a business is present and shows a retryable error if initialization fails. Fresh installs intentionally show a temporary unconfigured-business screen until Phase 4 onboarding. Do not release this intermediate build to new users expecting a usable setup flow.
+- Migration tests cover historical schema, current pricing preservation, fresh installs, repeat startup, failure rollback and recovery callback failure. Native SQLite recovery snapshot and device upgrade behavior need physical validation.
+
+Phase 2C scopes repositories. Phase 2D extracts shared POS operations. Phase 2E reviews parity and documentation.
 
 ## Validation
 
