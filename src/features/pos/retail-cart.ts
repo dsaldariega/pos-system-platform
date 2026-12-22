@@ -1,17 +1,13 @@
+import {quoteSellingOption,sumCentavos,changeCentavos} from "../../domain/selling";
 import {validateRetailProduct,type RetailProductInput} from "../../templates/retail-product";
 export type RetailProduct=RetailProductInput&{id:number};
 export type RetailLine={product:RetailProduct;quantityPieces:number;unitPriceCentavos:number;lineTotalCentavos:number;mode:"PIECE"};
 export function calculatePieceSale(quantityPieces:number,unitPriceCentavos:number){
- if(!Number.isSafeInteger(quantityPieces)||quantityPieces<=0)throw Error("Enter a positive whole number of pieces.");
- if(!Number.isSafeInteger(unitPriceCentavos)||unitPriceCentavos<=0)throw Error("Set a positive unit price.");
- const lineTotalCentavos=quantityPieces*unitPriceCentavos;
- if(!Number.isSafeInteger(lineTotalCentavos))throw Error("Sale total is outside the supported range.");
- return {quantityPieces,unitPriceCentavos,lineTotalCentavos,mode:"PIECE" as const};
+ const quote=quoteSellingOption({id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:unitPriceCentavos,quantityScale:1},quantityPieces);
+ return {quantityPieces:quote.stockUnits,unitPriceCentavos:quote.priceCentavos,lineTotalCentavos:quote.lineTotalCentavos,mode:"PIECE" as const};
 }
 export function retailTotal(lines:readonly RetailLine[]):number{
- const total=lines.reduce((sum,line)=>sum+line.lineTotalCentavos,0);
- if(!Number.isSafeInteger(total)||total<0)throw Error("Order total is outside the supported range.");
- return total;
+ return sumCentavos(lines.map(line=>line.lineTotalCentavos));
 }
 export function setRetailQuantity(lines:readonly RetailLine[],product:RetailProduct,quantity:number):RetailLine[]{
  validateRetailProduct(product);
@@ -30,6 +26,5 @@ export function addRetailPieces(lines:readonly RetailLine[],product:RetailProduc
  return setRetailQuantity(lines,product,(lines.find(l=>l.product.id===product.id)?.quantityPieces??0)+quantity);
 }
 export function retailChange(totalCentavos:number,tenderCentavos:number){
- if(!Number.isSafeInteger(totalCentavos)||totalCentavos<=0||!Number.isSafeInteger(tenderCentavos)||tenderCentavos<totalCentavos)throw Error("Tender must cover the order total.");
- return tenderCentavos-totalCentavos;
+ return changeCentavos(totalCentavos,tenderCentavos);
 }

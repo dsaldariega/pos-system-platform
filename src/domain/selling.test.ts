@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {quoteSellingOption,quoteStockByValue,sumCentavos,changeCentavos,type SellingOption} from "./selling";
+import {applyStockMovement,type StockMovement} from "./stock-movement";
+import {TEMPLATE_CAPABILITIES} from "../templates/capabilities";
+const kilo:SellingOption={id:"kilo",label:"Kilo",stockUnit:"gram",stockPerOption:1000,priceCentavos:12500,quantityScale:1000};
+const pack:SellingOption={id:"pack",label:"Pack",stockUnit:"piece",stockPerOption:6,priceCentavos:8000,quantityScale:1};
+test("shared quotes handle fractional kilos and independent pack prices",()=>{assert.equal(quoteSellingOption(kilo,250).stockUnits,250);assert.equal(quoteSellingOption(kilo,250).lineTotalCentavos,3125);assert.equal(quoteSellingOption(pack,2).stockUnits,12);assert.equal(quoteSellingOption(pack,2).lineTotalCentavos,16000);assert.throws(()=>quoteSellingOption(pack,1.5));});
+test("value selling preserves exact entered centavos and rounds grams",()=>{const quote=quoteStockByValue(kilo,10000);assert.equal(quote.stockUnits,800);assert.equal(quote.lineTotalCentavos,10000);assert.throws(()=>quoteStockByValue(pack,100));});
+test("safe money arithmetic rejects overflow and insufficient tender",()=>{assert.equal(sumCentavos([1995,2005]),4000);assert.equal(changeCentavos(4000,5000),1000);assert.throws(()=>sumCentavos([Number.MAX_SAFE_INTEGER,1]));assert.throws(()=>changeCentavos(4000,3999));});
+test("movement validation prevents negative balances and incorrect signs",()=>{const sale:StockMovement={businessId:"b",productId:1,unit:"piece",kind:"sale",delta:-3,reference:"INV-1"};assert.equal(applyStockMovement(10,sale),7);assert.throws(()=>applyStockMovement(2,sale));assert.throws(()=>applyStockMovement(10,{...sale,delta:3}));});
+test("capability definitions keep piece and weight domains explicit",()=>{assert.deepEqual(TEMPLATE_CAPABILITIES.agrivet.stockUnits,["gram"]);assert.deepEqual(TEMPLATE_CAPABILITIES["general-retail"].stockUnits,["piece"]);});

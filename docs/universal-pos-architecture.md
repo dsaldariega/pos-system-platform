@@ -1,0 +1,16 @@
+# Universal POS architecture decision
+
+Accepted direction: one offline-first application, shared transactional core, capability-driven templates, independent layout and appearance. PHP only; money in integer centavos; inventory in integer base units (pieces or grams). Selling options hold independent prices and stock conversion. Value-based AgriVet sales retain the entered amount. Future recipe consumption needs explicit ingredient units and conversion; no recipe feature is enabled.
+
+## First increment
+- Pure shared selling quotes, totals and change. Retail prototype delegates to these functions.
+- Stock movement validation and planned capability definitions.
+- AgriVet remains on the existing operational path. No migration or rewrite of historical values yet. BigInt intermediate arithmetic protects against multiplication overflow; runtime compatibility must be checked.
+- Fractional quantities use scaled integers. New quote rounding is half-up; preserve existing historical amounts and compare legacy calculation behavior before activating any adapter.
+
+## Persistence and cutover gates
+1. Inspect legacy precision and history before migration. Do not silently round incompatible legacy records. Snapshot and validate counts, ownership, totals and stock. Preserve existing IDs and backups.
+2. Add canonical products/sellable options, movement ledger and immutable transaction snapshots with business-scoped relationships. Opening movements represent balances at cutover, not invented historical restocks. Use one atomic write for sale, stock and movements, with unique business-scoped checkout request ID.
+3. Use explicit template adapters and one checkout orchestration path. Avoid two writable sources of truth. Do not activate Retail until storage, reports, CSV, reset and backup compatibility pass.
+4. Demo isolation: prefer separate local database for disposable demo workspaces; never include demo data in real backups. Confirm architecture after provider lifecycle and native database switching are tested.
+5. Preserve legacy app identifiers, offline operation, PHP, and existing AgriVet behavior. No hosted DB or mandatory login.
