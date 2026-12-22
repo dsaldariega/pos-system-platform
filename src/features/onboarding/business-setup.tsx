@@ -76,9 +76,11 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     </View>
     <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:12,gap:12}}>
       <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:12}}>
-      {step===0?<><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Your records stay on this device.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setConfirmed(false);navigate(2);}}/></View>          <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></>:null}</View>
+      {step===0?<><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Your records stay on this device.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setConfirmed(false);navigate(2);}}/></View>
+<View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></>:null}</View>
 </>:null}
-      {step===1?<>          <View style={panel}>
+      {step===1?<>
+<View style={panel}>
             {heading("Business details")}
             <Text style={{color:C.text}}>Business name *</Text><Input value={name} onChangeText={setName} placeholder="Your business name"/>
             <Text style={{color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
@@ -90,7 +92,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             </View>
           </View>
 </>:null}
-      {step===2?<>          <View style={panel}>
+      {step===2?<>
+<View style={panel}>
             {heading("Business template")}
             {TEMPLATE_REGISTRY.map(t=><View key={t.id} style={{padding:10,borderWidth:1,borderColor:t.status==="available"?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.status==="available"?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.status==="available"?"Selected":"Coming soon"}</Text>
@@ -101,7 +104,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             </Pressable>
           </View>
 </>:null}
-      {step===3?<>          <View style={panel}>
+      {step===3?<>
+<View style={panel}>
             {heading("Appearance")}
             <View style={{flexDirection:"row",gap:6}}>{(["light","dark"] as const).map(v=><View key={v} style={{flex:1}}><Button compact label={v==="light"?"Light":"Dark"} secondary={mode!==v} onPress={()=>setMode(v)}/></View>)}</View>
             <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{(["forest","ocean","terracotta","plum"] as const).map(v=><Button key={v} compact label={v} secondary={accent!==v} onPress={()=>setAccent(v)}/>)}</View>
@@ -115,7 +119,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             </View>
           </View>
 </>:null}
-      {step===4?<><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>AgriVet & Feed Supply · {mode} · {accent}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<>          <View style={panel}>
+      {step===4?<><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>AgriVet & Feed Supply · {mode} · {accent}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<>
+<View style={panel}>
             {heading("Product catalog (optional)")}
             <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
             <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(shareCatalogTemplate)}/>
