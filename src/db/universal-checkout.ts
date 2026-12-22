@@ -17,8 +17,7 @@ const receipt=(s:SaleRow,replayed:boolean):CheckoutReceipt=>({id:s.id,invoice:s.
 /** Staged canonical writer. Caller must provide an exclusively owned connection.
  * This factory is not wired to the operational application until cutover and backup are ready.
  */
-export function createUniversalCheckout(db:CheckoutDatabase){
- const enqueue=createWriteQueue();
+export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQueue(),requireActive=false){
  return (request:CheckoutRequest)=>{
   // Snapshot before queueing; callers cannot mutate a pending request.
   const r={...request,lines:request.lines.map(l=>({...l}))};
@@ -30,6 +29,7 @@ export function createUniversalCheckout(db:CheckoutDatabase){
    try{
     const profile=await db.getFirstAsync<{id:string;template_id:string}>("SELECT id,template_id FROM business_profiles WHERE id=?",[r.businessId]);
     if(!profile)throw Error("Business not found.");
+    if(requireActive&&!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND operational_engine='universal'",[r.businessId])))throw Error("Universal checkout is not active.");
     const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode])]);
     const existing=await db.getFirstAsync<SaleRow>("SELECT id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload FROM universal_sales WHERE business_id=? AND request_id=?",[r.businessId,r.requestId]);
     // Existing request IDs are lookup-only. Never deduct stock twice. Caller must retain IDs across retries.

@@ -38,3 +38,6 @@ The active AgriVet POS grid/list now uses common presentation components with a 
 
 ## Phase 9A.4B increment
 Added engine-gated canonical product creation with selling options, transactional opening stock/restock/adjustment/damage movements, zero-stock archival, and a reusable selling-option dialog with exact scaled input. Existing screens are not yet switched. Product editing, shared session coordination, durable checkout request storage, reports and recovery remain required before Retail activation. The dialog is staged and should be mounted by product ID to reset its local form when selection changes.
+
+## Operational UI increment
+Added a staged canonical session with shared queue, product edit preserving inventory and historical snapshots, Retail product dialog, and combined POS/inventory screen with grid/list, search, selling-option selection, payment and retry. Host must supply a dedicated connection and durable request ID lifecycle. The screen is not routed from production onboarding; activation still requires recovery/reset, durable pending request storage, adjustments UI, report/dashboard integration, template routing and device testing. A pending request freezes cart changes until confirmed; durable recovery across process death is not implemented. Existing AgriVet screens remain unchanged.

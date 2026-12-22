@@ -1,0 +1,40 @@
+import React,{useEffect,useRef,useState} from "react";
+import {FlatList,ScrollView,Text,View,useWindowDimensions} from "react-native";
+import {Button,Input,Panel} from "../components/ui";
+import {CatalogCard,CatalogListRow} from "../components/product-card";
+import {useTheme} from "../context/theme";
+import type {CanonicalSession} from "../db/canonical-session";
+import type {OperationalProduct} from "../db/operational-catalog";
+import {presentCanonicalProduct} from "../features/pos/catalog-presentation";
+import {canonicalTotal,checkoutLines,type CanonicalCartLine} from "../features/pos/canonical-cart";
+import {SellingOptionDialog} from "../features/pos/selling-option-dialog";
+import {RetailProductDialog} from "../features/inventory/retail-product-dialog";
+import {parseScaledInput} from "../features/pos/quantity-input";
+const money=(n:number)=>"₱"+(n/100).toFixed(2);
+/** Staged Retail screen: host must supply isolated session and durable pending-request lifecycle before activation. */
+export function CanonicalPosScreen({session,newRequestId}:{session:CanonicalSession;newRequestId:()=>Promise<string>}){
+ const {colors:C}=useTheme(),{width}=useWindowDimensions();
+ const [items,setItems]=useState<OperationalProduct[]>([]),[cart,setCart]=useState<CanonicalCartLine[]>([]),[selected,setSelected]=useState<OperationalProduct|null>(null),[edit,setEdit]=useState<OperationalProduct|"new"|null>(null),[search,setSearch]=useState(""),[list,setList]=useState(false),[tab,setTab]=useState<"POS"|"Inventory">("POS"),[tender,setTender]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[blocked,setBlocked]=useState(false);
+ const lock=useRef(false),pending=useRef<{id:string;tender:number;lines:ReturnType<typeof checkoutLines>}|null>(null);
+ const total=canonicalTotal(cart),columns=list?1:width>=1000?3:2;
+ async function reload(){setItems(await session.catalog());}
+ useEffect(()=>{let active=true;session.catalog().then(v=>{if(active)setItems(v);}).catch(e=>{if(active){setBlocked(true);setError(String(e));}});return()=>{active=false;};},[session]);
+ function changeCart(next:CanonicalCartLine[]){if(!lock.current&&!pending.current&&!blocked)setCart(next);}
+ async function submit(){if(lock.current||blocked||!cart.length)return;lock.current=true;setBusy(true);setError("");try{
+  if(!pending.current){const amount=parseScaledInput(tender,100);if(amount<total)throw Error("Insufficient payment.");pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cart)};}
+  const p=pending.current;const receipt=await session.checkout({requestId:p.id,tenderCentavos:p.tender,lines:p.lines});pending.current=null;setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));
+  try{await reload();}catch{setBlocked(true);setError("Sale saved. Reopen POS to refresh inventory.");}
+ }catch(e){setError(pending.current?"Checkout not confirmed. Retry the same order. "+String(e):String(e));}finally{lock.current=false;setBusy(false);}}
+ const filtered=items.filter(p=>(p.name+" "+p.sku+" "+p.category).toLowerCase().includes(search.toLowerCase()));
+ const frozen=busy||!!pending.current||blocked;
+ return <View style={{flex:1,backgroundColor:C.bg,padding:10,gap:8}}>
+ <View style={{flexDirection:"row",gap:6,alignItems:"center"}}><Button compact label="POS" secondary={tab!=="POS"} disabled={frozen} onPress={()=>setTab("POS")}/><Button compact label="Inventory" secondary={tab!=="Inventory"} disabled={frozen||cart.length>0} onPress={()=>setTab("Inventory")}/><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search name, SKU or category"/></View><Button compact label={list?"Grid":"List"} secondary onPress={()=>setList(v=>!v)}/>{tab==="Inventory"?<Button compact label="Add product" disabled={frozen} onPress={()=>setEdit("new")}/>:null}</View>
+ {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}{message?<Text style={{color:C.success}}>{message}</Text>:null}
+ <View style={{flex:1,flexDirection:"row",gap:8}}>
+ <FlatList style={{flex:1}} key={String(columns)} numColumns={columns} data={filtered} keyExtractor={p=>String(p.id)} columnWrapperStyle={columns>1?{gap:8}:undefined} contentContainerStyle={{gap:8}} ListEmptyComponent={<Text style={{color:C.muted,padding:12}}>No products found.</Text>} renderItem={({item})=>tab==="Inventory"?<Panel style={{flex:1,padding:10,gap:6}}><Text numberOfLines={1} style={{color:C.text,fontWeight:"800"}}>{item.name}</Text><Text style={{color:C.muted}}>{presentCanonicalProduct(item).stockLabel}</Text><Button compact secondary label="Edit" disabled={frozen} onPress={()=>setEdit(item)}/></Panel>:<View style={{flex:1,minWidth:0}}>{list?<CatalogListRow p={presentCanonicalProduct(item)} onPress={()=>{if(!frozen)setSelected(item);}}/>:<CatalogCard p={presentCanonicalProduct(item)} compact onPress={()=>{if(!frozen)setSelected(item);}}/>}</View>}/>
+ {tab==="POS"?<Panel style={{width:Math.min(320,Math.max(220,width*0.34)),padding:10,gap:8}}><Text style={{color:C.text,fontWeight:"800"}}>Current order</Text><ScrollView style={{flex:1}}>{cart.map((l,i)=><View key={i} style={{paddingVertical:6,borderBottomWidth:1,borderColor:C.border,gap:4}}><Text style={{color:C.text}}>{l.product.name} · {l.optionLabel}</Text><Text style={{color:C.muted}}>{l.quote.stockUnit==="gram"?l.quote.stockUnits/1000+" kg":l.quote.stockUnits+" pcs"} · {money(l.quote.lineTotalCentavos)}</Text><Button compact secondary label="Remove" disabled={frozen} onPress={()=>changeCart(cart.filter((_,j)=>j!==i))}/></View>)}</ScrollView><Text style={{color:C.green,fontSize:22,fontWeight:"900"}}>{money(total)}</Text>{pending.current?<Text style={{color:C.text}}>Tender: {money(pending.current.tender)}</Text>:<Input value={tender} onChangeText={setTender} keyboardType="decimal-pad" placeholder="Cash tendered (₱)"/>}<Button compact label={busy?"Saving…":pending.current?"Retry checkout":"Checkout"} disabled={busy||blocked||!cart.length} onPress={()=>void submit()}/></Panel>:null}
+ </View>
+ {selected?<SellingOptionDialog key={selected.id} product={selected} cart={cart} onAdd={changeCart} onClose={()=>setSelected(null)}/>:null}
+ {edit?<RetailProductDialog key={edit==="new"?"new":edit.id} product={edit==="new"?undefined:edit} onClose={()=>setEdit(null)} onSave={async draft=>{if(edit==="new")await session.inventory.create(session.businessId,draft);else await session.inventory.edit(session.businessId,edit.id,draft);try{await reload();}catch{setBlocked(true);setError("Product saved. Reopen POS to refresh inventory.");}}}/>:null}
+ </View>;
+}

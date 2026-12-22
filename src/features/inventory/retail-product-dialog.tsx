@@ -1,0 +1,15 @@
+import React,{useState,useRef} from "react";
+import {Modal,ScrollView,Text,View} from "react-native";
+import {Button,Input} from "../../components/ui";
+import {useTheme} from "../../context/theme";
+import type {CatalogDraft} from "../../db/canonical-inventory";
+import type {OperationalProduct} from "../../db/operational-catalog";
+import {parseScaledInput} from "../pos/quantity-input";
+export function RetailProductDialog({product,onSave,onClose}:{product?:OperationalProduct;onSave:(draft:CatalogDraft)=>Promise<void>;onClose:()=>void}){
+ const {colors:C}=useTheme();
+ const [sku,setSku]=useState(product?.sku??""),[name,setName]=useState(product?.name??""),[category,setCategory]=useState(product?.category??"Grocery"),[price,setPrice]=useState(product?((product.options.find(o=>o.id==="piece")?.priceCentavos??0)/100).toFixed(2):""),[stock,setStock]=useState("0"),[low,setLow]=useState(String(product?.lowStockQuantity??5)),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const lock=useRef(false);
+ const whole=(v:string)=>{if(!/^\d+$/.test(v.trim())||!Number.isSafeInteger(Number(v)))throw Error("Enter whole stock quantities.");return Number(v);};
+ async function save(){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await onSave({sku,name,category,subcategory:product?.subcategory??"",imageUri:product?.imageUri??null,stockUnit:"piece",openingStock:whole(stock),lowStock:whole(low),allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:parseScaledInput(price,100),quantityScale:1},...(product?.options.filter(o=>o.id!=="piece")??[])]});onClose();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
+ return <Modal visible transparent animationType="fade" onRequestClose={()=>{if(!busy)onClose();}}><View style={{flex:1,justifyContent:"center",padding:12,backgroundColor:"#0008"}}><View style={{alignSelf:"center",width:"100%",maxWidth:520,maxHeight:"95%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:8}}><Text style={{fontSize:18,fontWeight:"800",color:C.text}}>{product?"Edit product":"Add product"}</Text><ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:6}}>{([{label:"SKU",value:sku,set:setSku},{label:"Product name",value:name,set:setName},{label:"Category",value:category,set:setCategory},{label:"Unit price (₱)",value:price,set:setPrice},{label:"Low stock (pcs)",value:low,set:setLow},...(!product?[{label:"Opening stock (pcs)",value:stock,set:setStock}]:[])]).map(field=><View key={field.label} style={{gap:3}}><Text style={{color:C.text}}>{field.label}</Text><Input value={field.value} onChangeText={field.set}/></View>)}{error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}</ScrollView><View style={{flexDirection:"row",justifyContent:"flex-end",gap:8}}><Button compact secondary label="Cancel" disabled={busy} onPress={onClose}/><Button compact label={busy?"Saving…":"Save product"} disabled={busy} onPress={()=>void save()}/></View></View></View></Modal>;
+}

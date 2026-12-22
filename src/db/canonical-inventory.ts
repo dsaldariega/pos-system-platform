@@ -13,8 +13,7 @@ export function validateCatalogDraft(p:CatalogDraft){
  if(p.allowValueSale&&(p.stockUnit!=="gram"||!p.options.some(o=>o.id==="kilo"&&o.stockPerOption===1000)))throw Error("Value selling requires a kilo option.");
 }
 /** Exclusively owned connection; share the returned instance within a business session. */
-export function createCanonicalInventory(db:CheckoutDatabase){
- const enqueue=createWriteQueue();
+export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWriteQueue()){
  async function transaction<T>(businessId:string,action:()=>Promise<T>):Promise<T>{
   return enqueue(async()=>{
    await db.execAsync("BEGIN IMMEDIATE");
@@ -53,6 +52,17 @@ export function createCanonicalInventory(db:CheckoutDatabase){
     await options(businessId,id,p.options);
     if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
     return id;
+   });
+  },
+  edit(businessId:string,id:number,draft:CatalogDraft){
+   const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
+   return transaction(businessId,async()=>{
+    const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
+    const cat=await category(businessId,p.category);
+    await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,businessId,id]);
+    await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);await options(businessId,id,p.options);
    });
   },
   adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string){
