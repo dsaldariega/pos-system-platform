@@ -1,0 +1,65 @@
+import type {CheckoutDatabase} from "./universal-checkout";
+import {readEngine} from "./engine-selection";
+import {validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
+import {applyStockMovement,type MovementKind} from "../domain/stock-movement";
+import {createWriteQueue} from "./write-queue";
+export type CatalogDraft={sku:string;name:string;category:string;subcategory:string;imageUri:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
+type ProductRow={id:number;stock_unit:StockUnit;stock_units:number;archived:number};
+export function validateCatalogDraft(p:CatalogDraft){
+ if(!p.sku.trim()||!p.name.trim()||!p.category.trim()||p.category.trim().toLowerCase()==="all")throw Error("SKU, name and category are required.");
+ if(!["gram","piece"].includes(p.stockUnit)||![p.openingStock,p.lowStock].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid stock quantity.");
+ if(!p.options.length||new Set(p.options.map(o=>o.id)).size!==p.options.length)throw Error("At least one unique selling option is required.");
+ for(const o of p.options){validateSellingOption(o);if(o.stockUnit!==p.stockUnit)throw Error("Selling option unit mismatch.");}
+ if(p.allowValueSale&&(p.stockUnit!=="gram"||!p.options.some(o=>o.id==="kilo"&&o.stockPerOption===1000)))throw Error("Value selling requires a kilo option.");
+}
+/** Exclusively owned connection; share the returned instance within a business session. */
+export function createCanonicalInventory(db:CheckoutDatabase){
+ const enqueue=createWriteQueue();
+ async function transaction<T>(businessId:string,action:()=>Promise<T>):Promise<T>{
+  return enqueue(async()=>{
+   await db.execAsync("BEGIN IMMEDIATE");
+   try{if(await readEngine(db,businessId)!=="universal")throw Error("Universal inventory is not active.");
+    const result=await action();await db.execAsync("COMMIT");return result;
+   }catch(e){try{await db.execAsync("ROLLBACK");}catch{/* original failure */}throw e;}
+  });
+ }
+ async function getProduct(businessId:string,id:number){
+  const p=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND id=?",[businessId,id]);
+  if(!p||p.archived)throw Error("Product unavailable.");return p;
+ }
+ async function category(businessId:string,name:string){
+  await db.runAsync("INSERT OR IGNORE INTO business_categories(business_id,name) VALUES(?,?)",[businessId,name.trim()]);
+  const row=await db.getFirstAsync<{name:string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE",[businessId,name.trim()]);
+  if(!row)throw Error("Category unavailable.");return row.name;
+ }
+ async function options(businessId:string,id:number,values:readonly SellingOption[]){
+  for(const o of values)await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,?,?,?,?,?,?)",[businessId,id,o.id,o.label,o.stockUnit,o.stockPerOption,o.priceCentavos,o.quantityScale]);
+ }
+ async function movement(businessId:string,p:ProductRow,kind:MovementKind,delta:number,reference:string){
+  const next=applyStockMovement(p.stock_units,{businessId,productId:p.id,unit:p.stock_unit,kind,delta,reference});
+  await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[next,businessId,p.id]);
+  await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[businessId,p.id,p.stock_unit,kind,delta,next,reference]);return next;
+ }
+ return {
+  create(businessId:string,draft:CatalogDraft){
+   const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
+   return transaction(businessId,async()=>{
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
+    const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
+    if(!Number.isSafeInteger(id)||id<=0)throw Error("Product ID exhausted.");
+    const cat=await category(businessId,p.category);
+    await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0]);
+    await options(businessId,id,p.options);
+    if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
+    return id;
+   });
+  },
+  adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string){
+   return transaction(businessId,async()=>{if(!["restock","adjustment","damage"].includes(kind))throw Error("Invalid adjustment type.");return movement(businessId,await getProduct(businessId,id),kind,delta,reference);});
+  },
+  archive(businessId:string,id:number){
+   return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(p.stock_units!==0)throw Error("Reconcile remaining stock before archiving.");await db.runAsync("UPDATE universal_products SET archived=1 WHERE business_id=? AND id=?",[businessId,id]);});
+  }
+ };
+}

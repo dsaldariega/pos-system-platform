@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "check": "npm run typecheck && npm test && npm run doctor && npm run bundle:check",
-    "test": "tsx --test src/db/seed.test.ts src/utils/sort.test.ts src/utils/csv.test.ts src/utils/sales.test.ts src/db/migrations.test.ts src/features/pos/cart.test.ts src/db/foundation.test.ts src/templates/registry.test.ts src/templates/catalog-csv.test.ts src/theme/custom.test.ts src/db/backup-format.test.ts src/templates/demo-catalog.test.ts src/db/backup-images.test.ts src/templates/retail.test.ts src/domain/selling.test.ts src/db/universal-checkout.test.ts src/db/universal-backup.test.ts src/db/universal-persistence.test.ts src/features/pos/catalog-presentation.test.ts",
+    "test": "tsx --test src/db/seed.test.ts src/utils/sort.test.ts src/utils/csv.test.ts src/utils/sales.test.ts src/db/migrations.test.ts src/features/pos/cart.test.ts src/db/foundation.test.ts src/templates/registry.test.ts src/templates/catalog-csv.test.ts src/theme/custom.test.ts src/db/backup-format.test.ts src/templates/demo-catalog.test.ts src/db/backup-images.test.ts src/templates/retail.test.ts src/domain/selling.test.ts src/db/universal-checkout.test.ts src/db/universal-backup.test.ts src/db/universal-persistence.test.ts src/features/pos/catalog-presentation.test.ts src/db/canonical-inventory.test.ts",
     "bundle:check": "expo export --platform android",
     "test:migrations": "tsx --test src/db/migrations.test.ts",
     "test:pos": "tsx --test src/features/pos/cart.test.ts",
@@ -24,7 +24,8 @@
     "test:universal": "tsx --test src/db/universal-checkout.test.ts",
     "test:universal-backup": "tsx --test src/db/universal-backup.test.ts",
     "test:universal-persistence": "tsx --test src/db/universal-persistence.test.ts",
-    "test:shared-pos": "tsx --test src/features/pos/catalog-presentation.test.ts"
+    "test:shared-pos": "tsx --test src/features/pos/catalog-presentation.test.ts",
+    "test:canonical-inventory": "tsx --test src/db/canonical-inventory.test.ts"
   },
   "dependencies": {
     "expo": "~58.1.1",

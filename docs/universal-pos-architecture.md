@@ -35,3 +35,6 @@ Schema v5 defaults all profiles to legacy. Database triggers reject legacy produ
 
 ## Phase 9A.4 first operational UI increment
 The active AgriVet POS grid/list now uses common presentation components with a legacy display adapter. A canonical adapter supplies the same presentation model for pieces or grams, with independent option labels. Legacy stock and checkout calculations are unchanged. The canonical cart builds unit-aware quotes and checkout request lines, preserving per-line rounding; it is not connected to production checkout yet. Next connect the canonical screen/controller, inventory writes, historical reports, recovery and Retail onboarding. No template activation or schema change in this increment.
+
+## Phase 9A.4B increment
+Added engine-gated canonical product creation with selling options, transactional opening stock/restock/adjustment/damage movements, zero-stock archival, and a reusable selling-option dialog with exact scaled input. Existing screens are not yet switched. Product editing, shared session coordination, durable checkout request storage, reports and recovery remain required before Retail activation. The dialog is staged and should be mounted by product ID to reset its local form when selection changes.
