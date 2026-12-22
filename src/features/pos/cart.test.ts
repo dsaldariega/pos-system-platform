@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { Product } from "../../types";
+import { addCartLine, adjustCartQuantity, cartTotal, remainingStock, removeCartLine } from "./cart";
+import { createCheckoutCoordinator } from "./checkout";
+
+const product: Product = {
+  id: 1, sku: "FEED-1", name: "Feed", category: "Cat Food", subcategory: "Adult",
+  price_per_kg: 40, sack_kg: 20, sack_price: 750, allow_peso_sale: 1,
+  stock_qty: 30, low_stock_threshold: 5, image_uri: null, batch_number: null,
+  expiry_date: null, created_at: "", updated_at: "",
+};
+
+test("cart merges same modes and reserves stock across different modes", () => {
+  const a = addCartLine([], product, "KILO", 2);
+  const b = addCartLine(a, product, "KILO", 1);
+  const c = addCartLine(b, product, "SACK", 1);
+  const d = addCartLine(c, product, "PESO", 200);
+  assert.equal(a[0].quantityKg, 2);
+  assert.equal(d.length, 3);
+  assert.equal(cartTotal(d), 1070);
+  assert.equal(remainingStock(d, product), 2);
+  assert.throws(() => addCartLine(d, product, "KILO", 3), /remaining stock/);
+});
+test("quantity adjustment preserves mode-specific steps and sack price", () => {
+  const a = addCartLine([], product, "SACK", 1);
+  assert.equal(a[0].lineTotal, 750);
+  assert.throws(() => adjustCartQuantity(a, a[0], "increase"), /remaining stock/);
+  assert.deepEqual(adjustCartQuantity(a, a[0], "decrease"), []);
+  const b = addCartLine([], product, "KILO", 1);
+  const c = adjustCartQuantity(b, b[0], "increase");
+  assert.equal(c[0].quantityKg, 1.25);
+  assert.equal(c[0].lineTotal, 50);
+  const d = adjustCartQuantity(c, b[0], "increase");
+  assert.equal(d[0].quantityKg, 1.5);
+  assert.deepEqual(removeCartLine(d, d[0]), []);
+  const e = addCartLine([], product, "PESO", 100);
+  assert.equal(adjustCartQuantity(e, e[0], "increase")[0].lineTotal, 110);
+});
+test("disabled peso mode cannot add a cart line", () => {
+  assert.throws(() => addCartLine([], {...product, allow_peso_sale: 0}, "PESO", 100), /disabled/);
+});
+test("checkout rejects concurrent submission and allows retry after failure", async () => {
+  let release!: (invoice: string) => void;
+  let calls = 0;
+  const checkout = createCheckoutCoordinator(async (businessId, lines, tender) => {
+    calls++;
+    assert.equal(businessId, "business-1");
+    assert.equal(lines.length, 1);
+    assert.equal(tender, 40);
+    if (calls === 1) return new Promise<string>(resolve => { release = resolve; });
+    if (calls === 2) throw new Error("Insufficient stock");
+    return "AV-2";
+  });
+  const cart = addCartLine([], product, "KILO", 1);
+  const pending = checkout("business-1", cart, 40);
+  assert.deepEqual(await checkout("business-1", cart, 40), { status: "busy" });
+  release("AV-1");
+  assert.deepEqual(await pending, { status: "success", invoice: "AV-1" });
+  assert.equal((await checkout("business-1", cart, 40)).status, "error");
+  assert.deepEqual(await checkout("business-1", cart, 40), { status: "success", invoice: "AV-2" });
+});

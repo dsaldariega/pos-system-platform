@@ -1,0 +1,84 @@
+import { useMemo, useRef, useState } from "react";
+import type { CartLine, Product, SaleMode } from "../../types";
+import { completeSale } from "../../db/repository";
+import { addCartLine, adjustCartQuantity, calculateProductSale, cartTotal, remainingStock, removeCartLine, type CartDirection } from "./cart";
+import { createCheckoutCoordinator } from "./checkout";
+
+type Notify = (message: string, type?: "success" | "warning" | "error" | "info") => void;
+
+export function usePosController(businessId: string, reload: () => Promise<void>, notify: Notify) {
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
+  const [qty, setQty] = useState("0");
+  const [mode, setSaleMode] = useState<SaleMode>("KILO");
+  const [tender, setTender] = useState("0");
+  const checkoutLock = useRef(false);
+  const coordinator = useRef(createCheckoutCoordinator(completeSale));
+  const total = cartTotal(cart);
+  const remaining = (product: Product) => remainingStock(cart, product);
+  const calculatorPreview = useMemo(() => {
+    if (!selected) return null;
+    try { return calculateProductSale(selected, mode, Number(qty)); }
+    catch { return null; }
+  }, [selected, qty, mode]);
+  const calculatorPresets = mode === "KILO" ? ["0.25", "0.5", "0.75", "1", "2", "5"]
+    : mode === "SACK" ? ["1", "2", "3", "5"] : ["20", "50", "100", "200"];
+  const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
+
+  function selectProduct(product: Product) {
+    setSelected(product); setQty("0"); setSaleMode("KILO");
+  }
+  function addLine() {
+    if (!selected || checkoutLock.current) return;
+    try {
+      setCart(addCartLine(cart, selected, mode, Number(qty)));
+      setSelected(null);
+    } catch (error) { notify(String(error), "warning"); }
+  }
+  function adjustCartLine(line: CartLine, direction: CartDirection) {
+    if (checkoutLock.current) return;
+    try { setCart(adjustCartQuantity(cart, line, direction)); }
+    catch (error) { notify(String(error), "warning"); }
+  }
+  function clearCart() { if (!checkoutLock.current) setCart([]); }
+  function removeLine(line: CartLine) {
+    if (!checkoutLock.current) setCart(current => removeCartLine(current, line));
+  }
+  function openCheckout() {
+    if (!cart.length || checkoutLock.current) return;
+    setTender(total.toFixed(2)); setCheckoutOpen(true);
+  }
+  function closeCheckout() {
+    if (!checkoutLock.current) setCheckoutOpen(false);
+  }
+  async function submitCheckout(): Promise<void> {
+    if (checkoutLock.current) return;
+    checkoutLock.current = true;
+    setCheckoutSubmitting(true);
+    try {
+      const result = await coordinator.current(businessId, cart, Number(tender));
+      if (result.status === "error") { notify(String(result.error), "error"); return; }
+      if (result.status === "busy") return;
+      setCheckoutOpen(false);
+      setCart([]);
+      // Persistence succeeded: a refresh failure must not be reported as a failed sale.
+      try {
+        await reload();
+        notify("Sale " + result.invoice + " completed and stock deducted.", "success");
+      } catch {
+        notify("Sale " + result.invoice + " saved, but refresh failed. Reopen the app before selling again.", "warning");
+      }
+    } finally {
+      checkoutLock.current = false;
+      setCheckoutSubmitting(false);
+    }
+  }
+  return {
+    cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
+    checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
+    calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
+    openCheckout, closeCheckout, submitCheckout,
+  };
+}

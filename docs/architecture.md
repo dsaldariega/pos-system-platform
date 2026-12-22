@@ -1,4 +1,4 @@
-# UniPOS System Platform — Phase 2A–2C
+# UniPOS System Platform — Phase 2A–2D
 
 ## Domain boundaries
 
@@ -31,7 +31,11 @@ Phase 2A introduces types, defaults, validation policies and platform identity o
 
 All operational repository entry points require an explicit active business ID. Reads, updates, joins, duplicate checks and inserts are scoped; CSV exports query the selected business at export time. The single-business guard rejects unknown or ambiguous IDs. Global SKU and invoice uniqueness remain conservatively enforced by the existing schema; changing these requires a future table rebuild, before enabling multiple businesses. The legacy default remains in the physical schema for migration compatibility but is not used by repository writes. Business switching is not implemented.
 
-Phase 2D extracts shared POS operations. Phase 2E reviews parity and documentation.
+## Phase 2D: shared POS controller
+
+The feature-level POS controller owns selection, selling input, cart, quantity adjustment, tender and checkout state. Both current and future layouts consume actions rather than raw cart setters. Pure cart functions reuse the existing AgriVet selling calculations and stock validation. The checkout coordinator exposes typed success/error/busy results and suppresses duplicate in-flight submissions; the repository remains the sole atomic persistence boundary. The UI lock remains held through refresh. A committed sale followed by a refresh failure is reported as saved rather than failed. No pricing formulas, database schema or invoice references were changed. Persistent idempotency and stale-price policy remain later work. Run npm run test:pos for focused regression tests.
+
+Phase 2E reviews parity and documentation.
 
 ## Validation
 

@@ -22,13 +22,11 @@ export interface ScreenViewModel {
   sort: SortOption;
   setSort: Setter<SortOption>;
   cart: CartLine[];
-  setCart: Setter<CartLine[]>;
-  setSelected: Setter<Product | null>;
+  clearCart: () => void;
+  removeLine: (line: CartLine) => void;
+  selectProduct: (product: Product) => void;
   adjustCartLine: (line: CartLine, direction: "increase" | "decrease") => void;
-  setCheckoutOpen: Setter<boolean>;
-  setQty: Setter<string>;
-  setSaleMode: Setter<"KILO" | "SACK" | "PESO">;
-  setTender: Setter<string>;
+  openCheckout: () => void;
   name: string;
   width: number;
   height: number;

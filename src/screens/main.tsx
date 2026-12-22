@@ -1,6 +1,6 @@
 import { LEGACY_BUSINESS_IDENTITY } from "@/platform/identity";
 import { formatMoney as money } from "@/utils/currency";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -19,18 +19,17 @@ import * as Sharing from "expo-sharing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useApp } from "@/context/provider";
-import type { Product, CartLine, SortOption, Category } from "@/types";
+import type { Product, SortOption, Category } from "@/types";
 import { useTheme } from "@/context/theme";
 import type { ThemeAccent } from "@/context/theme";
 import { sortProducts } from "@/utils/sort";
-import { calculateSale, assertStockAvailable } from "@/utils/sales";
+import { usePosController } from "@/features/pos/use-pos-controller";
 import {
   getProducts,
   getAudits,
   getSales,
   getStats,
   getCategorySales,
-  completeSale,
   saveProduct,
   importInventoryCsv,
   adjustStock,
@@ -75,18 +74,11 @@ export function MainScreen() {
     [subcategory, setSubcategory] = useState("All"),
     [search, setSearch] = useState(""),
     [sort, setSort] = useState<SortOption>("name_asc"),
-    [cart, setCart] = useState<CartLine[]>([]),
-    [selected, setSelected] = useState<Product | null>(null),
     [manage, setManage] = useState<Product | null>(null),
     [adjustProduct, setAdjustProduct] = useState<Product | null>(null),
     [adjustMode, setAdjustMode] = useState<"SET" | "ADD" | "DEDUCT">("ADD"),
     [adjustAmount, setAdjustAmount] = useState(""),
     [adjustReason, setAdjustReason] = useState(""),
-    [checkoutOpen, setCheckoutOpen] = useState(false),
-    [checkoutSubmitting, setCheckoutSubmitting] = useState(false),
-    [qty, setQty] = useState("0"),
-    [mode, setSaleMode] = useState<"KILO" | "SACK" | "PESO">("KILO"),
-    [tender, setTender] = useState("0"),
     [name, setName] = useState(""),
     [price, setPrice] = useState(""),
     [sackPrice, setSackPrice] = useState(""),
@@ -116,7 +108,6 @@ export function MainScreen() {
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
-  const checkoutLock = useRef(false);
   const { width, height } = useWindowDimensions();
   const isPortrait = height > width;
   const safe = useSafeAreaInsets();
@@ -137,6 +128,12 @@ export function MainScreen() {
     setAudit(a);
     setCategorySales(cs);
   };
+  const {
+    cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
+    checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
+    calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
+    openCheckout, closeCheckout, submitCheckout,
+  } = usePosController(businessId, reload, notify);
   useEffect(() => {
     reload().catch((e) => notify(String(e), "error"));
   }, []);
@@ -168,28 +165,6 @@ export function MainScreen() {
       ),
     [items, category, subcategory, search, sort],
   );
-  const total = cart.reduce((n, l) => n + l.lineTotal, 0);
-  const calculatorPreview = useMemo(() => {
-    if (!selected) return null;
-    try {
-      return calculateSale(
-        Number(qty),
-        mode,
-        selected.price_per_kg,
-        selected.sack_kg,
-        selected.sack_price,
-      );
-    } catch {
-      return null;
-    }
-  }, [selected, qty, mode]);
-  const calculatorPresets =
-    mode === "KILO"
-      ? ["0.25", "0.5", "0.75", "1", "2", "5"]
-      : mode === "SACK"
-        ? ["1", "2", "3", "5"]
-        : ["20", "50", "100", "200"];
-
   const stockAlerts = items
     .filter((p) => p.stock_qty <= 0 || p.stock_qty <= p.low_stock_threshold)
     .sort((a, b) => a.stock_qty - b.stock_qty);
@@ -197,107 +172,6 @@ export function MainScreen() {
     stats.yesterday > 0
       ? ((stats.today - stats.yesterday) / stats.yesterday) * 100
       : null;
-  const remaining = (p: Product) =>
-    p.stock_qty -
-    cart
-      .filter((l) => l.product.id === p.id)
-      .reduce((n, l) => n + l.quantityKg, 0);
-  const calculatorExceedsStock =
-    !!selected &&
-    !!calculatorPreview &&
-    calculatorPreview.quantityKg > remaining(selected);
-  function addLine() {
-    if (!selected) return;
-    let calc;
-    try {
-      if (mode === "PESO" && !selected.allow_peso_sale)
-        throw Error("Peso sales are disabled for this product.");
-      calc = calculateSale(
-        Number(qty),
-        mode,
-        selected.price_per_kg,
-        selected.sack_kg,
-        selected.sack_price,
-      );
-      assertStockAvailable(calc.quantityKg, remaining(selected));
-    } catch (e) {
-      notify(String(e), "warning");
-      return;
-    }
-    const old = cart.find(
-      (l) => l.product.id === selected.id && l.saleMode === mode,
-    );
-    const line = {
-      product: selected,
-      quantityKg: (old?.quantityKg || 0) + calc.quantityKg,
-      unitPrice: calc.unitPrice,
-      lineTotal: (old?.lineTotal || 0) + calc.lineTotal,
-      saleMode: mode,
-    };
-    setCart(
-      old
-        ? cart.map((l) =>
-            l.product.id === selected.id && l.saleMode === mode ? line : l,
-          )
-        : [...cart, line],
-    );
-    setSelected(null);
-  }
-  function adjustCartLine(line: CartLine, direction: "increase" | "decrease") {
-    const step =
-      line.saleMode === "KILO" ? 0.25 : line.saleMode === "SACK" ? 1 : 10;
-    const currentInput =
-      line.saleMode === "KILO"
-        ? line.quantityKg
-        : line.saleMode === "SACK"
-          ? line.quantityKg / line.product.sack_kg
-          : line.lineTotal;
-    const nextInput = Number(
-      (currentInput + (direction === "increase" ? step : -step)).toFixed(2),
-    );
-    const matchesLine = (candidate: CartLine) =>
-      candidate.product.id === line.product.id &&
-      candidate.saleMode === line.saleMode;
-    if (nextInput <= 0) {
-      setCart((current) =>
-        current.filter((candidate) => !matchesLine(candidate)),
-      );
-      return;
-    }
-    try {
-      const calculation = calculateSale(
-        nextInput,
-        line.saleMode,
-        line.product.price_per_kg,
-        line.product.sack_kg,
-        line.product.sack_price,
-      );
-      const reservedByOtherLines = cart
-        .filter(
-          (candidate) =>
-            candidate.product.id === line.product.id && !matchesLine(candidate),
-        )
-        .reduce((sum, candidate) => sum + candidate.quantityKg, 0);
-      assertStockAvailable(
-        calculation.quantityKg,
-        line.product.stock_qty - reservedByOtherLines,
-      );
-      setCart((current) =>
-        current.map((candidate) =>
-          matchesLine(candidate)
-            ? {
-                ...candidate,
-                quantityKg: calculation.quantityKg,
-                unitPrice: calculation.unitPrice,
-                lineTotal: calculation.lineTotal,
-              }
-            : candidate,
-        ),
-      );
-    } catch (error) {
-      notify(String(error), "warning");
-    }
-  }
   function openManage(p: Product) {
     setManage(p);
     setName(p.name);
@@ -475,13 +349,11 @@ export function MainScreen() {
     sort,
     setSort,
     cart,
-    setCart,
-    setSelected,
+    selectProduct,
     adjustCartLine,
-    setCheckoutOpen,
-    setQty,
-    setSaleMode,
-    setTender,
+    clearCart,
+    removeLine,
+    openCheckout,
     name,
     width,
     height,
@@ -1557,7 +1429,7 @@ export function MainScreen() {
         visible={checkoutOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setCheckoutOpen(false)}
+        onRequestClose={closeCheckout}
       >
         <View
           style={{
@@ -1672,7 +1544,7 @@ export function MainScreen() {
                 <Button
                   label="Cancel"
                   secondary
-                  onPress={() => setCheckoutOpen(false)}
+                  onPress={closeCheckout}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -1681,26 +1553,7 @@ export function MainScreen() {
                     checkoutSubmitting ? "Processing sale…" : "Complete sale"
                   }
                   disabled={checkoutSubmitting}
-                  onPress={async () => {
-                    if (checkoutLock.current) return;
-                    checkoutLock.current = true;
-                    setCheckoutSubmitting(true);
-                    try {
-                      const invoice = await completeSale(businessId, cart, Number(tender));
-                      setCheckoutOpen(false);
-                      setCart([]);
-                      await reload();
-                      notify(
-                        "Sale " + invoice + " completed and stock deducted.",
-                        "success",
-                      );
-                    } catch (e) {
-                      notify(String(e), "error");
-                    } finally {
-                      checkoutLock.current = false;
-                      setCheckoutSubmitting(false);
-                    }
-                  }}
+                  onPress={submitCheckout}
                 />
               </View>
             </View>
