@@ -62,6 +62,8 @@ export interface ScreenViewModel {
   openManage: (product: Product) => void;
   categories: string[];
   openCreate: () => void;
+  bulkCreate: () => Promise<void>;
+  downloadCatalogTemplate: () => Promise<void>;
   importCsv: () => Promise<void>;
   exportCsv: (kind: "inventory" | "audit" | "sales") => Promise<void>;
   sortProducts: typeof import("@/utils/sort").sortProducts;

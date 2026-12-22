@@ -1,3 +1,7 @@
+import { serializeWrite } from "./write-queue";
+import { getOperationalTemplate } from "../templates/registry";
+import { insertCatalog } from "./catalog-repository";
+import type { NewProduct } from "../templates/agrivet-product";
 import { getDb } from "./database";
 import type { BusinessDefinition } from "../business/types";
 import type { PosLayoutId } from "../layouts/types";
@@ -32,4 +36,20 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   assertNewBusinessProfile(profile);
   const appearance = JSON.parse(row.appearance_json) as AppearanceConfiguration;
   return { profile, configuration: { templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
+}
+
+export async function createBusiness(definition:BusinessDefinition, products:readonly NewProduct[] = []):Promise<void>{
+  const {profile,configuration}=definition;
+  assertNewBusinessProfile(profile);
+  const template=getOperationalTemplate(profile.templateId);
+  if(configuration.templateVersion!==template.version || configuration.layoutId!=="product-grid")throw Error("Unsupported initial configuration.");
+  if(!["light","dark"].includes(configuration.appearance.mode)||!["forest","ocean","terracotta","plum"].includes(configuration.appearance.preset))throw Error("Unsupported initial appearance.");
+  const db=await getDb();
+  await serializeWrite(()=>db.withTransactionAsync(async()=>{
+    if((await db.getFirstAsync<{count:number}>("SELECT COUNT(*) count FROM business_profiles"))?.count)throw Error("A business already exists.");
+    await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency) VALUES(?,?,?,?,?,?,?)",[profile.id,profile.name.trim(),profile.logoUri,profile.address,profile.contact,profile.templateId,profile.currency]);
+    await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[profile.id,configuration.templateVersion,configuration.layoutId,JSON.stringify(configuration.appearance)]);
+    for(const category of template.defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,category]);
+    await insertCatalog(db,profile.id,products);
+  }));
 }

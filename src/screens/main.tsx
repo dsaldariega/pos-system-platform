@@ -1,4 +1,6 @@
 import { getOperationalTemplate } from "@/templates/registry";
+import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-file";
+import { importNewCatalog } from "@/db/catalog-repository";
 import { ProductCreateModal } from "@/features/inventory/product-create-modal";
 import { formatMoney as money } from "@/utils/currency";
 import React, { useEffect, useMemo, useState } from "react";
@@ -346,6 +348,14 @@ export function MainScreen() {
     }
   }
 
+  async function bulkCreate() {
+    try {
+      const catalog=await pickCatalog();
+      if(!catalog)return;
+      const n=await importNewCatalog(businessId,catalog.products);
+      try { await reload(); notify(n+" products created.","success"); } catch { notify("Products saved; refresh failed. Reopen the app.","warning"); }
+    }catch(e){notify(String(e),"error");}
+  }
   const screenProps: ScreenViewModel = {
     items,
     C,
@@ -387,6 +397,8 @@ export function MainScreen() {
     invStatus,
     setInvStatus,
     openManage,
+    bulkCreate,
+    downloadCatalogTemplate: async () => { try { await shareCatalogTemplate(); } catch(e) { notify(String(e),"error"); } },
     categories,
     openCreate: () => setCreateOpen(true),
     importCsv,

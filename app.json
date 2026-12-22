@@ -4,7 +4,7 @@
     "slug": "agrivet-pos",
     "scheme": "agrivetpos",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "landscape",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,

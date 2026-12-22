@@ -5,6 +5,7 @@ import type { BusinessDefinition } from "@/business/types";
 import { getBusinessDefinition } from "@/db/business-repository";
 import { getProducts } from "@/db/repository";
 import { useTheme } from "@/context/theme";
+import { BusinessSetup } from "@/features/onboarding/business-setup";
 type Value = {
   items: Product[];
   loading: boolean;
@@ -18,7 +19,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const { colors: C } = useTheme();
+  const { colors: C, setMode, setAccent } = useTheme();
   const refresh = async () => {
     if (!business) throw new Error("Business is not configured.");
     setItems(await getProducts(business.profile.id));
@@ -31,7 +32,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const definition = await getBusinessDefinition();
         const products = definition ? await getProducts(definition.profile.id) : [];
-        if (active) { setBusiness(definition); setItems(products); }
+        if (active) {
+          if (definition) {
+            const appearance=definition.configuration.appearance;
+            if (appearance.mode==="light"||appearance.mode==="dark") setMode(appearance.mode);
+            if (appearance.preset==="forest"||appearance.preset==="ocean"||appearance.preset==="terracotta"||appearance.preset==="plum") setAccent(appearance.preset);
+          }
+          setBusiness(definition); setItems(products);
+        }
       } catch (failure) {
         if (active) setError(failure instanceof Error ? failure.message : String(failure));
       } finally {
@@ -41,7 +49,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void initialize();
     return () => { active = false; };
   }, [attempt]);
-  if (loading || error || !business) {
+  if (loading || error) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12, backgroundColor: C.bg }}>
         {loading ? <ActivityIndicator color={C.primary} /> : null}
@@ -57,6 +65,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       </View>
     );
   }
+  if (!business) return <BusinessSetup onComplete={() => { setLoading(true); setAttempt(n=>n+1); }} />;
   return (
     <Ctx.Provider value={{ items, loading, business, refresh }}>{children}</Ctx.Provider>
   );

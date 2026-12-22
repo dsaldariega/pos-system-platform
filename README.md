@@ -1,6 +1,6 @@
 # UniPOS System Platform
 
-Formerly AgriVet POS. Phase 3 adds the AgriVet template registry, business categories and manual product creation. Phase 2D extracts reusable cart and checkout coordination into src/features/pos. Phase 2C explicitly scopes operational repository access to the active business. Phase 2B introduces versioned local migrations and persisted business identity; legacy AgriVet installations retain their records. See [architecture notes](docs/architecture.md).
+Formerly AgriVet POS. Phase 4 introduces single-page business setup and optional create-only bulk catalog import. Phase 3 adds the AgriVet template registry, business categories and manual product creation. Phase 2D extracts reusable cart and checkout coordination into src/features/pos. Phase 2C explicitly scopes operational repository access to the active business. Phase 2B introduces versioned local migrations and persisted business identity; legacy AgriVet installations retain their records. See [architecture notes](docs/architecture.md).
 
 Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
 
@@ -12,7 +12,7 @@ Offline-first POS, inventory, reporting, and audit-log app built with Expo, Reac
 
 ## Local database
 
-Fresh installations create an empty, unconfigured SQLite database; no products or operational records are seeded. Until Phase 4 onboarding is implemented, fresh installations display an unconfigured-business screen. Existing legacy databases are migrated to a persisted AgriVet profile after a local recovery snapshot; all existing catalog records are retained. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records the sale and item snapshots, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
+Fresh installations create an empty, unconfigured SQLite database; no products or operational records are seeded. Fresh installations display a single-page business setup with optional bulk catalog import. Existing legacy databases are migrated to a persisted AgriVet profile after a local recovery snapshot; all existing catalog records are retained. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records the sale and item snapshots, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
 
 The interface follows the v10 forest-green prototype and includes selectable Forest, Ocean, Terracotta, and Plum accents plus light/dark appearance modes.
 
@@ -38,3 +38,7 @@ Inventory, sales, and audit logs can be exported as CSV.
 - Keep POS operations fully offline; no required backend or login.
 - Route database writes through `src/db/repository.ts`.
 - Preserve transactional stock validation and audit logging for every relevant change.
+
+### Bulk add products (CSV)
+
+Download the blank CSV template from setup or Inventory, populate one product per row, and save as UTF-8 CSV. Required columns: sku, name, category, price_per_kg, sack_kg, sack_price. Optional columns: subcategory, stock_qty (0), low_stock_threshold (25), allow_peso_sale (true), batch_number, expiry_date (YYYY-MM-DD). Use plain decimal numbers without currency symbols or grouping separators. Prices are independent. Bulk add creates new products only; duplicate names or SKUs reject the entire import. Use the original Import CSV action to update matched existing products. No data is uploaded to a server.

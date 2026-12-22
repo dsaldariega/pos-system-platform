@@ -27,6 +27,8 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
     height,
     openManage,
     openCreate,
+    bulkCreate,
+    downloadCatalogTemplate,
     importCsv,
     exportCsv,
     money,
@@ -89,11 +91,14 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
                 alignItems: "center",
                 gap: 6,
               }}
             >
               <Button label="+ Add product" compact onPress={openCreate} />
+              <Button label="CSV template" compact secondary onPress={downloadCatalogTemplate}/>
+              <Button label="Bulk add CSV" compact tone="import" onPress={bulkCreate}/>
               <Button
                 label="↓ Import CSV"
                 compact
