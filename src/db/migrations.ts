@@ -1,8 +1,9 @@
+import {createUniversalSchema} from "./universal-schema";
 import { createDefaultBusinessConfiguration } from "../business/configuration";
 
 import { AGRIVET_TEMPLATE } from "../templates/registry";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -47,14 +48,15 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
-  if (version === 1) {
+  if (version === 1 || version === 2) {
     await assertIntegrity(db);
     await snapshot();
     await db.execAsync("BEGIN IMMEDIATE");
     try {
-      await migrateCategories(db);
+      if(version===1)await migrateCategories(db);
+      await createUniversalSchema(db);
       await assertIntegrity(db);
-      await db.execAsync("PRAGMA user_version=2");
+      await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
       await db.execAsync("COMMIT");
     } catch (error) {
       try { await db.execAsync("ROLLBACK"); } catch { /* Preserve failure. */ }
@@ -148,6 +150,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
       if (invalid?.count) throw new Error(`Unassigned records in ${table}.`);
     }
     await migrateCategories(db);
+    await createUniversalSchema(db);
     await assertIntegrity(db);
     await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
     await db.execAsync("COMMIT");

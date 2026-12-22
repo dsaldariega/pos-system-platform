@@ -12,7 +12,7 @@ async function initialize(): Promise<SQLite.SQLiteDatabase> {
       const main = (await db.getAllAsync<{ name: string; file: string }>("PRAGMA database_list")).find(row => row.name === "main");
       if (!main?.file) throw new Error("Cannot locate database for recovery snapshot.");
       // VACUUM INTO produces a consistent standalone SQLite copy, including committed WAL data.
-      const snapshot = main.file + ".pre-unipos-v1-" + Date.now() + ".sqlite";
+      const snapshot = main.file + ".pre-unipos-migration-" + Date.now() + ".sqlite";
       await db.runAsync("VACUUM INTO ?", [snapshot]);
     });
     return db;

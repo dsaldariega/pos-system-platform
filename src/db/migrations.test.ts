@@ -1,3 +1,4 @@
+import {UNIVERSAL_TABLES,assertUniversalTablesEmpty} from "./universal-schema";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -33,7 +34,7 @@ test("fresh database is empty, unconfigured, versioned and not reseeded", async 
     const noSnapshot = async () => { throw new Error("Unexpected snapshot"); };
     await migrateDatabase(db, noSnapshot);
     await migrateDatabase(db, noSnapshot);
-    for (const table of ["products","sales","sale_items","audit_logs","business_profiles","business_settings","business_categories"]) {
+    for (const table of ["products","sales","sale_items","audit_logs","business_profiles","business_settings","business_categories",...UNIVERSAL_TABLES]) {
       assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 0);
     }
     assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, SCHEMA_VERSION);
@@ -130,11 +131,39 @@ test("version 1 upgrade adds categories without rewriting existing products",asy
  const {sqlite,db}=fixture();
  try{
   legacy(sqlite);await migrateDatabase(db,async()=>{});
+  for(const table of [...UNIVERSAL_TABLES].reverse())sqlite.exec("DROP TABLE "+table);
   sqlite.exec("DROP TABLE business_categories; PRAGMA user_version=1; UPDATE products SET category='Custom feed' WHERE id=7");
   let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
   assert.equal(snapshots,1);
   assert.equal(sqlite.prepare("SELECT category FROM products WHERE id=7").get()?.category,"Custom feed");
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM business_categories WHERE name='Custom feed'").get()?.n,1);
   assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+ }finally{sqlite.close();}
+});
+
+test("version 2 upgrade preserves high precision legacy values and creates empty canonical tables",async()=>{
+ const {sqlite,db}=fixture();
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  for(const table of [...UNIVERSAL_TABLES].reverse())sqlite.exec("DROP TABLE "+table);
+  sqlite.exec("PRAGMA user_version=2; UPDATE products SET stock_qty=12.34567,price_per_kg=130.1234 WHERE id=7");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
+  assert.equal(snapshots,1);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,12.34567);
+  assert.equal(sqlite.prepare("SELECT price_per_kg FROM products WHERE id=7").get()?.price_per_kg,130.1234);
+  await assertUniversalTablesEmpty(db);
+  assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+ }finally{sqlite.close();}
+});
+test("canonical schema enforces scoped ownership, integer stock and unique checkout request",async()=>{
+ const {sqlite,db}=fixture();
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("INSERT INTO universal_products(business_id,id,sku,name,category,stock_unit,stock_units,low_stock_units) VALUES('legacy-agrivet',7,'A','Feed','Cat Food','gram',12500,1000)");
+  assert.throws(()=>sqlite.exec("UPDATE universal_products SET stock_units=1.5"),/CHECK constraint/);
+  assert.throws(()=>sqlite.exec("INSERT INTO selling_options VALUES('legacy-agrivet',7,'pc','Piece','piece',1,1500,1)"),/FOREIGN KEY/);
+  sqlite.exec("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos) VALUES('legacy-agrivet',1,'req-1','INV-1',100,200,100)");
+  assert.throws(()=>sqlite.exec("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos) VALUES('legacy-agrivet',2,'req-1','INV-2',100,200,100)"),/UNIQUE/);
+  await assert.rejects(assertUniversalTablesEmpty(db),/Universal POS data exists/);
  }finally{sqlite.close();}
 });

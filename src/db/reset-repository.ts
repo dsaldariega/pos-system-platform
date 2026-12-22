@@ -1,3 +1,4 @@
+import {assertUniversalTablesEmpty} from "./universal-schema";
 import {getDb} from "./database";
 import {serializeWrite} from "./write-queue";
 import {exportBackup} from "./backup-repository";
@@ -13,6 +14,7 @@ export async function resetBusiness(businessId:string,confirmation:string,allowM
  await FS.writeAsStringAsync(uri,JSON.stringify(backup));
  const db=await getDb();
  await serializeWrite(()=>db.withTransactionAsync(async()=>{
+  await assertUniversalTablesEmpty(db);
   const profiles=await db.getAllAsync<{id:string}>("SELECT id FROM business_profiles");
   if(profiles.length!==1||profiles[0].id!==businessId)throw Error("Business changed.");
   for(const table of ["sale_items","audit_logs","sales","products","business_categories","business_settings"])await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[businessId]);

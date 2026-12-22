@@ -1,3 +1,4 @@
+import {assertUniversalTablesEmpty} from "./universal-schema";
 import {collectBackupImages} from "./backup-images";
 import * as FS from "expo-file-system/legacy";
 import { getDb } from "./database";
@@ -9,7 +10,7 @@ export async function exportBackup():Promise<Backup>{
  const db=await getDb();
  const tables=await serializeWrite(async()=>{
   const result={} as Backup["tables"];
-  await db.withTransactionAsync(async()=>{for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);});
+  await db.withTransactionAsync(async()=>{await assertUniversalTablesEmpty(db);for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);});
   return result;
  });
  const {images,omitted}=await collectBackupImages(tables,uri=>FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64}));
@@ -32,6 +33,7 @@ export async function restoreBackup(input:unknown,businessId:string|null){
   for(const [uri,data] of Object.entries(b.images)){const path=dir+(++i)+".jpg";await FS.writeAsStringAsync(path,data,{encoding:FS.EncodingType.Base64});remap.set(uri,path);}
   const db=await getDb();
   await serializeWrite(()=>db.withTransactionAsync(async()=>{
+   await assertUniversalTablesEmpty(db);
    const current=await db.getAllAsync<Row>("SELECT id,template_id,currency FROM business_profiles");
    const target=String(p.id);
    if(businessId===null){
