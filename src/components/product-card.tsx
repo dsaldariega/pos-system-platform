@@ -1,20 +1,24 @@
 import React from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import type { Product } from "@/types";
+import {presentLegacyProduct,type CatalogPresentation} from "@/features/pos/catalog-presentation";
 import { useTheme } from "@/context/theme";
 
-export function ProductCard({
+export function ProductCard({p,onPress,compact=false}:{p:Product;onPress:()=>void;compact?:boolean}){
+ return <CatalogCard p={presentLegacyProduct(p)} onPress={onPress} compact={compact}/>;
+}
+export function CatalogCard({
   p,
   onPress,
   compact=false,
 }: {
-  p: Product;
+  p: CatalogPresentation;
   onPress: () => void;
   compact?:boolean;
 }) {
   const { colors: C } = useTheme();
-  const out = p.stock_qty <= 0;
-  const low = !out && p.stock_qty <= p.low_stock_threshold;
+  const out = p.outOfStock;
+  const low = p.lowStock;
   const stockColor = out ? C.red : low ? C.warning : C.success;
   const stockBg = out ? C.redBg : low ? C.warningBg : C.successBg;
 
@@ -25,10 +29,10 @@ export function ProductCard({
         p.name +
         (out
           ? ", out of stock"
-          : ", " + p.stock_qty.toFixed(2) + " kilograms available")
+          : ", " + p.stockLabel + " available")
       }
-      accessibilityState={{ disabled: out }}
-      disabled={out}
+      accessibilityState={{ disabled: !p.selectable }}
+      disabled={!p.selectable}
       onPress={onPress}
       style={({ pressed }) => ({
         width: "100%",
@@ -61,9 +65,9 @@ export function ProductCard({
           justifyContent: "center",
         }}
       >
-        {p.image_uri ? (
+        {p.imageUri ? (
           <Image
-            source={{ uri: p.image_uri }}
+            source={{ uri: p.imageUri }}
             resizeMode="cover"
             style={{ width: "100%", height: "100%" }}
           />
@@ -130,7 +134,7 @@ export function ProductCard({
                   color: stockColor,
                 }}
               >
-                {out ? "Out of stock" : p.stock_qty.toFixed(2) + " kg"}
+                {out ? "Out of stock" : p.stockLabel}
               </Text>
             </View>
             {low && (
@@ -149,13 +153,13 @@ export function ProductCard({
               fontVariant: ["tabular-nums"],
             }}
           >
-            ₱{p.price_per_kg.toFixed(2)}
+            {p.priceLabel}
             <Text style={{ fontSize: 10, fontWeight: "600", color: C.muted }}>
-              /kg
+              {p.priceUnit}
             </Text>
           </Text>
           <Text style={{ fontSize: 11, color: C.muted }}>
-            ₱{p.sack_price.toFixed(2)} / {p.sack_kg} kg sack
+            {p.secondaryPriceLabel}
           </Text>
         </View>
       </View>
@@ -192,4 +196,13 @@ export function ProductCard({
       )}
     </Pressable>
   );
+}
+
+export function CatalogListRow({p,onPress}:{p:CatalogPresentation;onPress:()=>void}){
+ const {colors:C}=useTheme();
+ return <Pressable accessibilityRole="button" accessibilityLabel={p.name+", "+(p.outOfStock?"out of stock":p.stockLabel+" available")} accessibilityState={{disabled:!p.selectable}} disabled={!p.selectable} onPress={onPress} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,minHeight:60,borderRadius:C.radiusCard,borderWidth:1,borderColor:C.border,backgroundColor:C.white,opacity:p.selectable?1:0.65}}>
+ {p.imageUri?<Image source={{uri:p.imageUri}} style={{width:42,height:42,borderRadius:C.radiusImage}}/>:<View style={{width:42,height:42,backgroundColor:C.bg,borderRadius:C.radiusImage}}/>}
+ <View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:C.text,fontWeight:"800"}}>{p.name}</Text><Text numberOfLines={1} style={{color:C.muted,fontSize:11}}>{p.sku} · {p.category}</Text><Text numberOfLines={1} style={{fontSize:11,fontWeight:"700",color:p.outOfStock?C.red:p.lowStock?C.warning:C.success}}>{p.outOfStock?"Out of stock":p.stockLabel+(p.lowStock?" · Low stock":" available")}</Text></View>
+ <Text style={{color:C.green,fontWeight:"800"}}>{p.priceLabel}{p.priceUnit}</Text>
+ </Pressable>;
 }

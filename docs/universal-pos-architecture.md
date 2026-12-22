@@ -32,3 +32,6 @@ Canonical catalog conversion and backup replacement now have transactional persi
 
 ## Phase 9A.3F: explicit engine boundary
 Schema v5 defaults all profiles to legacy. Database triggers reject legacy product/sale/item/activity inserts, updates and deletes once a profile explicitly selects universal. The current legacy UI and recovery paths refuse universal profiles. The canonical catalog read adapter returns unit-aware products and selling options scoped to the active universal profile. No production operation selects universal yet. The next milestone must wire shared UI and canonical writes, history, recovery, and request retention before providing an activation path. Engine selection is not a user-facing setting.
+
+## Phase 9A.4 first operational UI increment
+The active AgriVet POS grid/list now uses common presentation components with a legacy display adapter. A canonical adapter supplies the same presentation model for pieces or grams, with independent option labels. Legacy stock and checkout calculations are unchanged. The canonical cart builds unit-aware quotes and checkout request lines, preserving per-line rounding; it is not connected to production checkout yet. Next connect the canonical screen/controller, inventory writes, historical reports, recovery and Retail onboarding. No template activation or schema change in this increment.
