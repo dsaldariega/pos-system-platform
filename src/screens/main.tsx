@@ -3,7 +3,7 @@ import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-
 import { importNewCatalog } from "@/db/catalog-repository";
 import { ProductCreateModal } from "@/features/inventory/product-create-modal";
 import { formatMoney as money } from "@/utils/currency";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -25,6 +25,10 @@ import { useApp } from "@/context/provider";
 import type { Product, SortOption, Category } from "@/types";
 import { useTheme } from "@/context/theme";
 import type { ThemeAccent } from "@/context/theme";
+import type { AppearanceConfiguration } from "@/theme/types";
+import type { PosLayoutId } from "@/layouts/types";
+import { saveAppearance,savePosLayout } from "@/db/business-repository";
+import { AppearanceModal } from "@/features/appearance/appearance-modal";
 import { sortProducts } from "@/utils/sort";
 import { usePosController } from "@/features/pos/use-pos-controller";
 import {
@@ -75,9 +79,26 @@ export function MainScreen() {
     mode: themeMode,
     accent,
     colors: C,
-    setMode: setThemeMode,
-    setAccent,
+    appearance,
+    setAppearance,
   } = useTheme();
+  const [layout,setLayout]=useState<PosLayoutId>(business.configuration.layoutId);
+  const [appearanceOpen,setAppearanceOpen]=useState(false);
+  const [layoutBusy,setLayoutBusy]=useState(false);
+  const [appearanceBusy,setAppearanceBusy]=useState(false);
+  const layoutLock=useRef(false);
+  const appearanceLock=useRef(false);
+  async function persistAppearance(next:AppearanceConfiguration){
+    await saveAppearance(businessId,next);setAppearance(next);
+  }
+  async function quickAppearance(next:AppearanceConfiguration){
+    if(appearanceLock.current)return;appearanceLock.current=true;setAppearanceBusy(true);
+    try{await persistAppearance(next);}catch(e){notify(String(e),"error");}finally{appearanceLock.current=false;setAppearanceBusy(false);}
+  }
+  async function changeLayout(next:PosLayoutId){
+    if(layoutLock.current||layout===next)return;layoutLock.current=true;setLayoutBusy(true);
+    try{await savePosLayout(businessId,next);setLayout(next);}catch(e){notify(String(e),"error");}finally{layoutLock.current=false;setLayoutBusy(false);}
+  }
   const [tab, setTab] = useState<Tab>("POS"),
     [category, setCategory] = useState<"All" | Category>("All"),
     [subcategory, setSubcategory] = useState("All"),
@@ -384,6 +405,7 @@ export function MainScreen() {
     total,
     money,
     sorts,
+    layout, layoutBusy, changeLayout,
     setTab,
     stock,
     stats,
@@ -601,6 +623,7 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
+              <Button label="Appearance" compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               {[
                 { id: "forest", color: "#2D6A4F" },
                 { id: "ocean", color: "#1D6FA5" },
@@ -612,7 +635,8 @@ export function MainScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={a.id + " accent"}
                   accessibilityState={{ selected: accent === a.id }}
-                  onPress={() => setAccent(a.id as ThemeAccent)}
+                  disabled={appearanceBusy}
+                  onPress={() => void quickAppearance({...appearance,preset:a.id as ThemeAccent})}
                   style={{
                     width: 16,
                     height: 16,
@@ -631,7 +655,7 @@ export function MainScreen() {
                     : "Light Mode enabled. Switch to Dark Mode"
                 }
                 onPress={() =>
-                  setThemeMode(themeMode === "dark" ? "light" : "dark")
+                  void quickAppearance({...appearance,mode:themeMode === "dark" ? "light" : "dark"})
                 }
                 style={{
                   paddingHorizontal: 10,
@@ -777,7 +801,8 @@ export function MainScreen() {
                 width: "100%",
               }}
             >
-              <Text
+              {business.profile.logoUri?<Image source={{uri:business.profile.logoUri}} resizeMode="contain" style={{width:42,height:42,marginBottom:4}}/>:null}
+              <Text numberOfLines={2}
                 style={{
                   fontSize: 13,
                   fontWeight: "800",
@@ -1588,6 +1613,7 @@ export function MainScreen() {
         onCreateCategory={async (name) => { const value = await createCategory(businessId,name); setCategories(await getCategories(businessId)); return value; }}
         onSave={async (product) => { await createProduct(businessId,product); setCreateOpen(false); try { await reload(); notify("Product created.","success"); } catch { notify("Product saved; refresh failed. Reopen the app.","warning"); } }}
       />
+      <AppearanceModal visible={appearanceOpen} onClose={()=>setAppearanceOpen(false)} onSave={persistAppearance}/>
       {toast && (
         <ToastNotification
           message={toast.message}

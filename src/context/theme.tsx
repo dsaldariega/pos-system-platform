@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { useColorScheme } from "react-native";
+import type { AppearanceConfiguration } from "../theme/types";
+import { CUSTOM_DEFAULTS,validateCustomColors } from "../theme/custom";
 export type ThemeMode = "light" | "dark";
 export type ThemeAccent = "forest" | "ocean" | "terracotta" | "plum";
 export type ThemeColors = {
@@ -155,20 +158,32 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
     radiusToast: 12,
   };
 }
+export function themeForAppearance(mode:ThemeMode,a:AppearanceConfiguration):ThemeColors {
+  if(a.preset!=="custom")return createTheme(mode,a.preset);
+  const base=createTheme(mode,"forest");
+  const c=validateCustomColors(mode,a.customColors?.[mode]??CUSTOM_DEFAULTS[mode]);
+  return {...base,green:c.accent,greenMid:c.accent,primary:c.primary,primaryButton:c.primary,sidebar:c.primary,navActive:c.primary,pale:mode==="dark"?c.background!:c.surface!,bg:c.background!,white:c.surface!,surfaceAlt:c.surface!,border:c.border!,text:c.text!,muted:c.mutedText!};
+}
 type ThemeValue = {
   mode: ThemeMode;
-  accent: ThemeAccent;
+  accent: AppearanceConfiguration['preset'];
+  appearance: AppearanceConfiguration;
+  setAppearance: (a:AppearanceConfiguration)=>void;
   colors: ThemeColors;
   setMode: (mode: ThemeMode) => void;
   setAccent: (accent: ThemeAccent) => void;
 };
 const ThemeContext = createContext<ThemeValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>("light");
-  const [accent, setAccent] = useState<ThemeAccent>("forest");
-  const colors = useMemo(() => createTheme(mode, accent), [mode, accent]);
+  const [appearance,setAppearance]=useState<AppearanceConfiguration>({mode:"light",preset:"forest"});
+  const system=useColorScheme();
+  const mode:ThemeMode=appearance.mode==="system"?(system==="dark"?"dark":"light"):appearance.mode;
+  const accent=appearance.preset;
+  const setMode=(mode:ThemeMode)=>setAppearance(a=>({...a,mode}));
+  const setAccent=(preset:ThemeAccent)=>setAppearance(a=>({...a,preset}));
+  const colors=useMemo(()=>themeForAppearance(mode,appearance),[mode,appearance]);
   return (
-    <ThemeContext.Provider value={{ mode, accent, colors, setMode, setAccent }}>
+    <ThemeContext.Provider value={{ mode, accent, colors, setMode, setAccent, appearance, setAppearance }}>
       {children}
     </ThemeContext.Provider>
   );

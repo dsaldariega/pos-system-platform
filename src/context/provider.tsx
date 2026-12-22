@@ -19,7 +19,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const { colors: C, setMode, setAccent } = useTheme();
+  const { colors: C, setAppearance } = useTheme();
   const refresh = async () => {
     if (!business) throw new Error("Business is not configured.");
     setItems(await getProducts(business.profile.id));
@@ -34,9 +34,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const products = definition ? await getProducts(definition.profile.id) : [];
         if (active) {
           if (definition) {
-            const appearance=definition.configuration.appearance;
-            if (appearance.mode==="light"||appearance.mode==="dark") setMode(appearance.mode);
-            if (appearance.preset==="forest"||appearance.preset==="ocean"||appearance.preset==="terracotta"||appearance.preset==="plum") setAccent(appearance.preset);
+            setAppearance(definition.configuration.appearance);
           }
           setBusiness(definition); setItems(products);
         }

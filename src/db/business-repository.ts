@@ -1,3 +1,5 @@
+import { validateAppearance } from "../theme/custom";
+import { assertActiveBusiness } from "./business-scope";
 import { serializeWrite } from "./write-queue";
 import { getOperationalTemplate } from "../templates/registry";
 import { insertCatalog } from "./catalog-repository";
@@ -35,6 +37,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   };
   assertNewBusinessProfile(profile);
   const appearance = JSON.parse(row.appearance_json) as AppearanceConfiguration;
+  validateAppearance(appearance);
   return { profile, configuration: { templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
 }
 
@@ -52,4 +55,15 @@ export async function createBusiness(definition:BusinessDefinition, products:rea
     for(const category of template.defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,category]);
     await insertCatalog(db,profile.id,products);
   }));
+}
+
+export async function saveAppearance(businessId:string,appearance:AppearanceConfiguration){
+ validateAppearance(appearance);
+ const db=await getDb();await assertActiveBusiness(db,businessId);
+ await serializeWrite(async()=>{const result=await db.runAsync("UPDATE business_settings SET appearance_json=? WHERE business_id=?",[JSON.stringify(appearance),businessId]);if(result.changes!==1)throw Error("Business settings unavailable.");});
+}
+export async function savePosLayout(businessId:string,layout:PosLayoutId){
+ if(layout!=="product-grid"&&layout!=="compact-list")throw Error("Invalid POS layout.");
+ const db=await getDb();await assertActiveBusiness(db,businessId);
+ await serializeWrite(async()=>{const result=await db.runAsync("UPDATE business_settings SET layout_id=? WHERE business_id=?",[layout,businessId]);if(result.changes!==1)throw Error("Business settings unavailable.");});
 }

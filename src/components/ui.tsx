@@ -40,7 +40,7 @@ export function Button({
         ? C.success
         : secondary
           ? C.text
-          : C.white;
+          : "#FFFFFF";
   return (
     <Pressable
       accessibilityRole="button"

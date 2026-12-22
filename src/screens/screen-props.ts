@@ -33,6 +33,9 @@ export interface ScreenViewModel {
   isWide: boolean;
   isCompact: boolean;
   cols: number;
+  layout: import("@/layouts/types").PosLayoutId;
+  layoutBusy: boolean;
+  changeLayout: (layout:import("@/layouts/types").PosLayoutId)=>Promise<void>;
   subcategories: string[];
   filtered: Product[];
   total: number;

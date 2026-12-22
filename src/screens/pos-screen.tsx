@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { SortOption } from "@/types";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
 import { ProductCard } from "@/components/product-card";
@@ -36,6 +36,10 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
     sorts,
   } = p;
 
+  const list=p.layout==="compact-list";
+  const columns=list?1:cols;
+  const layoutToggle=<View style={{flexDirection:"row",gap:4}}>{(["product-grid","compact-list"] as const).map(v=><Button key={v} label={v==="product-grid"?"Grid":"List"} compact secondary={p.layout!==v} disabled={p.layoutBusy} onPress={()=>void p.changeLayout(v)}/>)}</View>;
+  const renderProduct=(item:(typeof filtered)[number])=>list?<Pressable accessibilityRole="button" accessibilityLabel={item.name} disabled={item.stock_qty<=0} onPress={()=>selectProduct(item)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,minHeight:60,borderRadius:C.radiusCard,borderWidth:1,borderColor:C.border,backgroundColor:C.white,opacity:item.stock_qty<=0?0.65:1}}>{item.image_uri?<Image source={{uri:item.image_uri}} style={{width:42,height:42,borderRadius:C.radiusImage}}/>:<View style={{width:42,height:42,backgroundColor:C.bg,borderRadius:C.radiusImage}}/>}<View style={{flex:1,minWidth:0}}><Text numberOfLines={1} style={{color:C.text,fontWeight:"800"}}>{item.name}</Text><Text numberOfLines={1} style={{color:C.muted,fontSize:11}}>{item.sku} · {item.category} · {item.stock_qty.toFixed(2)} kg</Text></View><Text style={{color:C.green,fontWeight:"800"}}>{money(item.price_per_kg)}/kg</Text></Pressable>:<View style={{flex:1,minWidth:0}}><ProductCard p={item} onPress={()=>selectProduct(item)}/></View>;
   const categories = [{ label: "All products", value: "All" }, ...p.categories.map(name => ({ label: name, value: name }))];
 
   const [cartExpanded, setCartExpanded] = useState(false);
@@ -52,7 +56,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   if (isCompact) {
     return (
       <View style={{ flex: 1, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 8, gap: 8 }}>
-        <Input value={search} onChangeText={setSearch} placeholder="Search products or scan barcode" />
+        <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search products"/></View>{layoutToggle}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: 44, maxHeight: 44 }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
           {categories.map((item) => {
             const active = category === item.value;
@@ -78,10 +82,10 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           </View>
           <FilterDropdown label="Sort" value={sorts.find((item) => item.value === sort)?.label || "A–Z"} options={sorts.map((item) => ({ label: item.label, value: item.value }))} onSelect={(value) => setSort(value as SortOption)} />
         </View>
-        <FlatList style={{ flex: 1 }} key="phone-two-column" data={filtered} numColumns={2} keyExtractor={(item) => String(item.id)}
-          columnWrapperStyle={{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
+        <FlatList style={{ flex: 1 }} key={list?"phone-list":"phone-grid"} data={filtered} numColumns={list?1:2} keyExtractor={(item) => String(item.id)}
+          columnWrapperStyle={list?undefined:{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
           ListEmptyComponent={<View style={{ padding: 24, alignItems: "center", gap: 6 }}><Text style={{ fontSize: 14, fontWeight: "800", color: C.text }}>No products found</Text><Text style={{ fontSize: 11, color: C.muted }}>Try another search or category.</Text></View>}
-          renderItem={({ item }) => <View style={{ flex: 1, minWidth: 0 }}><ProductCard p={item} onPress={() => selectProduct(item)} /></View>} />
+          renderItem={({item})=>renderProduct(item)} />
         <Panel style={{ padding: 10, gap: 8, flexShrink: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -142,11 +146,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
       }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
-        <Input
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search products by name, category or SKU · Scan barcode"
-        />
+        <View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search products by name, category or SKU"/></View>{layoutToggle}</View>
         <ScrollView
           horizontal
           style={{ flexGrow: 0, flexShrink: 0, maxHeight: 48 }}
@@ -266,12 +266,12 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
         </View>
         <FlatList
           style={{ flex: 1 }}
-          key={cols}
+          key={p.layout+"-"+columns}
           data={filtered}
-          numColumns={cols}
+          numColumns={columns}
           keyExtractor={(item) => String(item.id)}
           columnWrapperStyle={
-            cols > 1 ? { gap: 10, alignItems: "stretch" } : undefined
+            columns > 1 ? { gap: 10, alignItems: "stretch" } : undefined
           }
           contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
           keyboardShouldPersistTaps="handled"
@@ -286,16 +286,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
               </Text>
             </View>
           }
-          renderItem={({ item }) => (
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <ProductCard
-                p={item}
-                onPress={() => {
-                  selectProduct(item);
-                }}
-              />
-            </View>
-          )}
+          renderItem={({item})=>renderProduct(item)}
         />
       </View>
 
