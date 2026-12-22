@@ -1,4 +1,4 @@
-# UniPOS System Platform — Phase 2A–2D
+# UniPOS System Platform — Phase 2A–2E
 
 ## Domain boundaries
 
@@ -35,7 +35,23 @@ All operational repository entry points require an explicit active business ID. 
 
 The feature-level POS controller owns selection, selling input, cart, quantity adjustment, tender and checkout state. Both current and future layouts consume actions rather than raw cart setters. Pure cart functions reuse the existing AgriVet selling calculations and stock validation. The checkout coordinator exposes typed success/error/busy results and suppresses duplicate in-flight submissions; the repository remains the sole atomic persistence boundary. The UI lock remains held through refresh. A committed sale followed by a refresh failure is reported as saved rather than failed. No pricing formulas, database schema or invoice references were changed. Persistent idempotency and stale-price policy remain later work. Run npm run test:pos for focused regression tests.
 
-Phase 2E reviews parity and documentation.
+## Phase 2E: foundation review
+
+Source review confirms explicit ownership in operational SQL, a single-business startup guard, the existing transactional migration path, and a shared cart/checkout controller. Operational writes are now serialized on the shared SQLite connection to reduce overlapping transaction risk; rapid cart actions use the latest cart snapshot rather than a render-time closure. Reads are not serialized; this is not a full transaction-isolation guarantee. No pricing formulas or schema versions changed.
+
+### Phase 5 layout switch (approved)
+- Grid/List toggle directly in POS beside search/sort, accessible on compact and tablet landscape layouts.
+- Persist the chosen layout per business, keep the same controller instance and retain cart, quantities, search, category, subcategory and sorting when switching.
+- Layout changes never change the locked business template. Both views use the same product selection, pricing and checkout.
+- No toggle UI is implemented until Phase 5.
+
+### Remaining validation and limits
+- Run typecheck, focused foundation tests and existing tests locally before release. Tests have been written, not executed by this review.
+- Native device migration and recovery snapshot verification, offline checkout, CSV and rollback tests remain mandatory release gates.
+- Fresh installation remains intentionally blocked until onboarding. No cloud integration exists yet.
+- Global SKU/invoice uniqueness, explicit schema ownership defaults, stale prices, durable checkout idempotency, and financial precision remain tracked for later work; multiple business switching is disabled.
+- Runtime theme/layout persistence and actual business branding remain later phases.
+
 
 ## Validation
 

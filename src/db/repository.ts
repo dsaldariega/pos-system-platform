@@ -1,6 +1,7 @@
 import { parseCsv } from "@/utils/csv";
 import { getDb } from "./database";
 import { assertActiveBusiness } from "./business-scope";
+import { serializeWrite } from "./write-queue";
 import type { Product, CartLine, AuditEntry, Sale } from "@/types";
 
 const kg = (n: number) => n.toFixed(2) + " kg";
@@ -48,7 +49,7 @@ export async function saveProduct(businessId: string, p: Product) {
     );
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
-  await d.withTransactionAsync(async () => {
+  await serializeWrite(() => d.withTransactionAsync(async () => {
     const old = await d.getFirstAsync<Product>(
       "SELECT * FROM products WHERE id=? AND business_id=?",
       [p.id, businessId],
@@ -126,7 +127,7 @@ export async function saveProduct(businessId: string, p: Product) {
           "Product details updated",
         ],
       );
-  });
+  }));
 }
 
 export async function completeSale(businessId: string, lines: CartLine[], tender: number) {
@@ -140,7 +141,7 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
   const invoice = "AV-" + Date.now();
-  await d.withTransactionAsync(async () => {
+  await serializeWrite(() => d.withTransactionAsync(async () => {
     const requestedByProduct = new Map<number, number>();
     for (const l of lines) {
       if (
@@ -229,7 +230,7 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
         ],
       );
     }
-  });
+  }));
   return invoice;
 }
 
@@ -312,7 +313,7 @@ export async function importInventoryCsv(businessId: string, text: string) {
   await assertActiveBusiness(d, businessId);
   let updated = 0,
     skipped = 0;
-  await d.withTransactionAsync(async () => {
+  await serializeWrite(() => d.withTransactionAsync(async () => {
     for (const [rowIndex, r] of rows.slice(1).entries()) {
       const sku = skuI >= 0 ? r[skuI]?.trim() : "";
       const name = nameI >= 0 ? r[nameI]?.trim() : "";
@@ -496,7 +497,7 @@ export async function importInventoryCsv(businessId: string, text: string) {
           " unmatched or blank rows.",
       ],
     );
-  });
+  }));
   return updated;
 }
 
@@ -522,7 +523,7 @@ export async function adjustStock(
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
   let resultingStock = 0;
-  await d.withTransactionAsync(async () => {
+  await serializeWrite(() => d.withTransactionAsync(async () => {
     const p = await d.getFirstAsync<Product>(
       "SELECT * FROM products WHERE id=? AND business_id=?",
       [productId, businessId],
@@ -555,6 +556,6 @@ export async function adjustStock(
         reason.trim(),
       ],
     );
-  });
+  }));
   return resultingStock;
 }

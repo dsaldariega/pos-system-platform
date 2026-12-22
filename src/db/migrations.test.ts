@@ -112,3 +112,16 @@ test("schema failure rolls back all changes and permits retry", async () => {
     assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, SCHEMA_VERSION);
   } finally { sqlite.close(); }
 });
+
+test("ownership triggers reject cross-business sale items and ownership changes", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    legacy(sqlite);
+    await migrateDatabase(db, async () => {});
+    sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('other','Other','agrivet','PHP')");
+    sqlite.exec("INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('other','OTHER-1',1,1,1,0)");
+    const saleId = sqlite.prepare("SELECT id FROM sales WHERE invoice_no='OTHER-1'").get()?.id;
+    assert.throws(() => sqlite.prepare("INSERT INTO sale_items(business_id,sale_id,product_id,product_name,sale_mode,quantity_kg,unit_price,line_total) VALUES('other',?,7,'Feed','KILO',1,1,1)").run(saleId as number), /business mismatch/);
+    assert.throws(() => sqlite.exec("UPDATE products SET business_id='other' WHERE id=7"), /ownership cannot change/);
+  } finally { sqlite.close(); }
+});

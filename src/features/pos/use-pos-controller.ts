@@ -15,6 +15,11 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   const [mode, setSaleMode] = useState<SaleMode>("KILO");
   const [tender, setTender] = useState("0");
   const checkoutLock = useRef(false);
+  const cartRef = useRef<CartLine[]>([]);
+  function replaceCart(next: CartLine[]) {
+    cartRef.current = next;
+    setCart(next);
+  }
   const coordinator = useRef(createCheckoutCoordinator(completeSale));
   const total = cartTotal(cart);
   const remaining = (product: Product) => remainingStock(cart, product);
@@ -33,22 +38,22 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   function addLine() {
     if (!selected || checkoutLock.current) return;
     try {
-      setCart(addCartLine(cart, selected, mode, Number(qty)));
+      replaceCart(addCartLine(cartRef.current, selected, mode, Number(qty)));
       setSelected(null);
     } catch (error) { notify(String(error), "warning"); }
   }
   function adjustCartLine(line: CartLine, direction: CartDirection) {
     if (checkoutLock.current) return;
-    try { setCart(adjustCartQuantity(cart, line, direction)); }
+    try { replaceCart(adjustCartQuantity(cartRef.current, line, direction)); }
     catch (error) { notify(String(error), "warning"); }
   }
-  function clearCart() { if (!checkoutLock.current) setCart([]); }
+  function clearCart() { if (!checkoutLock.current) replaceCart([]); }
   function removeLine(line: CartLine) {
-    if (!checkoutLock.current) setCart(current => removeCartLine(current, line));
+    if (!checkoutLock.current) replaceCart(removeCartLine(cartRef.current, line));
   }
   function openCheckout() {
-    if (!cart.length || checkoutLock.current) return;
-    setTender(total.toFixed(2)); setCheckoutOpen(true);
+    if (!cartRef.current.length || checkoutLock.current) return;
+    setTender(cartTotal(cartRef.current).toFixed(2)); setCheckoutOpen(true);
   }
   function closeCheckout() {
     if (!checkoutLock.current) setCheckoutOpen(false);
@@ -58,11 +63,11 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     checkoutLock.current = true;
     setCheckoutSubmitting(true);
     try {
-      const result = await coordinator.current(businessId, cart, Number(tender));
+      const result = await coordinator.current(businessId, cartRef.current, Number(tender));
       if (result.status === "error") { notify(String(result.error), "error"); return; }
       if (result.status === "busy") return;
       setCheckoutOpen(false);
-      setCart([]);
+      replaceCart([]);
       // Persistence succeeded: a refresh failure must not be reported as a failed sale.
       try {
         await reload();
