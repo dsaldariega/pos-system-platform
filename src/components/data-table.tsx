@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, ScrollView, Text, View } from "react-native";
 import { useTheme } from "@/context/theme";
 export type DataTableColumn<T> = {
   key: string;
@@ -26,6 +26,22 @@ export function DataTable<T>({
   const [viewportWidth,setViewportWidth]=useState(0);
   const [readyWidth,setReadyWidth]=useState(0);
   const ready=viewportWidth>0&&readyWidth===viewportWidth;
+  const opacity=useRef(new Animated.Value(0)).current;
+  const [reducedMotion,setReducedMotion]=useState(true);
+  useEffect(()=>{
+    let active=true,changed=false;
+    const subscription=AccessibilityInfo.addEventListener("reduceMotionChanged",value=>{changed=true;setReducedMotion(value);});
+    void AccessibilityInfo.isReduceMotionEnabled().then(value=>{if(active&&!changed)setReducedMotion(value);}).catch(()=>{});
+    return ()=>{active=false;subscription.remove();};
+  },[]);
+  useEffect(()=>{
+    opacity.stopAnimation();
+    if(!ready){opacity.setValue(0);return;}
+    if(reducedMotion){opacity.setValue(1);return;}
+    opacity.setValue(0);
+    const animation=Animated.timing(opacity,{toValue:1,duration:180,useNativeDriver:true});
+    animation.start();return ()=>animation.stop();
+  },[ready,reducedMotion,opacity]);
   // Wait for the measured width to settle before showing the table. Cancel on resize/unmount.
   useEffect(()=>{
     if(viewportWidth<=0)return;
@@ -89,10 +105,16 @@ export function DataTable<T>({
         elevation: 1,
       }}
     >
-      {!ready?<View accessibilityRole="progressbar" accessibilityLabel="Preparing table" style={{minHeight:96,...(fillHeight?{flex:1,minHeight:0}:{}),alignItems:"center",justifyContent:"center",gap:8,padding:12}}>
-        <ActivityIndicator size="small" color={C.greenMid}/>
-        <Text style={{fontSize:12,color:C.muted}}>Preparing table…</Text>
-      </View>:<ScrollView
+      {!ready?<View accessibilityRole="progressbar" accessibilityLabel="Preparing table" accessibilityState={{busy:true}} style={{...(fillHeight?{flex:1,minHeight:0}:{}),overflow:"hidden"}}>
+        <View importantForAccessibility="no-hide-descendants" style={{width:tableWidth,flexShrink:0}}>
+          <View style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,paddingVertical:10,backgroundColor:C.bg,borderBottomWidth:1,borderColor:C.border}}>
+            {columns.map(c=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:13,width:"58%",borderRadius:4,backgroundColor:C.border}}/></View>)}
+          </View>
+          {Array.from({length:fillHeight?5:Math.min(5,Math.max(1,rows.length))},(_,index)=><View key={index} style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,minHeight:48,backgroundColor:index%2?C.surfaceAlt:C.white,borderBottomWidth:1,borderColor:C.border}}>
+            {columns.map((c,i)=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:10,width:(index+i)%3===0?"70%":"48%",borderRadius:4,backgroundColor:C.border}}/></View>)}
+          </View>)}
+        </View>
+      </View>:<Animated.View style={{opacity:reducedMotion?1:opacity,...(fillHeight?{flex:1,minHeight:0}:{})}}><ScrollView
         horizontal
         style={{ width: "100%", ...(fillHeight?{flex:1,minHeight:0}:{flexGrow:0}) }}
         nestedScrollEnabled
@@ -131,7 +153,7 @@ export function DataTable<T>({
           </ScrollView>:<View>{body}</View>}
 
         </View>
-      </ScrollView>}
+      </ScrollView></Animated.View>}
     </View>
   );
 }
