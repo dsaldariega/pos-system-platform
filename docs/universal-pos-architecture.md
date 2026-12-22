@@ -26,3 +26,6 @@ SchemaVersion 3 JSON export includes canonical tables when populated; empty cano
 
 ## Phase 9A.3D increment
 Schema v4 adds product metadata, explicit value-sale eligibility and full ordered checkout request payload. Replays compare the original payload rather than tender alone. Prior staged request rows without payload cannot be replayed. Canonical backups export v4 metadata and normalize older v3 backups; legacy-only exports remain v2. Existing restore/reset guards remain until operational cutover. Onboarding is a guided flow with a separate recovery/demo entry and persistent footer; each page may scroll on short displays. No live canonical conversion or checkout activation yet.
+
+## Phase 9A.3E: staged persistence
+Canonical catalog conversion and backup replacement now have transactional persistence helpers for an exclusively owned staging connection. Both validate ownership and reconciliation; failure rolls back. Existing legacy data is not rewritten. These functions must not be connected to the live database until the engine selection and legacy write guards are implemented. Image-file remapping, actual app recovery integration, historical report union, durable client checkout request retention and cutover activation remain pending. The current live reset/restore guards are retained. Tests use isolated in-memory SQLite.

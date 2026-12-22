@@ -1,0 +1,63 @@
+import type {CheckoutDatabase} from "./universal-checkout";
+import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables,validateUniversalTables,type UniversalBackupTables} from "./universal-backup";
+import type {Row} from "./backup-format";
+import {previewLegacyCatalog} from "./legacy-conversion";
+import {createWriteQueue} from "./write-queue";
+
+/** These helpers require an exclusively owned connection. Not wired to the live legacy app. */
+export async function readUniversalTables(db:CheckoutDatabase,businessId:string):Promise<UniversalBackupTables>{
+ const tables=emptyUniversalTables();
+ for(const table of universalNames)tables[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table+" WHERE business_id=?",[businessId]);
+ return validateUniversalTables(tables,businessId);
+}
+export async function insertUniversalTables(db:CheckoutDatabase,businessId:string,input:unknown){
+ const tables=validateUniversalTables(input,businessId);
+ for(const table of universalNames){
+  const columns=UNIVERSAL_BACKUP_COLUMNS[table];
+  for(const row of tables[table])await db.runAsync("INSERT INTO "+table+"("+columns.join(",")+") VALUES("+columns.map(()=>"?").join(",")+")",columns.map(c=>row[c]));
+ }
+}
+export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){
+ for(const table of [...universalNames].reverse())await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[businessId]);
+}
+/** Atomic preparation on a dedicated staging database. Never call this on the active legacy database. */
+export function createUniversalPersistence(db:CheckoutDatabase){
+ const enqueue=createWriteQueue();
+ async function transaction<T>(action:()=>Promise<T>):Promise<T>{
+  return enqueue(async()=>{
+   await db.execAsync("BEGIN IMMEDIATE");
+   try{
+    const result=await action();
+    if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Universal relationship validation failed.");
+    await db.execAsync("COMMIT");return result;
+   }catch(e){try{await db.execAsync("ROLLBACK");}catch{/* preserve original failure */}throw e;}
+  });
+ }
+ async function requireBusiness(id:string){
+  if(!id.trim()||!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=?",[id])))throw Error("Business unavailable.");
+ }
+ return {
+  stageLegacyCatalog(businessId:string,timestamp:string){
+   return transaction(async()=>{
+    await requireBusiness(businessId);
+    const current=await readUniversalTables(db,businessId);
+    if(universalNames.some(t=>current[t].length))throw Error("Canonical records already exist; conversion cannot be repeated.");
+    const products=await db.getAllAsync<Row>("SELECT * FROM products WHERE business_id=? ORDER BY id",[businessId]);
+    const next=previewLegacyCatalog(businessId,products,timestamp);
+    await insertUniversalTables(db,businessId,next);
+    return readUniversalTables(db,businessId);
+   });
+  },
+  replaceUniversalBackup(businessId:string,input:unknown){
+   const tables=validateUniversalTables(input,businessId);
+   // Copy caller-owned data before asynchronous execution.
+   const snapshot=JSON.parse(JSON.stringify(tables)) as UniversalBackupTables;
+   return transaction(async()=>{
+    await requireBusiness(businessId);
+    await deleteUniversalTables(db,businessId);
+    await insertUniversalTables(db,businessId,snapshot);
+    return readUniversalTables(db,businessId);
+   });
+  }
+ };
+}
