@@ -167,3 +167,16 @@ test("canonical schema enforces scoped ownership, integer stock and unique check
   await assert.rejects(assertUniversalTablesEmpty(db),/Universal POS data exists/);
  }finally{sqlite.close();}
 });
+
+test("engine selection defaults to legacy and protects historical records after explicit cutover",async()=>{
+ const {sqlite,db}=fixture();try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  assert.equal(sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"legacy");
+  sqlite.exec("UPDATE products SET stock_qty=10 WHERE id=7");
+  sqlite.exec("UPDATE business_profiles SET operational_engine='universal'");
+  assert.throws(()=>sqlite.exec("UPDATE products SET stock_qty=9 WHERE id=7"),/read-only/);
+  assert.throws(()=>sqlite.exec("DELETE FROM sale_items WHERE id=17"),/read-only/);
+  assert.throws(()=>sqlite.exec("INSERT INTO sales(invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('new',1,1,1,0)"),/read-only/);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,10);
+ }finally{sqlite.close();}
+});

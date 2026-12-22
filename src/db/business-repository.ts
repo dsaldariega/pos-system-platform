@@ -13,7 +13,7 @@ import { assertNewBusinessProfile } from "../business/validation";
 interface BusinessRow {
   id: string; name: string; logo_uri: string | null;
   address: string | null; contact: string | null;
-  template_id: "agrivet"; currency: "PHP";
+  template_id: "agrivet"; currency: "PHP"; operational_engine: "legacy"|"universal";
   template_version: number | null; layout_id: PosLayoutId | null;
   appearance_json: string | null;
 }
@@ -27,6 +27,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   if (!rows.length) return null;
   if (rows.length !== 1) throw new Error("Multiple businesses are not supported yet.");
   const row = rows[0];
+  if(row.operational_engine!=="legacy")throw Error("This business requires the universal operational interface. No legacy records were changed.");
   if (row.template_version === null || !row.layout_id || !row.appearance_json) {
     throw new Error("Business configuration is incomplete.");
   }

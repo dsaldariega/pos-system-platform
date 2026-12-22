@@ -12,7 +12,7 @@ export async function exportBackup():Promise<Backup>{
  const universal=emptyUniversalTables();
  const tables=await serializeWrite(async()=>{
   const result={} as Backup["tables"];
-  await db.withTransactionAsync(async()=>{for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);for(const table of universalNames)universal[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table);});
+  await db.withTransactionAsync(async()=>{if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles WHERE operational_engine<>'legacy'"))?.n)throw Error("Universal business recovery integration is not yet available.");for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);for(const table of universalNames)universal[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table);});
   return result;
  });
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},uri=>FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64}));
@@ -37,6 +37,7 @@ export async function restoreBackup(input:unknown,businessId:string|null){
   const db=await getDb();
   await serializeWrite(()=>db.withTransactionAsync(async()=>{
    await assertUniversalTablesEmpty(db);
+   if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles WHERE operational_engine<>'legacy'"))?.n)throw Error("Universal business recovery integration is not yet available.");
    const current=await db.getAllAsync<Row>("SELECT id,template_id,currency FROM business_profiles");
    const target=String(p.id);
    if(businessId===null){
