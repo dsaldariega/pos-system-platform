@@ -1,3 +1,4 @@
+import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables} from "./universal-backup";
 import {assertUniversalTablesEmpty} from "./universal-schema";
 import {collectBackupImages} from "./backup-images";
 import * as FS from "expo-file-system/legacy";
@@ -8,18 +9,20 @@ import { validateAppearance } from "../theme/custom";
 const names=Object.keys(BACKUP_TABLES) as TableName[];
 export async function exportBackup():Promise<Backup>{
  const db=await getDb();
+ const universal=emptyUniversalTables();
  const tables=await serializeWrite(async()=>{
   const result={} as Backup["tables"];
-  await db.withTransactionAsync(async()=>{await assertUniversalTablesEmpty(db);for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);});
+  await db.withTransactionAsync(async()=>{for(const table of names)result[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);for(const table of universalNames)universal[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table);});
   return result;
  });
  const {images,omitted}=await collectBackupImages(tables,uri=>FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64}));
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:2,createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:universalNames.some(t=>universal[t].length)?3:2,...(universalNames.some(t=>universal[t].length)?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 
 }
 /** Restore the same business or recover onto a completely empty installation. */
 export async function restoreBackup(input:unknown,businessId:string|null){
  const b=validateBackup(input);
+ if(b.schemaVersion===3&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("This backup contains universal POS records. Restore requires the upcoming universal operational engine.");
  const p=b.tables.business_profiles[0],s=b.tables.business_settings[0];
  if(businessId!==null&&p.id!==businessId)throw Error("Backup belongs to a different business.");
  validateAppearance(JSON.parse(String(s.appearance_json)));

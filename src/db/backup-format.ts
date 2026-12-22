@@ -1,3 +1,4 @@
+import {validateUniversalTables,type UniversalBackupTables} from "./universal-backup";
 import { validateAppearance } from "../theme/custom";
 export const BACKUP_TABLES = {
  business_profiles:["id","name","logo_uri","address","contact","template_id","currency","created_at"],
@@ -10,11 +11,11 @@ export const BACKUP_TABLES = {
 } as const;
 export type TableName=keyof typeof BACKUP_TABLES;
 export type Row=Record<string,string|number|null>;
-export type Backup={format:"unipos-backup",version:1,schemaVersion:2,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
+export type Backup={format:"unipos-backup",version:1,schemaVersion:2|3,universal?:UniversalBackupTables,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
 export function validateBackup(value:unknown):Backup{
  if(!value||typeof value!=="object")throw Error("Invalid backup.");
  const b=value as Backup;
- if(b.format!=="unipos-backup"||b.version!==1||b.schemaVersion!==2||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
+ if(b.format!=="unipos-backup"||b.version!==1||![2,3].includes(b.schemaVersion)||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
  for(const [table,columns] of Object.entries(BACKUP_TABLES)){
   const rows=b.tables[table as TableName];
   if(!Array.isArray(rows))throw Error("Missing table: "+table);
@@ -40,5 +41,7 @@ export function validateBackup(value:unknown):Backup{
  for(const row of b.tables.sale_items){if(!["KILO","SACK","PESO"].includes(String(row.sale_mode)))throw Error("Invalid sale mode.");for(const key of ["quantity_kg","unit_price","line_total"])if(typeof row[key]!=="number"||Number(row[key])<=0)throw Error("Invalid sale line.");}
  for(const row of [...profiles,...b.tables.products]){const uri=row.logo_uri??row.image_uri;if(uri!==null&&uri!==undefined&&(typeof uri!=="string"||!Object.prototype.hasOwnProperty.call(b.images,uri)))throw Error("Missing backup image.");}
  for(const data of Object.values(b.images))if(typeof data!=="string"||!data.length||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))throw Error("Invalid image data.");
+ if(b.schemaVersion===3)validateUniversalTables(b.universal,id);
+ else if(b.universal!==undefined)throw Error("Legacy backup cannot contain universal tables.");
  return b;
 }
