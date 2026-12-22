@@ -1,4 +1,6 @@
-# AgriVet POS
+# UniPOS System Platform
+
+Formerly AgriVet POS. Phase 2A establishes the platform domain foundation; the running business remains the legacy AgriVet implementation. See [architecture notes](docs/architecture.md).
 
 Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
 

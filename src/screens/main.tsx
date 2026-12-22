@@ -1,3 +1,5 @@
+import { LEGACY_BUSINESS_IDENTITY } from "@/platform/identity";
+import { formatMoney as money } from "@/utils/currency";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
@@ -57,7 +59,6 @@ const sorts: { label: string; value: SortOption }[] = [
   { label: "Stock ↑", value: "stock_asc" },
   { label: "Available first", value: "available_first" },
 ];
-const money = (n: number) => "₱" + n.toFixed(2);
 export function MainScreen() {
   const { items, loading, refresh } = useApp();
   const {
@@ -562,7 +563,7 @@ export function MainScreen() {
             maxWidth: 340,
           }}
         >
-          AgriVet POS works best in landscape orientation. Turn your device
+          {LEGACY_BUSINESS_IDENTITY.name} works best in landscape orientation. Turn your device
           sideways to continue.
         </Text>
       </View>
@@ -887,7 +888,7 @@ export function MainScreen() {
                   textAlign: "center",
                 }}
               >
-                Agrivet
+                {LEGACY_BUSINESS_IDENTITY.shortName}
               </Text>
             </View>
             {tabs.map((t) => (

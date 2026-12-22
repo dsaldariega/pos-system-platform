@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AgriVet POS",
+    "name": "UniPOS",
     "slug": "agrivet-pos",
     "scheme": "agrivetpos",
     "version": "1.0.0",
@@ -19,7 +19,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow AgriVet POS to select product photos."
+          "photosPermission": "Allow UniPOS to select product photos."
         }
       ]
     ]
