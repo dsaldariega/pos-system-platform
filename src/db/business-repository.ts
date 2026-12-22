@@ -67,3 +67,9 @@ export async function savePosLayout(businessId:string,layout:PosLayoutId){
  const db=await getDb();await assertActiveBusiness(db,businessId);
  await serializeWrite(async()=>{const result=await db.runAsync("UPDATE business_settings SET layout_id=? WHERE business_id=?",[layout,businessId]);if(result.changes!==1)throw Error("Business settings unavailable.");});
 }
+
+export async function updateBusinessProfile(id:string,fields:{name:string;address:string|null;contact:string|null;logoUri:string|null}){
+ if(!fields.name.trim())throw Error("Business name is required.");
+ const db=await getDb();await assertActiveBusiness(db,id);
+ await serializeWrite(async()=>{await db.runAsync("UPDATE business_profiles SET name=?,address=?,contact=?,logo_uri=? WHERE id=?",[fields.name.trim(),fields.address,fields.contact,fields.logoUri,id]);});
+}

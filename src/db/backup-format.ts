@@ -1,0 +1,36 @@
+export const BACKUP_TABLES = {
+ business_profiles:["id","name","logo_uri","address","contact","template_id","currency","created_at"],
+ business_settings:["business_id","template_version","layout_id","appearance_json"],
+ business_categories:["id","business_id","name"],
+ products:["id","sku","name","category","subcategory","price_per_kg","sack_kg","sack_price","allow_peso_sale","stock_qty","low_stock_threshold","image_uri","batch_number","expiry_date","created_at","updated_at","business_id"],
+ sales:["id","invoice_no","subtotal","total_amount","amount_tendered","change_amount","created_at","business_id"],
+ sale_items:["id","sale_id","product_id","product_name","category","sale_mode","quantity_kg","unit_price","line_total","business_id"],
+ audit_logs:["id","timestamp","action_type","product_id","product_name","reference_no","old_value","new_value","delta_display","details","business_id"],
+} as const;
+export type TableName=keyof typeof BACKUP_TABLES;
+export type Row=Record<string,string|number|null>;
+export type Backup={format:"unipos-backup",version:1,schemaVersion:2,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>};
+export function validateBackup(value:unknown):Backup{
+ if(!value||typeof value!=="object")throw Error("Invalid backup.");
+ const b=value as Backup;
+ if(b.format!=="unipos-backup"||b.version!==1||b.schemaVersion!==2||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
+ for(const [table,columns] of Object.entries(BACKUP_TABLES)){
+  const rows=b.tables[table as TableName];
+  if(!Array.isArray(rows))throw Error("Missing table: "+table);
+  for(const row of rows){
+   if(!row||typeof row!=="object"||Object.keys(row).length!==columns.length)throw Error("Invalid row in "+table);
+   for(const key of columns){const v=row[key];if(!Object.hasOwn(row,key)||!(v===null||typeof v==="string"||typeof v==="number"&&Number.isFinite(v)))throw Error("Invalid column: "+table+"."+key);}
+  }
+ }
+ const profiles=b.tables.business_profiles;
+ if(profiles.length!==1||b.tables.business_settings.length!==1)throw Error("Expected one business.");
+ const p=profiles[0],id=p.id;
+ if(typeof id!=="string"||!id||typeof p.name!=="string"||!p.name.trim()||p.template_id!=="agrivet"||p.currency!=="PHP")throw Error("Invalid business identity.");
+ for(const table of Object.keys(BACKUP_TABLES) as TableName[])if(table!=="business_profiles"&&b.tables[table].some(row=>row.business_id!==id))throw Error("Business ownership mismatch.");
+ const products=new Set(b.tables.products.map(row=>row.id)),sales=new Set(b.tables.sales.map(row=>row.id));
+ for(const item of b.tables.sale_items)if(!products.has(item.product_id)||!sales.has(item.sale_id))throw Error("Broken sale relationship.");
+ for(const row of b.tables.products)for(const key of ["price_per_kg","sack_price","stock_qty","low_stock_threshold","sack_kg"])if(typeof row[key]!=="number"||Number(row[key])<0||(key==="sack_kg"&&Number(row[key])===0))throw Error("Invalid product value.");
+ for(const row of [...profiles,...b.tables.products]){const uri=row.logo_uri??row.image_uri;if(uri!==null&&uri!==undefined&&(typeof uri!=="string"||!Object.hasOwn(b.images,uri)))throw Error("Missing backup image.");}
+ for(const data of Object.values(b.images))if(typeof data!=="string"||!data.length||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))throw Error("Invalid image data.");
+ return b;
+}

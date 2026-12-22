@@ -11,6 +11,8 @@ type Value = {
   loading: boolean;
   business: BusinessDefinition;
   refresh: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  restart: () => void;
 };
 const Ctx = createContext<Value | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -24,6 +26,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!business) throw new Error("Business is not configured.");
     setItems(await getProducts(business.profile.id));
   };
+  const refreshProfile=async()=>{const next=await getBusinessDefinition();if(!next)throw Error("Business missing.");setBusiness(next);};
+  const restart=()=>{setLoading(true);setAttempt(n=>n+1);};
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -65,7 +69,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }
   if (!business) return <BusinessSetup onComplete={() => { setLoading(true); setAttempt(n=>n+1); }} />;
   return (
-    <Ctx.Provider value={{ items, loading, business, refresh }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ items, loading, business, refresh, refreshProfile, restart }}>{children}</Ctx.Provider>
   );
 }
 export function useApp() {

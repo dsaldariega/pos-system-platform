@@ -27,6 +27,7 @@ import { useTheme } from "@/context/theme";
 import type { AppearanceConfiguration } from "@/theme/types";
 import type { PosLayoutId } from "@/layouts/types";
 import { saveAppearance,savePosLayout } from "@/db/business-repository";
+import { SettingsModal } from "@/features/settings/settings-modal";
 import { AppearanceModal } from "@/features/appearance/appearance-modal";
 import { sortProducts } from "@/utils/sort";
 import { usePosController } from "@/features/pos/use-pos-controller";
@@ -69,7 +70,7 @@ const sorts: { label: string; value: SortOption }[] = [
   { label: "Available first", value: "available_first" },
 ];
 export function MainScreen() {
-  const { items, loading, refresh, business } = useApp();
+  const { items, loading, refresh, business, refreshProfile, restart } = useApp();
   const businessId = business.profile.id;
   const template = getOperationalTemplate(business.profile.templateId);
   const [categories, setCategories] = useState<string[]>([]);
@@ -82,6 +83,10 @@ export function MainScreen() {
   } = useTheme();
   const [layout,setLayout]=useState<PosLayoutId>(business.configuration.layoutId);
   const [appearanceOpen,setAppearanceOpen]=useState(false);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [pendingCatalog,setPendingCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
+  const [catalogBusy,setCatalogBusy]=useState(false);
+  const catalogLock=useRef(false);
   const [layoutBusy,setLayoutBusy]=useState(false);
   const [appearanceBusy,setAppearanceBusy]=useState(false);
   const layoutLock=useRef(false);
@@ -367,13 +372,12 @@ export function MainScreen() {
     }
   }
 
-  async function bulkCreate() {
-    try {
-      const catalog=await pickCatalog();
-      if(!catalog)return;
-      const n=await importNewCatalog(businessId,catalog.products);
-      try { await reload(); notify(n+" products created.","success"); } catch { notify("Products saved; refresh failed. Reopen the app.","warning"); }
-    }catch(e){notify(String(e),"error");}
+  async function bulkCreate(){
+    try{const catalog=await pickCatalog();if(catalog)setPendingCatalog(catalog);}catch(e){notify(String(e),"error");}
+  }
+  async function confirmCatalog(){
+    if(!pendingCatalog||catalogLock.current)return;catalogLock.current=true;setCatalogBusy(true);
+    try{const n=await importNewCatalog(businessId,pendingCatalog.products);setPendingCatalog(null);try{await reload();notify(n+" products created.","success");}catch{notify("Products saved; refresh failed.","warning");}}catch(e){notify(String(e),"error");}finally{catalogLock.current=false;setCatalogBusy(false);}
   }
   const screenProps: ScreenViewModel = {
     items,
@@ -623,6 +627,7 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
+              <Button label="Settings" compact secondary onPress={()=>setSettingsOpen(true)}/>
               <Button label="Appearance" compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               <Pressable
                 accessibilityRole="button"
@@ -1592,6 +1597,16 @@ export function MainScreen() {
         onCreateCategory={async (name) => { const value = await createCategory(businessId,name); setCategories(await getCategories(businessId)); return value; }}
         onSave={async (product) => { await createProduct(businessId,product); setCreateOpen(false); try { await reload(); notify("Product created.","success"); } catch { notify("Product saved; refresh failed. Reopen the app.","warning"); } }}
       />
+      <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!cart.length&&!checkoutSubmitting} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
+      <Modal visible={!!pendingCatalog} transparent animationType="fade" onRequestClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}>
+        <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:10}}>
+          <Text style={{fontSize:18,fontWeight:"900",color:C.text}}>Review bulk product import</Text>
+          <Text style={{color:C.muted}}>{pendingCatalog?.name} · {pendingCatalog?.products.length} validated products. Existing products will not be overwritten.</Text>
+          {pendingCatalog?.products.slice(0,20).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg · {money(p.price_per_kg)}/kg</Text>)}
+          <Button label={catalogBusy?"Importing…":"Confirm import"} disabled={catalogBusy} onPress={()=>void confirmCatalog()}/>
+          <Button label="Cancel" secondary disabled={catalogBusy} onPress={()=>setPendingCatalog(null)}/>
+        </ScrollView></View>
+      </Modal>
       <AppearanceModal visible={appearanceOpen} onClose={()=>setAppearanceOpen(false)} onSave={persistAppearance}/>
       {toast && (
         <ToastNotification
