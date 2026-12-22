@@ -14,15 +14,15 @@ export async function exportBackup():Promise<Backup>{
  const images:Record<string,string>=Object.create(null);
  for(const row of [...tables.business_profiles,...tables.products]){
   const uri=row.logo_uri??row.image_uri;
-  if(typeof uri==="string"&&!Object.hasOwn(images,uri))images[uri]=await FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64});
+  if(typeof uri==="string"&&!Object.prototype.hasOwnProperty.call(images,uri))images[uri]=await FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64});
  }
  return validateBackup({format:"unipos-backup",version:1,schemaVersion:2,createdAt:new Date().toISOString(),tables,images});
 }
-/** Restore only into the same business; preserve the locked identity. Caller must clear operational UI. */
-export async function restoreBackup(input:unknown,businessId:string){
+/** Restore the same business or recover onto a completely empty installation. */
+export async function restoreBackup(input:unknown,businessId:string|null){
  const b=validateBackup(input);
  const p=b.tables.business_profiles[0],s=b.tables.business_settings[0];
- if(p.id!==businessId)throw Error("Backup belongs to a different business.");
+ if(businessId!==null&&p.id!==businessId)throw Error("Backup belongs to a different business.");
  validateAppearance(JSON.parse(String(s.appearance_json)));
  if(s.layout_id!=="product-grid"&&s.layout_id!=="compact-list")throw Error("Invalid layout.");
  if(!FS.documentDirectory)throw Error("Local storage unavailable.");
@@ -34,11 +34,19 @@ export async function restoreBackup(input:unknown,businessId:string){
   for(const [uri,data] of Object.entries(b.images)){const path=dir+(++i)+".jpg";await FS.writeAsStringAsync(path,data,{encoding:FS.EncodingType.Base64});remap.set(uri,path);}
   const db=await getDb();
   await serializeWrite(()=>db.withTransactionAsync(async()=>{
-   const current=await db.getFirstAsync<Row>("SELECT id,template_id,currency FROM business_profiles WHERE id=?",[businessId]);
-   if(!current||current.template_id!==p.template_id||current.currency!==p.currency)throw Error("Business identity mismatch.");
+   const current=await db.getAllAsync<Row>("SELECT id,template_id,currency FROM business_profiles");
+   const target=String(p.id);
+   if(businessId===null){
+    if(current.length)throw Error("Fresh restore requires an unconfigured business.");
+    for(const table of ["sale_items","audit_logs","sales","products","business_categories","business_settings"] as const){const count=await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table);if(count?.n)throw Error("Fresh restore requires an empty database.");}
+    await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,created_at) VALUES(?,?,?,?,?,?,?,?)",[target,p.name,typeof p.logo_uri==="string"?remap.get(p.logo_uri)??null:null,p.address,p.contact,p.template_id,p.currency,p.created_at]);
+    await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[target,s.template_version,s.layout_id,s.appearance_json]);
+   }else{
+   if(current.length!==1||current[0].id!==businessId||current[0].template_id!==p.template_id||current[0].currency!==p.currency)throw Error("Business identity mismatch.");
    for(const table of ["sale_items","audit_logs","sales","products","business_categories"] as const)await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[businessId]);
    await db.runAsync("UPDATE business_profiles SET name=?,logo_uri=?,address=?,contact=?,created_at=? WHERE id=?",[p.name,typeof p.logo_uri==="string"?remap.get(p.logo_uri)??null:null,p.address,p.contact,p.created_at,businessId]);
    await db.runAsync("UPDATE business_settings SET template_version=?,layout_id=?,appearance_json=? WHERE business_id=?",[s.template_version,s.layout_id,s.appearance_json,businessId]);
+   }
    for(const table of ["business_categories","products","sales","sale_items","audit_logs"] as const){
     const cols=BACKUP_TABLES[table];
     for(const row of b.tables[table])await db.runAsync("INSERT INTO "+table+"("+cols.join(",")+") VALUES("+cols.map(()=>"?").join(",")+")",cols.map(c=>c==="image_uri"&&typeof row[c]==="string"?remap.get(String(row[c]))??null:row[c]));

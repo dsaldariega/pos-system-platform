@@ -33,7 +33,7 @@ test("fresh database is empty, unconfigured, versioned and not reseeded", async 
     const noSnapshot = async () => { throw new Error("Unexpected snapshot"); };
     await migrateDatabase(db, noSnapshot);
     await migrateDatabase(db, noSnapshot);
-    for (const table of ["products","sales","sale_items","audit_logs","business_profiles","business_settings"]) {
+    for (const table of ["products","sales","sale_items","audit_logs","business_profiles","business_settings","business_categories"]) {
       assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 0);
     }
     assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, SCHEMA_VERSION);
@@ -124,4 +124,17 @@ test("ownership triggers reject cross-business sale items and ownership changes"
     assert.throws(() => sqlite.prepare("INSERT INTO sale_items(business_id,sale_id,product_id,product_name,sale_mode,quantity_kg,unit_price,line_total) VALUES('other',?,7,'Feed','KILO',1,1,1)").run(saleId as number), /business mismatch/);
     assert.throws(() => sqlite.exec("UPDATE products SET business_id='other' WHERE id=7"), /ownership cannot change/);
   } finally { sqlite.close(); }
+});
+
+test("version 1 upgrade adds categories without rewriting existing products",async()=>{
+ const {sqlite,db}=fixture();
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE business_categories; PRAGMA user_version=1; UPDATE products SET category='Custom feed' WHERE id=7");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
+  assert.equal(snapshots,1);
+  assert.equal(sqlite.prepare("SELECT category FROM products WHERE id=7").get()?.category,"Custom feed");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM business_categories WHERE name='Custom feed'").get()?.n,1);
+  assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+ }finally{sqlite.close();}
 });

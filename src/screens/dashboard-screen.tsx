@@ -250,7 +250,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
       <SalesHistoryTable
         sales={sales}
         limit={8}
-        onViewAudit={() => setTab("Audit")}
+        onViewAudit={() => setTab("Activity")}
         onViewReport={() => setTab("Reports")}
       />
     </ScrollView>

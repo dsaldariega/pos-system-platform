@@ -1,3 +1,6 @@
+import * as DocumentPicker from "expo-document-picker";
+import {restoreBackup} from "@/db/backup-repository";
+import {validateBackup,type Backup} from "@/db/backup-format";
 import React,{useRef,useState} from "react";
 import { Image, ScrollView, Text, View, Pressable, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,6 +24,15 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const [accent,setAccent]=useState<ThemeAccent>("forest");
   const [confirmed,setConfirmed]=useState(false);
   const [catalog,setCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
+  const [recovery,setRecovery]=useState<Backup|null>(null);
+  const [recoveryConfirm,setRecoveryConfirm]=useState("");
+  async function selectRecovery(){
+    setRecovery(null);setRecoveryConfirm("");
+    const result=await DocumentPicker.getDocumentAsync({type:"application/json",copyToCacheDirectory:true});if(result.canceled)return;
+    if((result.assets[0].size??0)>50_000_000)throw Error("Backup exceeds 50 MB.");
+    const text=await FileSystem.readAsStringAsync(result.assets[0].uri);if(text.length>50_000_000)throw Error("Backup exceeds 50 MB.");
+    setRecovery(validateBackup(JSON.parse(text)));
+  }
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
@@ -101,7 +113,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             </View>:null}
           </View>
           {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
-          <Button label={busy?"Working…":"Create business & open POS"} disabled={busy||!name.trim()||!confirmed} onPress={()=>void perform(submit)}/>
+          <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></>:null}</View>
+          <Button label={busy?"Working…":"Create business & open POS"} disabled={busy||!!recovery||!name.trim()||!confirmed} onPress={()=>void perform(submit)}/>
         </View>
       </View>
     </ScrollView>

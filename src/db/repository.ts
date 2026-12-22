@@ -141,8 +141,11 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
     throw Error("Tendered amount must cover the valid order total.");
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
-  const invoice = "AV-" + Date.now();
+  let invoice = "";
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    let stamp=Date.now();
+    while(await d.getFirstAsync("SELECT id FROM sales WHERE invoice_no=?",["AV-"+stamp]))stamp++;
+    invoice="AV-"+stamp;
     const requestedByProduct = new Map<number, number>();
     for (const l of lines) {
       if (
@@ -187,17 +190,21 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
       );
       if (!p || p.stock_qty + 1e-8 < requestedKg)
         throw Error("Insufficient stock for " + (p?.name || "product"));
+      for(const line of lines.filter(l=>l.product.id===productId)){
+        const expected=line.saleMode==="SACK"?p.sack_price:p.price_per_kg;
+        if(line.unitPrice!==expected||(line.saleMode==="SACK"&&line.product.sack_kg!==p.sack_kg)||(line.saleMode==="PESO"&&!p.allow_peso_sale))throw Error("Product pricing or selling options changed for "+p.name+". Remove and re-add the product.");
+      }
     }
     const sale = await d.runAsync(
       "INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(?,?,?,?,?,?)",
-      [businessId, invoice, total, total, amountTendered, amountTendered - total],
+      [businessId, invoice, total, total, amountTendered, Number((amountTendered - total).toFixed(2))],
     );
     for (const l of lines) {
       const p = await d.getFirstAsync<Product>(
         "SELECT * FROM products WHERE id=? AND business_id=?",
         [l.product.id, businessId],
       );
-      const after = (p?.stock_qty || 0) - l.quantityKg;
+      const after = Math.max(0,(p?.stock_qty || 0) - l.quantityKg);
       await d.runAsync(
         "INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES(?,?,?,?,?,?,?,?,?)",
         [

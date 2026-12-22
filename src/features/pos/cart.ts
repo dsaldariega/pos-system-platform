@@ -22,6 +22,7 @@ export function addCartLine(cart: readonly CartLine[], product: Product, mode: S
   const calc = calculateProductSale(product, mode, input);
   assertStockAvailable(calc.quantityKg, remainingStock(cart, product));
   const old = cart.find(line => line.product.id === product.id && line.saleMode === mode);
+  if(old&&(old.unitPrice!==calc.unitPrice||(mode==="SACK"&&old.product.sack_kg!==product.sack_kg)))throw Error("Product pricing changed. Remove the existing cart line first.");
   const line: CartLine = {
     product,
     quantityKg: (old?.quantityKg || 0) + calc.quantityKg,

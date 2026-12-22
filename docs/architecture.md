@@ -80,3 +80,7 @@ Settings edits mutable business profile fields and retains locked template/curre
 ### Philippine currency policy
 
 PHP is the sole supported currency. It is assigned internally from BUSINESS_CURRENCY during onboarding; no currency selector or locked currency field is displayed in setup or Settings. Retain persisted currency metadata, validation, and immutable database constraints for compatibility. No conversion or changes to calculations are required.
+
+## Phase 8: release hardening, first pass
+
+Fresh-install recovery accepts a versioned backup before business creation, preserves the original business ID, and requires all operational tables to be empty. Existing businesses can restore only their own backups. Restore validation checks IDs, relationships, settings, dates and financial field types; it does not prove authenticity or reconcile every historical amount. Checkout rejects changed prices, sack sizes and disabled peso selling against the current catalog, rounds change to cents and avoids invoice timestamp collisions inside the serialized write. Existing invoice IDs and pricing formulas remain unchanged. CSV rejects unterminated quotes. Remaining risks: cumulative peso rounding, durable checkout idempotency, complete transaction isolation, direct cloud authentication, archival and category maintenance, large catalog performance, full UI contrast and modal verification. No release certification until local checks and physical-device regression pass.
