@@ -1,6 +1,8 @@
 import { createDefaultBusinessConfiguration } from "../business/configuration";
 
-export const SCHEMA_VERSION = 1;
+import { AGRIVET_TEMPLATE } from "../templates/registry";
+
+export const SCHEMA_VERSION = 2;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -45,6 +47,21 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
+  if (version === 1) {
+    await assertIntegrity(db);
+    await snapshot();
+    await db.execAsync("BEGIN IMMEDIATE");
+    try {
+      await migrateCategories(db);
+      await assertIntegrity(db);
+      await db.execAsync("PRAGMA user_version=2");
+      await db.execAsync("COMMIT");
+    } catch (error) {
+      try { await db.execAsync("ROLLBACK"); } catch { /* Preserve failure. */ }
+      throw error;
+    }
+    return;
+  }
   const existing = await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
   const names = new Set(existing.map(row => row.name));
   const legacy = TABLES.some(table => names.has(table));
@@ -130,6 +147,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
       const invalid = await db.getFirstAsync<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table} t LEFT JOIN business_profiles b ON b.id=t.business_id WHERE b.id IS NULL`);
       if (invalid?.count) throw new Error(`Unassigned records in ${table}.`);
     }
+    await migrateCategories(db);
     await assertIntegrity(db);
     await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
     await db.execAsync("COMMIT");
@@ -137,4 +155,16 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
     try { await db.execAsync("ROLLBACK"); } catch { /* Preserve original failure. */ }
     throw error;
   }
+}
+
+/** Additive migration; preserve existing product/category snapshots without rewriting them. */
+async function migrateCategories(db: MigrationDatabase) {
+  await db.execAsync("CREATE TABLE business_categories(id INTEGER PRIMARY KEY AUTOINCREMENT,business_id TEXT NOT NULL REFERENCES business_profiles(id),name TEXT NOT NULL COLLATE NOCASE CHECK(length(trim(name))>0),UNIQUE(business_id,name))");
+  const businesses = await db.getAllAsync<{id:string}>("SELECT id FROM business_profiles");
+  for (const business of businesses) {
+    for (const name of AGRIVET_TEMPLATE.defaultCategories) {
+      await db.runAsync("INSERT OR IGNORE INTO business_categories(business_id,name) VALUES(?,?)",[business.id,name]);
+    }
+  }
+  await db.execAsync("INSERT OR IGNORE INTO business_categories(business_id,name) SELECT DISTINCT business_id,category FROM products WHERE length(trim(category))>0");
 }

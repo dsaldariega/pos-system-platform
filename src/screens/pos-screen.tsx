@@ -36,12 +36,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
     sorts,
   } = p;
 
-  const categories = [
-    { label: "All products", value: "All" },
-    { label: "Cat Food", value: "Cat Food" },
-    { label: "Dog Food", value: "Dog Food" },
-    { label: "Chicken Feeds", value: "Chicken Feeds" },
-  ] as const;
+  const categories = [{ label: "All products", value: "All" }, ...p.categories.map(name => ({ label: name, value: name }))];
 
   const [cartExpanded, setCartExpanded] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);

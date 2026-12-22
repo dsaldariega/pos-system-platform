@@ -56,3 +56,7 @@ Source review confirms explicit ownership in operational SQL, a single-business 
 ## Validation
 
 Run npm run typecheck and npm test locally; npm run check additionally invokes Expo Doctor and an Android export. Physical-device validation is required before release.
+
+## Phase 3: template-driven AgriVet catalog
+
+The static registry describes the operational AgriVet template and reserves three coming-soon templates. Schema version 2 adds business_categories, populating defaults and preserving existing category labels without modifying sales or products. Product creation and category creation are business-scoped, serialized and audited. New products start with explicitly entered stock (default zero). Category labels are additive; rename/delete and product archival are deferred to avoid invalidating historical labels. Existing CSV imports still update matched products only, with categories validated against the business catalog. New-business creation and default category initialization for onboarding belong to Phase 4. Grid/List switching belongs to Phase 5. Existing calculation utilities are retained.

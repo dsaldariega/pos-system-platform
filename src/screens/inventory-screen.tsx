@@ -26,6 +26,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
     width,
     height,
     openManage,
+    openCreate,
     importCsv,
     exportCsv,
     money,
@@ -92,6 +93,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                 gap: 6,
               }}
             >
+              <Button label="+ Add product" compact onPress={openCreate} />
               <Button
                 label="↓ Import CSV"
                 compact

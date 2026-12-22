@@ -2,6 +2,7 @@ import { parseCsv } from "@/utils/csv";
 import { getDb } from "./database";
 import { assertActiveBusiness } from "./business-scope";
 import { serializeWrite } from "./write-queue";
+import { validateAgriVetProduct, type NewProduct } from "../templates/agrivet-product";
 import type { Product, CartLine, AuditEntry, Sale } from "@/types";
 
 const kg = (n: number) => n.toFixed(2) + " kg";
@@ -380,7 +381,7 @@ export async function importInventoryCsv(businessId: string, text: string) {
         categoryI >= 0 && r[categoryI]?.trim()
           ? r[categoryI].trim()
           : p.category;
-      if (!["Cat Food", "Dog Food", "Chicken Feeds"].includes(nextCategory))
+      if (!(await d.getFirstAsync<{ name: string }>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId, nextCategory])))
         throw Error("Unknown category on CSV row " + (rowIndex + 2) + ".");
       if (
         expiry !== null &&
@@ -558,4 +559,45 @@ export async function adjustStock(
     );
   }));
   return resultingStock;
+}
+
+/** Categories are business-scoped; existing labels are preserved for historical records. */
+export async function getCategories(businessId: string): Promise<string[]> {
+  const d = await getDb();
+  await assertActiveBusiness(d, businessId);
+  const rows = await d.getAllAsync<{name: string}>("SELECT name FROM business_categories WHERE business_id=? ORDER BY id", [businessId]);
+  return rows.map(row => row.name);
+}
+
+export async function createCategory(businessId: string, name: string): Promise<string> {
+  const value = name.trim();
+  if (!value || value.toLowerCase() === "all") throw Error("Enter a valid category name.");
+  const d = await getDb();
+  await assertActiveBusiness(d, businessId);
+  await serializeWrite(() => d.withTransactionAsync(async () => {
+    const existing = await d.getFirstAsync<{name: string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId,value]);
+    if (existing) throw Error("Category already exists.");
+    await d.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)", [businessId,value]);
+    await d.runAsync("INSERT INTO audit_logs(business_id,action_type,product_name,details) VALUES(?,?,?,?)", [businessId,"CATEGORY_CREATE",value,"Category created"]);
+  }));
+  return value;
+}
+
+export async function createProduct(businessId: string, product: NewProduct): Promise<number> {
+  validateAgriVetProduct(product);
+  const d = await getDb();
+  await assertActiveBusiness(d, businessId);
+  let id = 0;
+  await serializeWrite(() => d.withTransactionAsync(async () => {
+    const category = await d.getFirstAsync<{name:string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId,product.category.trim()]);
+    if (!category) throw Error("Select an existing category.");
+    const duplicate = await d.getFirstAsync<{id:number}>("SELECT id FROM products WHERE business_id=? AND (sku=? COLLATE NOCASE OR name=? COLLATE NOCASE)", [businessId,product.sku.trim(),product.name.trim()]);
+    if (duplicate) throw Error("A product with this SKU or name already exists.");
+    const result = await d.runAsync("INSERT INTO products(business_id,sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,allow_peso_sale,stock_qty,low_stock_threshold,image_uri,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+      businessId,product.sku.trim(),product.name.trim(),category.name,product.subcategory.trim(),product.price_per_kg,product.sack_kg,product.sack_price,product.allow_peso_sale,product.stock_qty,product.low_stock_threshold,product.image_uri,product.batch_number,product.expiry_date
+    ]);
+    id = result.lastInsertRowId;
+    await d.runAsync("INSERT INTO audit_logs(business_id,action_type,product_id,product_name,new_value,details) VALUES(?,?,?,?,?,?)", [businessId,"PRODUCT_CREATE",id,product.name.trim(),kg(product.stock_qty),"Product created"]);
+  }));
+  return id;
 }

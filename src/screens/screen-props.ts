@@ -60,6 +60,8 @@ export interface ScreenViewModel {
   invStatus: "ALL" | "OUT" | "LOW" | "HEALTHY";
   setInvStatus: Setter<"ALL" | "OUT" | "LOW" | "HEALTHY">;
   openManage: (product: Product) => void;
+  categories: string[];
+  openCreate: () => void;
   importCsv: () => Promise<void>;
   exportCsv: (kind: "inventory" | "audit" | "sales") => Promise<void>;
   sortProducts: typeof import("@/utils/sort").sortProducts;

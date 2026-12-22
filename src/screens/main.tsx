@@ -1,4 +1,5 @@
-import { LEGACY_BUSINESS_IDENTITY } from "@/platform/identity";
+import { getOperationalTemplate } from "@/templates/registry";
+import { ProductCreateModal } from "@/features/inventory/product-create-modal";
 import { formatMoney as money } from "@/utils/currency";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -26,6 +27,9 @@ import { sortProducts } from "@/utils/sort";
 import { usePosController } from "@/features/pos/use-pos-controller";
 import {
   getProducts,
+  getCategories,
+  createCategory,
+  createProduct,
   getAudits,
   getSales,
   getStats,
@@ -62,6 +66,9 @@ const sorts: { label: string; value: SortOption }[] = [
 export function MainScreen() {
   const { items, loading, refresh, business } = useApp();
   const businessId = business.profile.id;
+  const template = getOperationalTemplate(business.profile.templateId);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const {
     mode: themeMode,
     accent,
@@ -117,16 +124,18 @@ export function MainScreen() {
   const cols = isCompact ? 2 : width > 1240 ? 5 : width > 960 ? 4 : 3;
   const reload = async () => {
     await refresh();
-    const [s, sl, a, cs] = await Promise.all([
+    const [s, sl, a, cs, cats] = await Promise.all([
       getStats(businessId),
       getSales(businessId),
       getAudits(businessId),
       getCategorySales(businessId),
+      getCategories(businessId),
     ]);
     setStats(s);
     setSales(sl);
     setAudit(a);
     setCategorySales(cs);
+    setCategories(cats);
   };
   const {
     cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
@@ -378,6 +387,8 @@ export function MainScreen() {
     invStatus,
     setInvStatus,
     openManage,
+    categories,
+    openCreate: () => setCreateOpen(true),
     importCsv,
     exportCsv,
     sortProducts,
@@ -438,7 +449,7 @@ export function MainScreen() {
             maxWidth: 340,
           }}
         >
-          {LEGACY_BUSINESS_IDENTITY.name} works best in landscape orientation. Turn your device
+          {business.profile.name} works best in landscape orientation. Turn your device
           sideways to continue.
         </Text>
       </View>
@@ -763,7 +774,7 @@ export function MainScreen() {
                   textAlign: "center",
                 }}
               >
-                {LEGACY_BUSINESS_IDENTITY.shortName}
+                {business.profile.name}
               </Text>
             </View>
             {tabs.map((t) => (
@@ -929,7 +940,7 @@ export function MainScreen() {
                 {selected ? remaining(selected).toFixed(2) : "0"} kg
               </Text>
               <View style={{ flexDirection: "row", gap: 7 }}>
-                {(["KILO", "SACK", "PESO"] as const).map((m) => (
+                {template.saleModes.map((m) => (
                   <View key={m} style={{ flex: 1 }}>
                     <Button
                       label={
@@ -1561,6 +1572,10 @@ export function MainScreen() {
         </View>
       </Modal>
 
+      <ProductCreateModal visible={createOpen} categories={categories} onClose={() => setCreateOpen(false)}
+        onCreateCategory={async (name) => { const value = await createCategory(businessId,name); setCategories(await getCategories(businessId)); return value; }}
+        onSave={async (product) => { await createProduct(businessId,product); setCreateOpen(false); try { await reload(); notify("Product created.","success"); } catch { notify("Product saved; refresh failed. Reopen the app.","warning"); } }}
+      />
       {toast && (
         <ToastNotification
           message={toast.message}

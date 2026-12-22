@@ -1,4 +1,4 @@
-export type Category = "Cat Food" | "Dog Food" | "Chicken Feeds";
+export type Category = string;
 export type SortOption =
   | "name_asc"
   | "name_desc"
