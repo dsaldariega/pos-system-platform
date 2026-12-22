@@ -16,6 +16,7 @@ test("checkout atomically records sale, snapshots, cumulative stock and retry",a
  const {sqlite,db}=await fixture();try{
  const checkout=createUniversalCheckout(db);const first=await checkout(request);const second=await checkout(request);
  assert.equal(first.totalCentavos,25000);assert.equal(first.changeCentavos,5000);assert.equal(second.invoice,first.invoice);assert.equal(second.replayed,true);
+ await assert.rejects(checkout({...request,lines:[request.lines[0]]}),/different or unverifiable order/);
  assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products").get()?.stock_units,8000);
  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM universal_sales").get()?.n,1);
  assert.deepEqual(sqlite.prepare("SELECT balance_after FROM stock_movements ORDER BY id").all().map(r=>r.balance_after),[9000,8000]);
@@ -41,3 +42,5 @@ test("precision audit reports incompatible legacy values without changing them",
  assert.equal(exactScaled(19.95,100),1995);assert.throws(()=>exactScaled(1.23456,1000));
  }finally{sqlite.close();}
 });
+
+test("value selling requires explicit product eligibility",async()=>{const {sqlite,db}=await fixture();try{const checkout=createUniversalCheckout(db);const value={...request,lines:[{...request.lines[0],mode:"value" as const,inputUnits:10000}]};await assert.rejects(checkout(value),/disabled/);sqlite.exec("UPDATE universal_products SET allow_value_sale=1");const receipt=await checkout(value);assert.equal(receipt.totalCentavos,10000);assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products").get()?.stock_units,9200);}finally{sqlite.close();}});

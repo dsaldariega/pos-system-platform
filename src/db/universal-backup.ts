@@ -1,10 +1,10 @@
 import type {Row} from "./backup-format";
 import {sumCentavos} from "../domain/selling";
 export const UNIVERSAL_BACKUP_COLUMNS={
- universal_products:["business_id","id","sku","name","category","stock_unit","stock_units","low_stock_units","archived"],
+ universal_products:["business_id","id","sku","name","category","stock_unit","stock_units","low_stock_units","archived","subcategory","image_uri","batch_number","expiry_date","allow_value_sale"],
  selling_options:["business_id","product_id","id","label","stock_unit","stock_per_option","price_centavos","quantity_scale"],
  stock_movements:["id","business_id","product_id","stock_unit","kind","delta","balance_after","reference","created_at"],
- universal_sales:["business_id","id","request_id","invoice_no","total_centavos","tender_centavos","change_centavos","created_at"],
+ universal_sales:["business_id","id","request_id","invoice_no","total_centavos","tender_centavos","change_centavos","created_at","request_payload"],
  universal_sale_items:["business_id","sale_id","line_no","product_id","product_name","option_label","stock_unit","stock_units","price_centavos","line_total_centavos"]
 } as const;
 export type UniversalTable=keyof typeof UNIVERSAL_BACKUP_COLUMNS;
@@ -30,6 +30,7 @@ export function validateUniversalTables(value:unknown,businessId:string):Univers
  for(const p of tables.universal_products){
   const key=String(p.sku).toLowerCase();
   if(!integer(p.id,1)||products.has(Number(p.id))||!text(p.sku)||sku.has(key)||!text(p.name)||!text(p.category)||!unit(p.stock_unit)||!integer(p.stock_units)||!integer(p.low_stock_units)||![0,1].includes(Number(p.archived))||typeof p.archived!=="number")throw Error("Invalid universal product.");
+  if(typeof p.subcategory!=="string"||![p.image_uri,p.batch_number,p.expiry_date].every(v=>v===null||typeof v==="string")||![0,1].includes(Number(p.allow_value_sale))||typeof p.allow_value_sale!=="number")throw Error("Invalid universal product metadata.");
   products.set(Number(p.id),p);sku.add(key);
  }
  const productFor=(r:Row)=>{const p=products.get(Number(r.product_id));if(!integer(r.product_id,1)||!p||p.stock_unit!==r.stock_unit)throw Error("Universal product relationship mismatch.");return p;};
@@ -40,6 +41,7 @@ export function validateUniversalTables(value:unknown,businessId:string):Univers
  }
  for(const s of tables.universal_sales){
   if(!integer(s.id,1)||sales.has(Number(s.id))||!text(s.request_id)||requests.has(String(s.request_id))||!text(s.invoice_no)||invoices.has(String(s.invoice_no))||!integer(s.total_centavos,1)||!integer(s.tender_centavos)||!integer(s.change_centavos)||Number(s.tender_centavos)-Number(s.total_centavos)!==s.change_centavos||!text(s.created_at))throw Error("Invalid universal sale.");
+  if(s.request_payload!==null&&typeof s.request_payload!=="string")throw Error("Invalid checkout request payload.");
   sales.set(Number(s.id),s);requests.add(String(s.request_id));invoices.add(String(s.invoice_no));
  }
  for(const l of tables.universal_sale_items){

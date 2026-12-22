@@ -19,6 +19,6 @@ test("backup rejects ownership violations and non-reconciled stock",()=>{
 });
 test("universal backup requires sale line totals to match",()=>{
  const t=emptyUniversalTables();
- t.universal_sales.push({business_id:"b",id:1,request_id:"r",invoice_no:"UP-1",total_centavos:100,tender_centavos:100,change_centavos:0,created_at:"2026-12-23"});
+ t.universal_sales.push({business_id:"b",id:1,request_id:"r",invoice_no:"UP-1",total_centavos:100,tender_centavos:100,change_centavos:0,created_at:"2026-12-23",request_payload:null});
  assert.throws(()=>validateUniversalTables(t,"b"),/total mismatch/);
 });
