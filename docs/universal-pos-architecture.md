@@ -44,3 +44,6 @@ Added a staged canonical session with shared queue, product edit preserving inve
 
 ## Durable checkout recovery
 Schema v6 adds one pending checkout per business. The staged canonical screen saves the exact request before checkout and resolves it only after receipt confirmation. Reopening a session loads the pending request, and retries use the original ID. Explicit cancellation is permitted only if no matching committed sale exists. No operational activation yet; recovery/reset must reject or safely handle unresolved requests before Retail becomes selectable. Host must still provide a dedicated connection and unique request IDs.
+
+## Canonical reporting and stock controls
+Staged Retail inventory now uses the common DataTable and stock adjustment dialog. Reports aggregate legacy and canonical sales without modifying source history; current stock movement activity uses canonical ledger records. Reports use local-day boundaries from UTC SQLite timestamps. Legacy non-sale activity, report CSV exports, and recovery/reset routing are not yet integrated. Retail remains gated.
