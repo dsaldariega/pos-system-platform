@@ -1,3 +1,4 @@
+import {createPendingCheckoutSchema} from "./pending-checkout";
 import {addEngineSelection} from "./engine-selection";
 import {addCutoverMetadata} from "./cutover-schema";
 import {createUniversalSchema} from "./universal-schema";
@@ -5,7 +6,7 @@ import { createDefaultBusinessConfiguration } from "../business/configuration";
 
 import { AGRIVET_TEMPLATE } from "../templates/registry";
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -50,7 +51,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
-  if (version === 1 || version === 2 || version === 3 || version === 4) {
+  if (version === 1 || version === 2 || version === 3 || version === 4 || version === 5) {
     await assertIntegrity(db);
     await snapshot();
     await db.execAsync("BEGIN IMMEDIATE");
@@ -59,6 +60,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
       if(version<3)await createUniversalSchema(db);
       await addCutoverMetadata(db);
       await addEngineSelection(db);
+    await createPendingCheckoutSchema(db);
       await assertIntegrity(db);
       await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
       await db.execAsync("COMMIT");
@@ -157,6 +159,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
     await createUniversalSchema(db);
     await addCutoverMetadata(db);
     await addEngineSelection(db);
+    await createPendingCheckoutSchema(db);
     await assertIntegrity(db);
     await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
     await db.execAsync("COMMIT");

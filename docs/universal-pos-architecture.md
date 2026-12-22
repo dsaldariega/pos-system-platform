@@ -41,3 +41,6 @@ Added engine-gated canonical product creation with selling options, transactiona
 
 ## Operational UI increment
 Added a staged canonical session with shared queue, product edit preserving inventory and historical snapshots, Retail product dialog, and combined POS/inventory screen with grid/list, search, selling-option selection, payment and retry. Host must supply a dedicated connection and durable request ID lifecycle. The screen is not routed from production onboarding; activation still requires recovery/reset, durable pending request storage, adjustments UI, report/dashboard integration, template routing and device testing. A pending request freezes cart changes until confirmed; durable recovery across process death is not implemented. Existing AgriVet screens remain unchanged.
+
+## Durable checkout recovery
+Schema v6 adds one pending checkout per business. The staged canonical screen saves the exact request before checkout and resolves it only after receipt confirmation. Reopening a session loads the pending request, and retries use the original ID. Explicit cancellation is permitted only if no matching committed sale exists. No operational activation yet; recovery/reset must reject or safely handle unresolved requests before Retail becomes selectable. Host must still provide a dedicated connection and unique request IDs.
