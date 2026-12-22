@@ -15,6 +15,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   const [mode, setSaleMode] = useState<SaleMode>("KILO");
   const [tender, setTender] = useState("0");
   const checkoutLock = useRef(false);
+  const refreshBlocked=useRef(false);
   const cartRef = useRef<CartLine[]>([]);
   function replaceCart(next: CartLine[]) {
     cartRef.current = next;
@@ -33,6 +34,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
 
   function selectProduct(product: Product) {
+    if(refreshBlocked.current){notify("Reopen the app to refresh saved stock before selling.","warning");return;}
     setSelected(product); setQty("0"); setSaleMode("KILO");
   }
   function addLine() {
@@ -59,7 +61,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     if (!checkoutLock.current) setCheckoutOpen(false);
   }
   async function submitCheckout(): Promise<void> {
-    if (checkoutLock.current) return;
+    if (checkoutLock.current||refreshBlocked.current) return;
     checkoutLock.current = true;
     setCheckoutSubmitting(true);
     try {
@@ -73,6 +75,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
         await reload();
         notify("Sale " + result.invoice + " completed and stock deducted.", "success");
       } catch {
+        refreshBlocked.current=true;
         notify("Sale " + result.invoice + " saved, but refresh failed. Reopen the app before selling again.", "warning");
       }
     } finally {

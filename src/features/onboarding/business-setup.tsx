@@ -1,3 +1,4 @@
+import {demoCatalog} from "@/templates/demo-catalog";
 import * as DocumentPicker from "expo-document-picker";
 import {restoreBackup} from "@/db/backup-repository";
 import {validateBackup,type Backup} from "@/db/backup-format";
@@ -51,6 +52,10 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     if(!FileSystem.documentDirectory)throw Error("App storage unavailable.");
     const target=FileSystem.documentDirectory+"business-logo-"+Date.now()+".jpg";
     await FileSystem.copyAsync({from:result.assets[0].uri,to:target});setLogo(target);
+  }
+  async function submitDemo(){
+    if(!confirmed)throw Error("Confirm the template first.");
+    await createBusiness({profile:{id:"demo-"+Date.now(),name:"DEMO — AgriVet",logoUri:null,address:null,contact:null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},demoCatalog());onComplete();
   }
   async function submit(){
     if(!name.trim()||!confirmed)throw Error("Enter a business name and confirm your template.");
@@ -114,6 +119,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>
           {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
           <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></>:null}</View>
+          <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Try a sample business</Text><Text style={{color:C.muted}}>Creates a clearly marked DEMO business with 30 sample products. Only available before creating a real business. Reset to return to setup.</Text><Button label="Generate demo business" secondary disabled={busy||!!recovery||!confirmed} onPress={()=>void perform(submitDemo)}/></View>
           <Button label={busy?"Working…":"Create business & open POS"} disabled={busy||!!recovery||!name.trim()||!confirmed} onPress={()=>void perform(submit)}/>
         </View>
       </View>

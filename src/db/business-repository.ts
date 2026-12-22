@@ -70,6 +70,7 @@ export async function savePosLayout(businessId:string,layout:PosLayoutId){
 
 export async function updateBusinessProfile(id:string,fields:{name:string;address:string|null;contact:string|null;logoUri:string|null}){
  if(!fields.name.trim())throw Error("Business name is required.");
+ if(id.startsWith("demo-")&&!fields.name.trim().startsWith("DEMO"))throw Error("Demo business names must start with DEMO.");
  const db=await getDb();await assertActiveBusiness(db,id);
  await serializeWrite(async()=>{await db.runAsync("UPDATE business_profiles SET name=?,address=?,contact=?,logo_uri=? WHERE id=?",[fields.name.trim(),fields.address,fields.contact,fields.logoUri,id]);});
 }

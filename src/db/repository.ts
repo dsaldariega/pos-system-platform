@@ -133,7 +133,7 @@ export async function saveProduct(businessId: string, p: Product) {
 
 export async function completeSale(businessId: string, lines: CartLine[], tender: number) {
   if (!lines.length) throw Error("Order is empty.");
-  const total = Number(lines.reduce((a, l) => a + l.lineTotal, 0).toFixed(2));
+  const total = lines.reduce((a,l)=>a+Math.round(l.lineTotal*100),0)/100;
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(tender))
     throw Error("Order total and tender must be valid amounts.");
   const amountTendered = Number(tender.toFixed(2));

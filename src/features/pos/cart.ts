@@ -6,7 +6,7 @@ export function remainingStock(cart: readonly CartLine[], product: Product): num
   return product.stock_qty - cart.filter(line => line.product.id === product.id).reduce((sum, line) => sum + line.quantityKg, 0);
 }
 export function cartTotal(cart: readonly CartLine[]): number {
-  return cart.reduce((sum, line) => sum + line.lineTotal, 0);
+  return cart.reduce((sum, line) => sum + Math.round(line.lineTotal*100), 0)/100;
 }
 export function calculateProductSale(product: Product, mode: SaleMode, input: number) {
   return calculateSale(input, mode, product.price_per_kg, product.sack_kg, product.sack_price);
@@ -27,7 +27,7 @@ export function addCartLine(cart: readonly CartLine[], product: Product, mode: S
     product,
     quantityKg: (old?.quantityKg || 0) + calc.quantityKg,
     unitPrice: calc.unitPrice,
-    lineTotal: (old?.lineTotal || 0) + calc.lineTotal,
+    lineTotal: (Math.round((old?.lineTotal || 0)*100)+Math.round(calc.lineTotal*100))/100,
     saleMode: mode,
   };
   return old ? cart.map(candidate => matchesCartLine(candidate, line) ? line : candidate) : [...cart, line];

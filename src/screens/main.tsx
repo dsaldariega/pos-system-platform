@@ -529,6 +529,7 @@ export function MainScreen() {
           }}
         >
           <View style={{ flex: 1, gap: 2 }}>
+            {businessId.startsWith("demo-")?<Text style={{color:C.warning,fontSize:12,fontWeight:"900"}}>DEMO — sample data only</Text>:null}
             {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize:11,fontWeight:"700"}}>{business.profile.name}</Text>:null}
             <Text numberOfLines={1}
               style={{
