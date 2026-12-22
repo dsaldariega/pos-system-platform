@@ -1,0 +1,72 @@
+import React,{useEffect,useRef,useState} from "react";
+import {Modal,ScrollView,Text,View,Image} from "react-native";
+import * as FS from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import * as Picker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
+import {Button,Input} from "@/components/ui";
+import {useTheme} from "@/context/theme";
+import type {BusinessProfile} from "@/business/types";
+import {updateBusinessProfile} from "@/db/business-repository";
+import {exportBackup,restoreBackup} from "@/db/backup-repository";
+import {validateBackup,type Backup} from "@/db/backup-format";
+export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved,onRestored}:{visible:boolean;profile:BusinessProfile;canRestore:boolean;onClose:()=>void;onProfileSaved:()=>Promise<void>;onRestored:()=>void}){
+ const {colors:C}=useTheme();
+ const [name,setName]=useState(profile.name),[address,setAddress]=useState(profile.address??""),[contact,setContact]=useState(profile.contact??""),[logo,setLogo]=useState(profile.logoUri);
+ const [backup,setBackup]=useState<Backup|null>(null),[confirm,setConfirm]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
+ const lock=useRef(false);
+ useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");}},[visible]);
+ async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
+ const close=()=>{if(!lock.current)onClose();};
+ async function saveFile(b:Backup,recovery=false){
+  const base=FS.documentDirectory;if(!base)throw Error("Local storage unavailable.");
+  const uri=base+"unipos-"+(recovery?"recovery-":"backup-")+Date.now()+".json";
+  await FS.writeAsStringAsync(uri,JSON.stringify(b));return uri;
+ }
+ async function chooseLogo(){
+  if(!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted)throw Error("Photo permission required.");
+  const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],quality:0.75});if(result.canceled)return;
+  if(!FS.documentDirectory)throw Error("Local storage unavailable.");
+  const uri=FS.documentDirectory+"business-logo-"+Date.now()+".jpg";await FS.copyAsync({from:result.assets[0].uri,to:uri});setLogo(uri);
+ }
+ async function pick(){
+  setBackup(null);setConfirm("");
+  const result=await Picker.getDocumentAsync({type:"application/json",copyToCacheDirectory:true});if(result.canceled)return;
+  if((result.assets[0].size??0)>50_000_000)throw Error("Backup exceeds 50 MB.");
+  const text=await FS.readAsStringAsync(result.assets[0].uri);if(text.length>50_000_000)throw Error("Backup exceeds 50 MB.");
+  const b=validateBackup(JSON.parse(text));if(b.tables.business_profiles[0].id!==profile.id)throw Error("Backup belongs to another business.");
+  setBackup(b);
+ }
+ async function restore(){
+  if(!backup||confirm!=="RESTORE"||!canRestore)throw Error("Clear the current order before restoring.");
+  const recovery=await saveFile(await exportBackup(),true);
+  await restoreBackup(backup,profile.id);
+  setBackup(null);setConfirm("");setMessage("Restored. Recovery copy: "+recovery);onRestored();
+ }
+ return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0007",padding:16}}>
+ <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:700,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:12}}>
+ <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business settings</Text>
+ <Text style={{color:C.muted}}>Business template: AgriVet & Feed Supply (locked)</Text>
+ <Text style={{color:C.text}}>Business name</Text><Input value={name} onChangeText={setName}/>
+ <Text style={{color:C.text}}>Address</Text><Input value={address} onChangeText={setAddress}/>
+ <Text style={{color:C.text}}>Contact</Text><Input value={contact} onChangeText={setContact}/>
+ <View style={{flexDirection:"row",alignItems:"center",gap:8}}>{logo?<Image source={{uri:logo}} style={{width:48,height:48}} resizeMode="contain"/>:null}<Button label="Choose logo" secondary disabled={busy} onPress={()=>void run(chooseLogo)}/><Button label="Remove logo" secondary disabled={busy||!logo} onPress={()=>setLogo(null)}/></View>
+ <Button label="Save business details" disabled={busy||!name.trim()} onPress={()=>void run(async()=>{await updateBusinessProfile(profile.id,{name,address:address.trim()||null,contact:contact.trim()||null,logoUri:logo});await onProfileSaved();setMessage("Business details saved.");})}/>
+ <View style={{height:1,backgroundColor:C.border}}/>
+ <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
+ <Text style={{color:C.muted}}>Export a complete JSON backup with products, sales, activity, settings and images. Save it locally or choose a cloud storage app from your device's share sheet. Direct cloud synchronization is not connected.</Text>
+ <Button label="Export / share backup" disabled={busy} onPress={()=>void run(async()=>{const b=await exportBackup();const uri=await saveFile(b);if(await Sharing.isAvailableAsync())await Sharing.shareAsync(uri,{mimeType:"application/json"});setMessage("Backup saved: "+uri);})}/>
+ <Button label="Select backup to restore" secondary disabled={busy||!canRestore} onPress={()=>void run(pick)}/>
+ {!canRestore?<Text style={{color:C.warning}}>Clear the current order before restoring.</Text>:null}
+ {backup?<View style={{padding:12,gap:8,borderWidth:1,borderColor:C.warning,borderRadius:C.radiusCard}}>
+ <Text style={{color:C.text,fontWeight:"800"}}>{String(backup.tables.business_profiles[0].name)} · {backup.createdAt}</Text>
+ <Text style={{color:C.muted}}>{backup.tables.products.length} products · {backup.tables.sales.length} sales · {backup.tables.audit_logs.length} activity records</Text>
+ <Text style={{color:C.warning}}>This replaces the current business records. A local recovery copy is created first. Type RESTORE to confirm.</Text>
+ <Input value={confirm} onChangeText={setConfirm} placeholder="RESTORE"/>
+ <Button label="Restore backup" disabled={busy||!canRestore||confirm!=="RESTORE"} onPress={()=>void run(restore)}/>
+ <Button label="Cancel restore" secondary disabled={busy} onPress={()=>setBackup(null)}/>
+ </View>:null}
+ {message?<Text accessibilityLiveRegion="polite" style={{color:C.text}}>{message}</Text>:null}
+ <Button label={busy?"Working…":"Close"} secondary disabled={busy} onPress={close}/>
+ </ScrollView></View></Modal>;
+}

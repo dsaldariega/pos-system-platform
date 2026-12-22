@@ -4,8 +4,8 @@
     "slug": "agrivet-pos",
     "scheme": "agrivetpos",
     "version": "1.0.0",
-    "orientation": "default",
-    "userInterfaceStyle": "light",
+    "orientation": "landscape",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dsaldariega.agrivetpos"

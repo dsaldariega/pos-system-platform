@@ -1,0 +1,122 @@
+import * as DocumentPicker from "expo-document-picker";
+import {restoreBackup} from "@/db/backup-repository";
+import {validateBackup,type Backup} from "@/db/backup-format";
+import React,{useRef,useState} from "react";
+import { Image, ScrollView, Text, View, Pressable, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import { Button,Input } from "@/components/ui";
+import { useTheme,createTheme,type ThemeAccent,type ThemeMode } from "@/context/theme";
+import { BUSINESS_CURRENCY } from "@/utils/currency";
+import { TEMPLATE_REGISTRY } from "@/templates/registry";
+import { createBusiness } from "@/db/business-repository";
+import { pickCatalog,shareCatalogTemplate } from "@/features/inventory/catalog-file";
+
+export function BusinessSetup({onComplete}:{onComplete:()=>void}){
+  const {colors:C}=useTheme();
+  const {width}=useWindowDimensions();
+  const [name,setName]=useState("");
+  const [address,setAddress]=useState("");
+  const [contact,setContact]=useState("");
+  const [logo,setLogo]=useState<string|null>(null);
+  const [mode,setMode]=useState<ThemeMode>("light");
+  const [accent,setAccent]=useState<ThemeAccent>("forest");
+  const [confirmed,setConfirmed]=useState(false);
+  const [catalog,setCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
+  const [recovery,setRecovery]=useState<Backup|null>(null);
+  const [recoveryConfirm,setRecoveryConfirm]=useState("");
+  async function selectRecovery(){
+    setRecovery(null);setRecoveryConfirm("");
+    const result=await DocumentPicker.getDocumentAsync({type:"application/json",copyToCacheDirectory:true});if(result.canceled)return;
+    if((result.assets[0].size??0)>50_000_000)throw Error("Backup exceeds 50 MB.");
+    const text=await FileSystem.readAsStringAsync(result.assets[0].uri);if(text.length>50_000_000)throw Error("Backup exceeds 50 MB.");
+    setRecovery(validateBackup(JSON.parse(text)));
+  }
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const preview=createTheme(mode,accent);
+  async function perform(action:()=>Promise<void>){
+    if(lock.current)return;
+    lock.current=true;setBusy(true);setError("");
+    try{await action();}catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function chooseLogo(){
+    const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if(!permission.granted)throw Error("Photo permission is required.");
+    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"],allowsEditing:true,quality:0.75});
+    if(result.canceled)return;
+    if(!FileSystem.documentDirectory)throw Error("App storage unavailable.");
+    const target=FileSystem.documentDirectory+"business-logo-"+Date.now()+".jpg";
+    await FileSystem.copyAsync({from:result.assets[0].uri,to:target});setLogo(target);
+  }
+  async function submit(){
+    if(!name.trim()||!confirmed)throw Error("Enter a business name and confirm your template.");
+    await createBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},catalog?.products??[]);
+    onComplete();
+  }
+  const heading=(label:string)=><Text style={{fontWeight:"900",fontSize:16,color:C.text}}>{label}</Text>;
+  const panel={backgroundColor:C.white,borderColor:C.border,borderWidth:1,borderRadius:C.radiusCard,padding:14,gap:10};
+  return <SafeAreaView style={{flex:1,backgroundColor:C.bg}}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:12}}>
+      <Text style={{fontSize:24,fontWeight:"900",color:C.text}}>UniPOS System Platform</Text>
+      <Text style={{color:C.muted}}>Set up your business. Everything is stored on this device.</Text>
+      <View style={{flexDirection:width>=800?"row":"column",gap:12,alignItems:"stretch"}}>
+        <View style={{flex:1,minWidth:0,gap:12}}>
+          <View style={panel}>
+            {heading("Business details")}
+            <Text style={{color:C.text}}>Business name *</Text><Input value={name} onChangeText={setName} placeholder="Your business name"/>
+            <Text style={{color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
+            <Text style={{color:C.text}}>Contact (optional)</Text><Input value={contact} onChangeText={setContact}/>
+            <View style={{flexDirection:"row",gap:8,alignItems:"center"}}>
+              {logo?<Image source={{uri:logo}} style={{width:56,height:56,borderRadius:8}} resizeMode="contain"/>:null}
+              <Button label="Choose logo" secondary disabled={busy} onPress={()=>void perform(chooseLogo)}/>
+              {logo?<Button label="Remove" secondary disabled={busy} onPress={()=>setLogo(null)}/>:null}
+            </View>
+          </View>
+          <View style={panel}>
+            {heading("Business template")}
+            {TEMPLATE_REGISTRY.map(t=><View key={t.id} style={{padding:10,borderWidth:1,borderColor:t.status==="available"?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.status==="available"?C.pale:C.surfaceAlt}}>
+              <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.status==="available"?"Selected":"Coming soon"}</Text>
+              <Text style={{color:C.muted,fontSize:12}}>{t.description}</Text>
+            </View>)}
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{paddingVertical:10}}>
+              <Text style={{color:C.text}}>{confirmed?"☑":"☐"} I understand that the business template cannot be changed.</Text>
+            </Pressable>
+          </View>
+        </View>
+        <View style={{flex:1,minWidth:0,gap:12}}>
+          <View style={panel}>
+            {heading("Appearance")}
+            <View style={{flexDirection:"row",gap:6}}>{(["light","dark"] as const).map(v=><View key={v} style={{flex:1}}><Button compact label={v==="light"?"Light":"Dark"} secondary={mode!==v} onPress={()=>setMode(v)}/></View>)}</View>
+            <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{(["forest","ocean","terracotta","plum"] as const).map(v=><Button key={v} compact label={v} secondary={accent!==v} onPress={()=>setAccent(v)}/>)}</View>
+            <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:10,padding:12,gap:8}}>
+              <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:6,flexDirection:"row",gap:8,alignItems:"center"}}>
+                {logo?<Image source={{uri:logo}} style={{width:32,height:32}} resizeMode="contain"/>:null}
+                <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{name.trim()||"Your business"}</Text>
+              </View>
+              <Text style={{color:preview.text}}>Product Grid</Text>
+              <Text style={{color:preview.muted}}>Compact List and full color customization are coming in the next phase.</Text>
+            </View>
+          </View>
+          <View style={panel}>
+            {heading("Product catalog (optional)")}
+            <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
+            <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(shareCatalogTemplate)}/>
+            <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);})}/>
+            {catalog?<View style={{gap:6}}><Text style={{color:C.success,fontWeight:"800"}}>{catalog.name} · {catalog.products.length} products validated</Text>
+              {catalog.products.slice(0,5).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg</Text>)}
+              {catalog.products.length>5?<Text style={{color:C.muted}}>and {catalog.products.length-5} more</Text>:null}
+              <Button label="Remove CSV" secondary disabled={busy} onPress={()=>setCatalog(null)}/>
+            </View>:null}
+          </View>
+          {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
+          <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></>:null}</View>
+          <Button label={busy?"Working…":"Create business & open POS"} disabled={busy||!!recovery||!name.trim()||!confirmed} onPress={()=>void perform(submit)}/>
+        </View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
+}

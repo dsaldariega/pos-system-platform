@@ -26,6 +26,9 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
     width,
     height,
     openManage,
+    openCreate,
+    bulkCreate,
+    downloadCatalogTemplate,
     importCsv,
     exportCsv,
     money,
@@ -88,26 +91,23 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
                 alignItems: "center",
                 gap: 6,
               }}
             >
-              <Button
-                label="↓ Import CSV"
-                compact
-                tone="import"
-                onPress={importCsv}
-              />
-              <Button
-                label="↑ Export CSV"
-                compact
-                tone="export"
-                onPress={() => exportCsv("inventory")}
-              />
+              <Button label="+ Add product" compact onPress={openCreate} />
+              <FilterDropdown label="Import / Export" value="Choose action" options={[
+                {label:"Download product template",value:"template"},
+                {label:"Bulk add new products",value:"create"},
+                {label:"Update existing products",value:"update"},
+                {label:"Export inventory",value:"export"},
+              ]} onSelect={v=>{if(v==="template")void downloadCatalogTemplate();else if(v==="create")void bulkCreate();else if(v==="update")void importCsv();else if(v==="export")void exportCsv("inventory");}}/>
             </View>
           </>
         }
       >
+        {!items.length?<View style={{padding:12,gap:6}}><Text style={{color:C.muted}}>Start by adding a product or downloading the CSV template from Import / Export.</Text></View>:null}
         <ScrollView style={{ flex: 1 }} nestedScrollEnabled>
           <DataTable
             rows={sortProducts(

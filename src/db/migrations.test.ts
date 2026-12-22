@@ -1,0 +1,140 @@
+import { DatabaseSync } from "node:sqlite";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { migrateDatabase, LEGACY_BUSINESS_ID, SCHEMA_VERSION, type MigrationDatabase } from "./migrations";
+
+function fixture() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  const db: MigrationDatabase = {
+    async execAsync(sql) { sqlite.exec(sql); },
+    async getAllAsync<T>(sql: string) { return sqlite.prepare(sql).all() as unknown as T[]; },
+    async getFirstAsync<T>(sql: string) { return (sqlite.prepare(sql).get() ?? null) as T | null; },
+    async runAsync(sql, params) { return sqlite.prepare(sql).run(...params); },
+  };
+  return { sqlite, db };
+}
+function legacy(sqlite: DatabaseSync) {
+  sqlite.exec(`
+    CREATE TABLE products(id INTEGER PRIMARY KEY AUTOINCREMENT,sku TEXT UNIQUE NOT NULL,name TEXT NOT NULL,category TEXT NOT NULL,subcategory TEXT NOT NULL,price_per_kg REAL NOT NULL CHECK(price_per_kg>=0),stock_qty REAL NOT NULL DEFAULT 0 CHECK(stock_qty>=0),low_stock_threshold REAL NOT NULL DEFAULT 10,image_uri TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE sales(id INTEGER PRIMARY KEY AUTOINCREMENT,invoice_no TEXT UNIQUE NOT NULL,subtotal REAL NOT NULL,total_amount REAL NOT NULL,amount_tendered REAL NOT NULL,change_amount REAL NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL REFERENCES sales(id),product_id INTEGER NOT NULL REFERENCES products(id),product_name TEXT NOT NULL,sale_mode TEXT NOT NULL,quantity_kg REAL NOT NULL,unit_price REAL NOT NULL,line_total REAL NOT NULL);
+    CREATE TABLE audit_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp TEXT DEFAULT CURRENT_TIMESTAMP,action_type TEXT NOT NULL,product_id INTEGER,product_name TEXT NOT NULL,reference_no TEXT,old_value TEXT,new_value TEXT,delta_display TEXT,details TEXT NOT NULL);
+    INSERT INTO products(id,sku,name,category,subcategory,price_per_kg,stock_qty,image_uri) VALUES(7,'A','Feed','Cat Food','Adult',130,12.5,'file:///legacy/photo.jpg');
+    INSERT INTO sales(id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(11,'AV-1',130,130,150,20);
+    INSERT INTO sale_items(id,sale_id,product_id,product_name,sale_mode,quantity_kg,unit_price,line_total) VALUES(17,11,7,'Feed','KILO',1,130,130);
+    INSERT INTO audit_logs(id,action_type,product_id,product_name,reference_no,details) VALUES(19,'SALE',7,'Feed','AV-1','Legacy record');
+  `);
+}
+
+test("fresh database is empty, unconfigured, versioned and not reseeded", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    const noSnapshot = async () => { throw new Error("Unexpected snapshot"); };
+    await migrateDatabase(db, noSnapshot);
+    await migrateDatabase(db, noSnapshot);
+    for (const table of ["products","sales","sale_items","audit_logs","business_profiles","business_settings","business_categories"]) {
+      assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 0);
+    }
+    assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, SCHEMA_VERSION);
+    assert.throws(() => sqlite.exec("INSERT INTO sales(invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('x',1,1,1,0)"), /Business profile required/);
+  } finally { sqlite.close(); }
+});
+
+test("legacy migration preserves records, values and references; remains idempotent", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    legacy(sqlite);
+    let snapshots = 0;
+    await migrateDatabase(db, async () => { snapshots++; assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, 0); });
+    await migrateDatabase(db, async () => { snapshots++; });
+    assert.equal(snapshots, 1);
+    const product = sqlite.prepare("SELECT * FROM products WHERE id=7").get()!;
+    assert.equal(product.stock_qty, 12.5);
+    assert.equal(product.price_per_kg, 130);
+    assert.equal(product.image_uri, "file:///legacy/photo.jpg");
+    assert.equal(product.sack_price, 6500);
+    const sale = sqlite.prepare("SELECT * FROM sales WHERE id=11").get()!;
+    assert.equal(sale.invoice_no, "AV-1");
+    assert.equal(sale.total_amount, 130);
+    const item = sqlite.prepare("SELECT * FROM sale_items WHERE id=17").get()!;
+    assert.equal(item.sale_id, 11);
+    assert.equal(item.product_id, 7);
+    assert.equal(item.line_total, 130);
+    assert.equal(sqlite.prepare("SELECT details FROM audit_logs WHERE id=19").get()?.details, "Legacy record");
+    for (const table of ["products","sales","sale_items","audit_logs"]) {
+      assert.equal(sqlite.prepare(`SELECT business_id FROM ${table}`).get()?.business_id, LEGACY_BUSINESS_ID);
+    }
+    assert.equal(sqlite.prepare("SELECT template_id FROM business_profiles").get()?.template_id, "agrivet");
+    assert.equal(sqlite.prepare("SELECT layout_id FROM business_settings").get()?.layout_id, "product-grid");
+    assert.throws(() => sqlite.exec("UPDATE business_profiles SET currency='USD'"), /immutable|CHECK constraint/);
+    // Existing repository INSERTs remain compatible until Phase 2C.
+    sqlite.exec("INSERT INTO sales(invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('AV-2',1,1,1,0)");
+    assert.equal(sqlite.prepare("SELECT business_id FROM sales WHERE invoice_no='AV-2'").get()?.business_id, LEGACY_BUSINESS_ID);
+    assert.equal(sqlite.prepare("PRAGMA foreign_key_check").all().length, 0);
+  } finally { sqlite.close(); }
+});
+
+test("existing independent sack price, including zero, is preserved", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    legacy(sqlite);
+    sqlite.exec("ALTER TABLE products ADD COLUMN sack_kg REAL NOT NULL DEFAULT 20; ALTER TABLE products ADD COLUMN sack_price REAL NOT NULL DEFAULT 0;");
+    await migrateDatabase(db, async () => {});
+    assert.equal(sqlite.prepare("SELECT sack_price FROM products").get()?.sack_price, 0);
+    assert.equal(sqlite.prepare("SELECT sack_kg FROM products").get()?.sack_kg, 20);
+  } finally { sqlite.close(); }
+});
+
+test("snapshot failure leaves legacy database untouched", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    legacy(sqlite);
+    await assert.rejects(migrateDatabase(db, async () => { throw new Error("No disk space"); }), /No disk space/);
+    assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, 0);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM products").get()?.n, 1);
+    assert.equal(sqlite.prepare("SELECT name FROM sqlite_master WHERE name='business_profiles'").get(), undefined);
+  } finally { sqlite.close(); }
+});
+
+test("schema failure rolls back all changes and permits retry", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    legacy(sqlite);
+    const failing: MigrationDatabase = { ...db, async execAsync(sql) {
+      if (sql.includes("CREATE TABLE business_profiles")) throw new Error("Injected migration failure");
+      await db.execAsync(sql);
+    }};
+    await assert.rejects(migrateDatabase(failing, async () => {}), /Injected migration failure/);
+    assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, 0);
+    assert.equal(sqlite.prepare("PRAGMA table_info(products)").all().some(c => c.name === "sack_price"), false);
+    await migrateDatabase(db, async () => {});
+    assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version, SCHEMA_VERSION);
+  } finally { sqlite.close(); }
+});
+
+test("ownership triggers reject cross-business sale items and ownership changes", async () => {
+  const { sqlite, db } = fixture();
+  try {
+    legacy(sqlite);
+    await migrateDatabase(db, async () => {});
+    sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('other','Other','agrivet','PHP')");
+    sqlite.exec("INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('other','OTHER-1',1,1,1,0)");
+    const saleId = sqlite.prepare("SELECT id FROM sales WHERE invoice_no='OTHER-1'").get()?.id;
+    assert.throws(() => sqlite.prepare("INSERT INTO sale_items(business_id,sale_id,product_id,product_name,sale_mode,quantity_kg,unit_price,line_total) VALUES('other',?,7,'Feed','KILO',1,1,1)").run(saleId as number), /business mismatch/);
+    assert.throws(() => sqlite.exec("UPDATE products SET business_id='other' WHERE id=7"), /ownership cannot change/);
+  } finally { sqlite.close(); }
+});
+
+test("version 1 upgrade adds categories without rewriting existing products",async()=>{
+ const {sqlite,db}=fixture();
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE business_categories; PRAGMA user_version=1; UPDATE products SET category='Custom feed' WHERE id=7");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
+  assert.equal(snapshots,1);
+  assert.equal(sqlite.prepare("SELECT category FROM products WHERE id=7").get()?.category,"Custom feed");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM business_categories WHERE name='Custom feed'").get()?.n,1);
+  assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+ }finally{sqlite.close();}
+});

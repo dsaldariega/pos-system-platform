@@ -80,7 +80,7 @@ export function SalesHistoryTable({
       actions={
         <>
           <Button
-            label="View Full Audit Log"
+            label="View activity"
             compact
             secondary
             onPress={onViewAudit}

@@ -1,4 +1,7 @@
-import { LEGACY_BUSINESS_IDENTITY } from "@/platform/identity";
+import { getOperationalTemplate } from "@/templates/registry";
+import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-file";
+import { importNewCatalog } from "@/db/catalog-repository";
+import { ProductCreateModal } from "@/features/inventory/product-create-modal";
 import { formatMoney as money } from "@/utils/currency";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -19,17 +22,24 @@ import * as Sharing from "expo-sharing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { useApp } from "@/context/provider";
-import type { Product, CartLine, SortOption, Category } from "@/types";
+import type { Product, SortOption, Category } from "@/types";
 import { useTheme } from "@/context/theme";
-import type { ThemeAccent } from "@/context/theme";
+import type { AppearanceConfiguration } from "@/theme/types";
+import type { PosLayoutId } from "@/layouts/types";
+import { saveAppearance,savePosLayout } from "@/db/business-repository";
+import { SettingsModal } from "@/features/settings/settings-modal";
+import { AppearanceModal } from "@/features/appearance/appearance-modal";
 import { sortProducts } from "@/utils/sort";
-import { calculateSale, assertStockAvailable } from "@/utils/sales";
+import { usePosController } from "@/features/pos/use-pos-controller";
 import {
+  getProducts,
+  getCategories,
+  createCategory,
+  createProduct,
   getAudits,
   getSales,
   getStats,
   getCategorySales,
-  completeSale,
   saveProduct,
   importInventoryCsv,
   adjustStock,
@@ -41,14 +51,14 @@ import { InventoryScreen } from "@/screens/inventory-screen";
 import { ReportsScreen } from "@/screens/reports-screen";
 import { AuditScreen } from "@/screens/audit-screen";
 import type { ScreenViewModel } from "@/screens/screen-props";
-type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Audit";
-const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Audit"];
+type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Activity";
+const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Activity"];
 const tabIcons: Record<Tab, string> = {
   POS: "▣",
   Dashboard: "▦",
   Inventory: "⬡",
   Reports: "▥",
-  Audit: "☷",
+  Activity: "☷",
 };
 const sorts: { label: string; value: SortOption }[] = [
   { label: "A–Z", value: "name_asc" },
@@ -60,31 +70,48 @@ const sorts: { label: string; value: SortOption }[] = [
   { label: "Available first", value: "available_first" },
 ];
 export function MainScreen() {
-  const { items, loading, refresh } = useApp();
+  const { items, loading, refresh, business, refreshProfile, restart } = useApp();
+  const businessId = business.profile.id;
+  const template = getOperationalTemplate(business.profile.templateId);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const {
     mode: themeMode,
-    accent,
     colors: C,
-    setMode: setThemeMode,
-    setAccent,
+    appearance,
+    setAppearance,
   } = useTheme();
+  const [layout,setLayout]=useState<PosLayoutId>(business.configuration.layoutId);
+  const [appearanceOpen,setAppearanceOpen]=useState(false);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [pendingCatalog,setPendingCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
+  const [catalogBusy,setCatalogBusy]=useState(false);
+  const catalogLock=useRef(false);
+  const [layoutBusy,setLayoutBusy]=useState(false);
+  const [appearanceBusy,setAppearanceBusy]=useState(false);
+  const layoutLock=useRef(false);
+  const appearanceLock=useRef(false);
+  async function persistAppearance(next:AppearanceConfiguration){
+    await saveAppearance(businessId,next);setAppearance(next);
+  }
+  async function quickAppearance(next:AppearanceConfiguration){
+    if(appearanceLock.current)return;appearanceLock.current=true;setAppearanceBusy(true);
+    try{await persistAppearance(next);}catch(e){notify(String(e),"error");}finally{appearanceLock.current=false;setAppearanceBusy(false);}
+  }
+  async function changeLayout(next:PosLayoutId){
+    if(layoutLock.current||layout===next)return;layoutLock.current=true;setLayoutBusy(true);
+    try{await savePosLayout(businessId,next);setLayout(next);}catch(e){notify(String(e),"error");}finally{layoutLock.current=false;setLayoutBusy(false);}
+  }
   const [tab, setTab] = useState<Tab>("POS"),
     [category, setCategory] = useState<"All" | Category>("All"),
     [subcategory, setSubcategory] = useState("All"),
     [search, setSearch] = useState(""),
     [sort, setSort] = useState<SortOption>("name_asc"),
-    [cart, setCart] = useState<CartLine[]>([]),
-    [selected, setSelected] = useState<Product | null>(null),
     [manage, setManage] = useState<Product | null>(null),
     [adjustProduct, setAdjustProduct] = useState<Product | null>(null),
     [adjustMode, setAdjustMode] = useState<"SET" | "ADD" | "DEDUCT">("ADD"),
     [adjustAmount, setAdjustAmount] = useState(""),
     [adjustReason, setAdjustReason] = useState(""),
-    [checkoutOpen, setCheckoutOpen] = useState(false),
-    [checkoutSubmitting, setCheckoutSubmitting] = useState(false),
-    [qty, setQty] = useState("0"),
-    [mode, setSaleMode] = useState<"KILO" | "SACK" | "PESO">("KILO"),
-    [tender, setTender] = useState("0"),
     [name, setName] = useState(""),
     [price, setPrice] = useState(""),
     [sackPrice, setSackPrice] = useState(""),
@@ -114,7 +141,6 @@ export function MainScreen() {
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
-  const checkoutLock = useRef(false);
   const { width, height } = useWindowDimensions();
   const isPortrait = height > width;
   const safe = useSafeAreaInsets();
@@ -124,17 +150,25 @@ export function MainScreen() {
   const cols = isCompact ? 2 : width > 1240 ? 5 : width > 960 ? 4 : 3;
   const reload = async () => {
     await refresh();
-    const [s, sl, a, cs] = await Promise.all([
-      getStats(),
-      getSales(),
-      getAudits(),
-      getCategorySales(),
+    const [s, sl, a, cs, cats] = await Promise.all([
+      getStats(businessId),
+      getSales(businessId),
+      getAudits(businessId),
+      getCategorySales(businessId),
+      getCategories(businessId),
     ]);
     setStats(s);
     setSales(sl);
     setAudit(a);
     setCategorySales(cs);
+    setCategories(cats);
   };
+  const {
+    cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
+    checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
+    calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
+    openCheckout, closeCheckout, submitCheckout,
+  } = usePosController(businessId, reload, notify);
   useEffect(() => {
     reload().catch((e) => notify(String(e), "error"));
   }, []);
@@ -166,28 +200,6 @@ export function MainScreen() {
       ),
     [items, category, subcategory, search, sort],
   );
-  const total = cart.reduce((n, l) => n + l.lineTotal, 0);
-  const calculatorPreview = useMemo(() => {
-    if (!selected) return null;
-    try {
-      return calculateSale(
-        Number(qty),
-        mode,
-        selected.price_per_kg,
-        selected.sack_kg,
-        selected.sack_price,
-      );
-    } catch {
-      return null;
-    }
-  }, [selected, qty, mode]);
-  const calculatorPresets =
-    mode === "KILO"
-      ? ["0.25", "0.5", "0.75", "1", "2", "5"]
-      : mode === "SACK"
-        ? ["1", "2", "3", "5"]
-        : ["20", "50", "100", "200"];
-
   const stockAlerts = items
     .filter((p) => p.stock_qty <= 0 || p.stock_qty <= p.low_stock_threshold)
     .sort((a, b) => a.stock_qty - b.stock_qty);
@@ -195,107 +207,6 @@ export function MainScreen() {
     stats.yesterday > 0
       ? ((stats.today - stats.yesterday) / stats.yesterday) * 100
       : null;
-  const remaining = (p: Product) =>
-    p.stock_qty -
-    cart
-      .filter((l) => l.product.id === p.id)
-      .reduce((n, l) => n + l.quantityKg, 0);
-  const calculatorExceedsStock =
-    !!selected &&
-    !!calculatorPreview &&
-    calculatorPreview.quantityKg > remaining(selected);
-  function addLine() {
-    if (!selected) return;
-    let calc;
-    try {
-      if (mode === "PESO" && !selected.allow_peso_sale)
-        throw Error("Peso sales are disabled for this product.");
-      calc = calculateSale(
-        Number(qty),
-        mode,
-        selected.price_per_kg,
-        selected.sack_kg,
-        selected.sack_price,
-      );
-      assertStockAvailable(calc.quantityKg, remaining(selected));
-    } catch (e) {
-      notify(String(e), "warning");
-      return;
-    }
-    const old = cart.find(
-      (l) => l.product.id === selected.id && l.saleMode === mode,
-    );
-    const line = {
-      product: selected,
-      quantityKg: (old?.quantityKg || 0) + calc.quantityKg,
-      unitPrice: calc.unitPrice,
-      lineTotal: (old?.lineTotal || 0) + calc.lineTotal,
-      saleMode: mode,
-    };
-    setCart(
-      old
-        ? cart.map((l) =>
-            l.product.id === selected.id && l.saleMode === mode ? line : l,
-          )
-        : [...cart, line],
-    );
-    setSelected(null);
-  }
-  function adjustCartLine(line: CartLine, direction: "increase" | "decrease") {
-    const step =
-      line.saleMode === "KILO" ? 0.25 : line.saleMode === "SACK" ? 1 : 10;
-    const currentInput =
-      line.saleMode === "KILO"
-        ? line.quantityKg
-        : line.saleMode === "SACK"
-          ? line.quantityKg / line.product.sack_kg
-          : line.lineTotal;
-    const nextInput = Number(
-      (currentInput + (direction === "increase" ? step : -step)).toFixed(2),
-    );
-    const matchesLine = (candidate: CartLine) =>
-      candidate.product.id === line.product.id &&
-      candidate.saleMode === line.saleMode;
-    if (nextInput <= 0) {
-      setCart((current) =>
-        current.filter((candidate) => !matchesLine(candidate)),
-      );
-      return;
-    }
-    try {
-      const calculation = calculateSale(
-        nextInput,
-        line.saleMode,
-        line.product.price_per_kg,
-        line.product.sack_kg,
-        line.product.sack_price,
-      );
-      const reservedByOtherLines = cart
-        .filter(
-          (candidate) =>
-            candidate.product.id === line.product.id && !matchesLine(candidate),
-        )
-        .reduce((sum, candidate) => sum + candidate.quantityKg, 0);
-      assertStockAvailable(
-        calculation.quantityKg,
-        line.product.stock_qty - reservedByOtherLines,
-      );
-      setCart((current) =>
-        current.map((candidate) =>
-          matchesLine(candidate)
-            ? {
-                ...candidate,
-                quantityKg: calculation.quantityKg,
-                unitPrice: calculation.unitPrice,
-                lineTotal: calculation.lineTotal,
-              }
-            : candidate,
-        ),
-      );
-    } catch (error) {
-      notify(String(error), "warning");
-    }
-  }
   function openManage(p: Product) {
     setManage(p);
     setName(p.name);
@@ -315,6 +226,7 @@ export function MainScreen() {
     if (!adjustProduct) return;
     try {
       await adjustStock(
+        businessId,
         adjustProduct.id,
         adjustMode,
         Number(adjustAmount),
@@ -322,7 +234,7 @@ export function MainScreen() {
       );
       setAdjustProduct(null);
       await reload();
-      notify("Stock adjustment saved to the audit log.", "success");
+      notify("Stock adjustment saved to activity history.", "success");
     } catch (e) {
       notify(String(e), "error");
     }
@@ -334,7 +246,7 @@ export function MainScreen() {
       return;
     }
     try {
-      await saveProduct({
+      await saveProduct(businessId, {
         ...manage,
         name,
         price_per_kg: Number(price),
@@ -378,7 +290,7 @@ export function MainScreen() {
       });
       if (f.canceled) return;
       const text = await FileSystem.readAsStringAsync(f.assets[0].uri);
-      const n = await importInventoryCsv(text);
+      const n = await importInventoryCsv(businessId, text);
       await reload();
       notify(
         n +
@@ -396,7 +308,7 @@ export function MainScreen() {
       if (kind === "inventory")
         lines = [
           "sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,allow_peso_sale,low_stock_threshold,stock_qty,batch,expiry",
-          ...items.map((p) =>
+          ...(await getProducts(businessId)).map((p) =>
             [
               p.sku,
               p.name,
@@ -418,7 +330,7 @@ export function MainScreen() {
       if (kind === "audit")
         lines = [
           "timestamp,action_type,product_name,reference_no,old_value,new_value,delta_display,details",
-          ...audit.map((a) =>
+          ...(await getAudits(businessId)).map((a) =>
             [
               a.timestamp,
               a.action_type,
@@ -436,7 +348,7 @@ export function MainScreen() {
       if (kind === "sales")
         lines = [
           "invoice_no,created_at,items_summary,total_amount,amount_tendered,change_amount",
-          ...sales.map((s) =>
+          ...(await getSales(businessId)).map((s) =>
             [
               s.invoice_no,
               s.created_at,
@@ -451,7 +363,7 @@ export function MainScreen() {
         ];
       const cache = FileSystem.cacheDirectory;
       if (!cache) throw Error("App cache is unavailable.");
-      const uri = cache + "agrivet-" + kind + ".csv";
+      const uri = cache + "unipos-" + businessId.replace(/[^a-zA-Z0-9_-]/g, "_") + "-" + kind + ".csv";
       await FileSystem.writeAsStringAsync(uri, lines.join("\n"));
       if (await Sharing.isAvailableAsync())
         await Sharing.shareAsync(uri, { mimeType: "text/csv" });
@@ -460,6 +372,13 @@ export function MainScreen() {
     }
   }
 
+  async function bulkCreate(){
+    try{const catalog=await pickCatalog();if(catalog)setPendingCatalog(catalog);}catch(e){notify(String(e),"error");}
+  }
+  async function confirmCatalog(){
+    if(!pendingCatalog||catalogLock.current)return;catalogLock.current=true;setCatalogBusy(true);
+    try{const n=await importNewCatalog(businessId,pendingCatalog.products);setPendingCatalog(null);try{await reload();notify(n+" products created.","success");}catch{notify("Products saved; refresh failed.","warning");}}catch(e){notify(String(e),"error");}finally{catalogLock.current=false;setCatalogBusy(false);}
+  }
   const screenProps: ScreenViewModel = {
     items,
     C,
@@ -472,13 +391,11 @@ export function MainScreen() {
     sort,
     setSort,
     cart,
-    setCart,
-    setSelected,
+    selectProduct,
     adjustCartLine,
-    setCheckoutOpen,
-    setQty,
-    setSaleMode,
-    setTender,
+    clearCart,
+    removeLine,
+    openCheckout,
     name,
     width,
     height,
@@ -490,6 +407,7 @@ export function MainScreen() {
     total,
     money,
     sorts,
+    layout, layoutBusy, changeLayout,
     setTab,
     stock,
     stats,
@@ -503,6 +421,10 @@ export function MainScreen() {
     invStatus,
     setInvStatus,
     openManage,
+    bulkCreate,
+    downloadCatalogTemplate: async () => { try { await shareCatalogTemplate(); } catch(e) { notify(String(e),"error"); } },
+    categories,
+    openCreate: () => setCreateOpen(true),
     importCsv,
     exportCsv,
     sortProducts,
@@ -563,7 +485,7 @@ export function MainScreen() {
             maxWidth: 340,
           }}
         >
-          {LEGACY_BUSINESS_IDENTITY.name} works best in landscape orientation. Turn your device
+          {business.profile.name} works best in landscape orientation. Turn your device
           sideways to continue.
         </Text>
       </View>
@@ -587,7 +509,7 @@ export function MainScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: safe.top }}>
-      <StatusBar hidden={false} />
+      <StatusBar hidden={false} style={themeMode==="dark"?"light":"dark"}/>
       <View
         style={{
           backgroundColor: C.white,
@@ -607,7 +529,8 @@ export function MainScreen() {
           }}
         >
           <View style={{ flex: 1, gap: 2 }}>
-            <Text
+            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize:11,fontWeight:"700"}}>{business.profile.name}</Text>:null}
+            <Text numberOfLines={1}
               style={{
                 fontSize: isCompact ? 14 : width > 700 ? 18 : 16,
                 fontWeight: "900",
@@ -617,11 +540,11 @@ export function MainScreen() {
               {
                 (
                   {
-                    POS: "POS — Touch Counter",
-                    Dashboard: "Owner Dashboard",
-                    Inventory: "Inventory & Stock Manager",
-                    Reports: "Sales Reports & History",
-                    Audit: "System Audit Log",
+                    POS: "Point of sale",
+                    Dashboard: "Dashboard",
+                    Inventory: "Inventory",
+                    Reports: "Reports",
+                    Audit: "Activity history",
                   } as Record<Tab, string>
                 )[tab]
               }
@@ -636,7 +559,7 @@ export function MainScreen() {
               justifyContent: "flex-end",
             }}
           >
-            <View
+            {!isCompact && <View
               style={{
                 paddingHorizontal: 9,
                 paddingVertical: 6,
@@ -675,7 +598,7 @@ export function MainScreen() {
                     "%"}{" "}
                 <Text style={{ fontWeight: "600" }}>vs yesterday</Text>
               </Text>
-            </View>
+            </View>}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Stock alerts"
@@ -684,6 +607,7 @@ export function MainScreen() {
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 7,
+                minHeight:44,justifyContent:"center",
                 borderRadius: 18,
                 backgroundColor: stockAlerts.length ? C.warningBg : C.bg,
                 borderWidth: 1,
@@ -703,28 +627,8 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
-              {[
-                { id: "forest", color: "#2D6A4F" },
-                { id: "ocean", color: "#1D6FA5" },
-                { id: "terracotta", color: "#B45309" },
-                { id: "plum", color: "#6D28D9" },
-              ].map((a) => (
-                <Pressable
-                  key={a.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={a.id + " accent"}
-                  accessibilityState={{ selected: accent === a.id }}
-                  onPress={() => setAccent(a.id as ThemeAccent)}
-                  style={{
-                    width: 16,
-                    height: 16,
-                    borderRadius: 9,
-                    backgroundColor: a.color,
-                    borderWidth: accent === a.id ? 2 : 1,
-                    borderColor: C.text,
-                  }}
-                />
-              ))}
+              <Button label="Settings" compact secondary onPress={()=>setSettingsOpen(true)}/>
+              <Button label="Appearance" compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -732,12 +636,14 @@ export function MainScreen() {
                     ? "Dark Mode enabled. Switch to Light Mode"
                     : "Light Mode enabled. Switch to Dark Mode"
                 }
+                disabled={appearanceBusy}
                 onPress={() =>
-                  setThemeMode(themeMode === "dark" ? "light" : "dark")
+                  void quickAppearance({...appearance,mode:themeMode === "dark" ? "light" : "dark"})
                 }
                 style={{
                   paddingHorizontal: 10,
                   paddingVertical: 7,
+                  minHeight:44,
                   borderRadius: 8,
                   backgroundColor: C.pale,
                   borderWidth: 1,
@@ -879,7 +785,8 @@ export function MainScreen() {
                 width: "100%",
               }}
             >
-              <Text
+              {business.profile.logoUri?<Image source={{uri:business.profile.logoUri}} resizeMode="contain" style={{width:42,height:42,marginBottom:4}}/>:null}
+              <Text numberOfLines={2}
                 style={{
                   fontSize: 13,
                   fontWeight: "800",
@@ -888,7 +795,7 @@ export function MainScreen() {
                   textAlign: "center",
                 }}
               >
-                {LEGACY_BUSINESS_IDENTITY.shortName}
+                {business.profile.name}
               </Text>
             </View>
             {tabs.map((t) => (
@@ -946,7 +853,7 @@ export function MainScreen() {
 
           {tab === "Reports" && <ReportsScreen screenProps={screenProps} />}
 
-          {tab === "Audit" && <AuditScreen screenProps={screenProps} />}
+          {tab === "Activity" && <AuditScreen screenProps={screenProps} />}
         </View>
       </View>
 
@@ -1054,7 +961,7 @@ export function MainScreen() {
                 {selected ? remaining(selected).toFixed(2) : "0"} kg
               </Text>
               <View style={{ flexDirection: "row", gap: 7 }}>
-                {(["KILO", "SACK", "PESO"] as const).map((m) => (
+                {template.saleModes.map((m) => (
                   <View key={m} style={{ flex: 1 }}>
                     <Button
                       label={
@@ -1554,7 +1461,7 @@ export function MainScreen() {
         visible={checkoutOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setCheckoutOpen(false)}
+        onRequestClose={closeCheckout}
       >
         <View
           style={{
@@ -1669,7 +1576,7 @@ export function MainScreen() {
                 <Button
                   label="Cancel"
                   secondary
-                  onPress={() => setCheckoutOpen(false)}
+                  onPress={closeCheckout}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -1678,26 +1585,7 @@ export function MainScreen() {
                     checkoutSubmitting ? "Processing sale…" : "Complete sale"
                   }
                   disabled={checkoutSubmitting}
-                  onPress={async () => {
-                    if (checkoutLock.current) return;
-                    checkoutLock.current = true;
-                    setCheckoutSubmitting(true);
-                    try {
-                      const invoice = await completeSale(cart, Number(tender));
-                      setCheckoutOpen(false);
-                      setCart([]);
-                      await reload();
-                      notify(
-                        "Sale " + invoice + " completed and stock deducted.",
-                        "success",
-                      );
-                    } catch (e) {
-                      notify(String(e), "error");
-                    } finally {
-                      checkoutLock.current = false;
-                      setCheckoutSubmitting(false);
-                    }
-                  }}
+                  onPress={submitCheckout}
                 />
               </View>
             </View>
@@ -1705,6 +1593,21 @@ export function MainScreen() {
         </View>
       </Modal>
 
+      <ProductCreateModal visible={createOpen} categories={categories} onClose={() => setCreateOpen(false)}
+        onCreateCategory={async (name) => { const value = await createCategory(businessId,name); setCategories(await getCategories(businessId)); return value; }}
+        onSave={async (product) => { await createProduct(businessId,product); setCreateOpen(false); try { await reload(); notify("Product created.","success"); } catch { notify("Product saved; refresh failed. Reopen the app.","warning"); } }}
+      />
+      <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!cart.length&&!checkoutSubmitting&&!checkoutOpen&&!selected&&!manage&&!adjustProduct&&!catalogBusy&&!layoutBusy&&!appearanceBusy} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
+      <Modal visible={!!pendingCatalog} transparent animationType="fade" onRequestClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}>
+        <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:10}}>
+          <Text style={{fontSize:18,fontWeight:"900",color:C.text}}>Review bulk product import</Text>
+          <Text style={{color:C.muted}}>{pendingCatalog?.name} · {pendingCatalog?.products.length} validated products. Existing products will not be overwritten.</Text>
+          {pendingCatalog?.products.slice(0,20).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg · {money(p.price_per_kg)}/kg</Text>)}
+          <Button label={catalogBusy?"Importing…":"Confirm import"} disabled={catalogBusy} onPress={()=>void confirmCatalog()}/>
+          <Button label="Cancel" secondary disabled={catalogBusy} onPress={()=>setPendingCatalog(null)}/>
+        </ScrollView></View>
+      </Modal>
+      <AppearanceModal visible={appearanceOpen} onClose={()=>setAppearanceOpen(false)} onSave={persistAppearance}/>
       {toast && (
         <ToastNotification
           message={toast.message}

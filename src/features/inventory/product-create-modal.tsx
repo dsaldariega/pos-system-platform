@@ -1,0 +1,83 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Modal, ScrollView, Text, View } from "react-native";
+import { Button, Input, FilterDropdown } from "@/components/ui";
+import { useTheme } from "@/context/theme";
+import type { NewProduct } from "@/templates/agrivet-product";
+
+type Props = {
+  visible: boolean;
+  categories: string[];
+  onClose: () => void;
+  onCreateCategory: (name: string) => Promise<string>;
+  onSave: (product: NewProduct) => Promise<void>;
+};
+export function ProductCreateModal({ visible, categories, onClose, onCreateCategory, onSave }: Props) {
+  const { colors: C } = useTheme();
+  const [sku,setSku] = useState("");
+  const [name,setName] = useState("");
+  const [category,setCategory] = useState("");
+  const [newCategory,setNewCategory] = useState("");
+  const [subcategory,setSubcategory] = useState("");
+  const [price,setPrice] = useState("");
+  const [sackKg,setSackKg] = useState("50");
+  const [sackPrice,setSackPrice] = useState("");
+  const [stock,setStock] = useState("0");
+  const [low,setLow] = useState("25");
+  const [allow,setAllow] = useState(true);
+  const [batch,setBatch] = useState("");
+  const [expiry,setExpiry] = useState("");
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const lock = useRef(false);
+  useEffect(() => {
+    if (!visible) return;
+    setSku(""); setName(""); setCategory(""); setNewCategory(""); setSubcategory("");
+    setPrice(""); setSackKg("50"); setSackPrice(""); setStock("0"); setLow("25");
+    setAllow(true); setBatch(""); setExpiry(""); setError("");
+  }, [visible]);
+  async function perform(action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try { await action(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  function close() { if (!lock.current) onClose(); }
+  function save() {
+    void perform(async () => {
+      if (![price,sackKg,sackPrice,stock,low].every(v => v.trim())) throw Error("Complete all price, stock and sack size fields.");
+      await onSave({sku,name,category,subcategory,price_per_kg:Number(price),sack_kg:Number(sackKg),sack_price:Number(sackPrice),stock_qty:Number(stock),low_stock_threshold:Number(low),allow_peso_sale:allow?1:0,image_uri:null,batch_number:batch.trim()||null,expiry_date:expiry.trim()||null});
+    });
+  }
+  const field = (label:string,value:string,onChangeText:(value:string)=>void,numeric=false) => (
+    <View key={label} style={{width:"48%",flexGrow:1,gap:4}}>
+      <Text style={{color:C.text,fontWeight:"700",fontSize:12}}>{label}</Text>
+      <Input value={value} onChangeText={onChangeText} keyboardType={numeric?"decimal-pad":"default"} />
+    </View>
+  );
+  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:680,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:18,gap:12}}>
+        <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Add product</Text>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+          {field("SKU",sku,setSku)}{field("Product name",name,setName)}
+          {field("Subcategory (optional)",subcategory,setSubcategory)}
+          <View style={{width:"48%",flexGrow:1,gap:4}}>
+            <Text style={{color:C.text,fontWeight:"700",fontSize:12}}>Category</Text>
+            <FilterDropdown label="Category" value={category||"Select category"} options={categories.map(c=>({label:c,value:c}))} onSelect={setCategory}/>
+          </View>
+          {field("New category (optional)",newCategory,setNewCategory)}
+          <View style={{width:"48%",justifyContent:"flex-end",flexGrow:1}}>
+            <Button label="Add category" secondary disabled={busy||!newCategory.trim()} onPress={()=>void perform(async()=>{setCategory(await onCreateCategory(newCategory));setNewCategory("");})}/>
+          </View>
+          {field("Price per kilo (₱)",price,setPrice,true)}{field("Sack size (kg)",sackKg,setSackKg,true)}
+          {field("Independent sack price (₱)",sackPrice,setSackPrice,true)}{field("Initial stock (kg)",stock,setStock,true)}
+          {field("Low stock threshold (kg)",low,setLow,true)}{field("Batch (optional)",batch,setBatch)}
+          {field("Expiry YYYY-MM-DD (optional)",expiry,setExpiry)}
+          <View style={{width:"48%",flexGrow:1,justifyContent:"flex-end"}}><Button label={allow?"Peso selling: enabled":"Peso selling: disabled"} secondary onPress={()=>setAllow(v=>!v)}/></View>
+        </View>
+        {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
+        <View style={{flexDirection:"row",gap:8}}><View style={{flex:1}}><Button label="Cancel" secondary disabled={busy} onPress={close}/></View><View style={{flex:1}}><Button label={busy?"Saving…":"Save product"} disabled={busy} onPress={save}/></View></View>
+      </ScrollView>
+    </View>
+  </Modal>;
+}

@@ -21,6 +21,7 @@ export function parseCsv(text: string): string[][] {
       cell = "";
     } else cell += char;
   }
+  if (quoted) throw Error("CSV contains an unclosed quoted field.");
   row.push(cell);
   if (row.some((value) => value.trim())) rows.push(row);
   return rows;

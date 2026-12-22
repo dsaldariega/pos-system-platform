@@ -34,7 +34,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
         }}>
         {[
           {
-            label: "Today sales",
+            label: "Today’s sales",
             value: money(stats.today || 0),
             comparison:
               stats.yesterday > 0
@@ -58,14 +58,14 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
             label: "Transactions",
             value: String(stats.count || 0),
             comparison: null,
-            prior: "Recorded in Audit & Sales",
+            prior: "Recorded sales today",
             kind: "neutral",
           },
           {
             label: "Out of stock",
             value: String(stats.sealed || 0),
             comparison: null,
-            prior: "",
+            prior: "Products needing restock",
             kind: "out",
           },
           {
@@ -118,7 +118,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
               >
                 {card.value}
               </Text>
-              {card.kind === "neutral" && (
+              {(card.kind === "neutral" || card.kind === "out") && (
                 <Text style={{ fontSize: 9, color: C.muted }}>
                   {card.prior}
                 </Text>
@@ -250,7 +250,7 @@ export function DashboardScreen({ screenProps: p }: ScreenProps) {
       <SalesHistoryTable
         sales={sales}
         limit={8}
-        onViewAudit={() => setTab("Audit")}
+        onViewAudit={() => setTab("Activity")}
         onViewReport={() => setTab("Reports")}
       />
     </ScrollView>
