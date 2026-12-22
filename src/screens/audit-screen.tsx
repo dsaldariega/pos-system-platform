@@ -134,6 +134,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
         }
       >
         <DataTable
+          fillHeight
           rows={audit.filter(
             (a) =>
               (auditType === "ALL" || a.action_type === auditType) &&

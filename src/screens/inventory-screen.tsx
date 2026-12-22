@@ -1,5 +1,5 @@
 import React from "react";
-import { Image, ScrollView, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import type { Product, SortOption } from "@/types";
 
 import { Button, Input, FilterDropdown, TablePanel, ScreenHeader } from "@/components/ui";
@@ -108,8 +108,8 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
         }
       >
         {!items.length?<View style={{padding:12,gap:6}}><Text style={{color:C.muted}}>Start by adding a product or downloading the CSV template from Import / Export.</Text></View>:null}
-        <ScrollView style={{ flex: 1 }} nestedScrollEnabled>
           <DataTable
+            fillHeight
             rows={sortProducts(
               items.filter(
                 (p) =>
@@ -136,7 +136,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
               ),
               sort,
             )}
-            minWidth={1020}
+            minWidth={1144}
             keyExtractor={(item) => String(item.id)}
             columns={[
               {
@@ -288,7 +288,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
               {
                 key: "action",
                 label: "ACTION",
-                width: 100,
+                width: 120,
                 render: (item) => (
                   <Button
                     label="Manage"
@@ -299,7 +299,6 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
               },
             ]}
           />
-        </ScrollView>
       </TablePanel>
     </View>
   );
