@@ -1,4 +1,4 @@
-# UniPOS System Platform — Phase 2A–2B
+# UniPOS System Platform — Phase 2A–2C
 
 ## Domain boundaries
 
@@ -27,7 +27,11 @@ Phase 2A introduces types, defaults, validation policies and platform identity o
 - The startup provider blocks operational screens until a business is present and shows a retryable error if initialization fails. Fresh installs intentionally show a temporary unconfigured-business screen until Phase 4 onboarding. Do not release this intermediate build to new users expecting a usable setup flow.
 - Migration tests cover historical schema, current pricing preservation, fresh installs, repeat startup, failure rollback and recovery callback failure. Native SQLite recovery snapshot and device upgrade behavior need physical validation.
 
-Phase 2C scopes repositories. Phase 2D extracts shared POS operations. Phase 2E reviews parity and documentation.
+## Phase 2C: explicit repository ownership
+
+All operational repository entry points require an explicit active business ID. Reads, updates, joins, duplicate checks and inserts are scoped; CSV exports query the selected business at export time. The single-business guard rejects unknown or ambiguous IDs. Global SKU and invoice uniqueness remain conservatively enforced by the existing schema; changing these requires a future table rebuild, before enabling multiple businesses. The legacy default remains in the physical schema for migration compatibility but is not used by repository writes. Business switching is not implemented.
+
+Phase 2D extracts shared POS operations. Phase 2E reviews parity and documentation.
 
 ## Validation
 

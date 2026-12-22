@@ -19,7 +19,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { colors: C } = useTheme();
-  const refresh = async () => setItems(await getProducts());
+  const refresh = async () => {
+    if (!business) throw new Error("Business is not configured.");
+    setItems(await getProducts(business.profile.id));
+  };
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -27,7 +30,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async function initialize() {
       try {
         const definition = await getBusinessDefinition();
-        const products = definition ? await getProducts() : [];
+        const products = definition ? await getProducts(definition.profile.id) : [];
         if (active) { setBusiness(definition); setItems(products); }
       } catch (failure) {
         if (active) setError(failure instanceof Error ? failure.message : String(failure));

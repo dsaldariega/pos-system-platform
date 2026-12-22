@@ -25,6 +25,7 @@ import type { ThemeAccent } from "@/context/theme";
 import { sortProducts } from "@/utils/sort";
 import { calculateSale, assertStockAvailable } from "@/utils/sales";
 import {
+  getProducts,
   getAudits,
   getSales,
   getStats,
@@ -60,7 +61,8 @@ const sorts: { label: string; value: SortOption }[] = [
   { label: "Available first", value: "available_first" },
 ];
 export function MainScreen() {
-  const { items, loading, refresh } = useApp();
+  const { items, loading, refresh, business } = useApp();
+  const businessId = business.profile.id;
   const {
     mode: themeMode,
     accent,
@@ -125,10 +127,10 @@ export function MainScreen() {
   const reload = async () => {
     await refresh();
     const [s, sl, a, cs] = await Promise.all([
-      getStats(),
-      getSales(),
-      getAudits(),
-      getCategorySales(),
+      getStats(businessId),
+      getSales(businessId),
+      getAudits(businessId),
+      getCategorySales(businessId),
     ]);
     setStats(s);
     setSales(sl);
@@ -315,6 +317,7 @@ export function MainScreen() {
     if (!adjustProduct) return;
     try {
       await adjustStock(
+        businessId,
         adjustProduct.id,
         adjustMode,
         Number(adjustAmount),
@@ -334,7 +337,7 @@ export function MainScreen() {
       return;
     }
     try {
-      await saveProduct({
+      await saveProduct(businessId, {
         ...manage,
         name,
         price_per_kg: Number(price),
@@ -378,7 +381,7 @@ export function MainScreen() {
       });
       if (f.canceled) return;
       const text = await FileSystem.readAsStringAsync(f.assets[0].uri);
-      const n = await importInventoryCsv(text);
+      const n = await importInventoryCsv(businessId, text);
       await reload();
       notify(
         n +
@@ -396,7 +399,7 @@ export function MainScreen() {
       if (kind === "inventory")
         lines = [
           "sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,allow_peso_sale,low_stock_threshold,stock_qty,batch,expiry",
-          ...items.map((p) =>
+          ...(await getProducts(businessId)).map((p) =>
             [
               p.sku,
               p.name,
@@ -418,7 +421,7 @@ export function MainScreen() {
       if (kind === "audit")
         lines = [
           "timestamp,action_type,product_name,reference_no,old_value,new_value,delta_display,details",
-          ...audit.map((a) =>
+          ...(await getAudits(businessId)).map((a) =>
             [
               a.timestamp,
               a.action_type,
@@ -436,7 +439,7 @@ export function MainScreen() {
       if (kind === "sales")
         lines = [
           "invoice_no,created_at,items_summary,total_amount,amount_tendered,change_amount",
-          ...sales.map((s) =>
+          ...(await getSales(businessId)).map((s) =>
             [
               s.invoice_no,
               s.created_at,
@@ -451,7 +454,7 @@ export function MainScreen() {
         ];
       const cache = FileSystem.cacheDirectory;
       if (!cache) throw Error("App cache is unavailable.");
-      const uri = cache + "agrivet-" + kind + ".csv";
+      const uri = cache + "unipos-" + businessId.replace(/[^a-zA-Z0-9_-]/g, "_") + "-" + kind + ".csv";
       await FileSystem.writeAsStringAsync(uri, lines.join("\n"));
       if (await Sharing.isAvailableAsync())
         await Sharing.shareAsync(uri, { mimeType: "text/csv" });
@@ -1683,7 +1686,7 @@ export function MainScreen() {
                     checkoutLock.current = true;
                     setCheckoutSubmitting(true);
                     try {
-                      const invoice = await completeSale(cart, Number(tender));
+                      const invoice = await completeSale(businessId, cart, Number(tender));
                       setCheckoutOpen(false);
                       setCart([]);
                       await reload();

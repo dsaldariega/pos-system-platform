@@ -1,31 +1,38 @@
 import { parseCsv } from "@/utils/csv";
 import { getDb } from "./database";
+import { assertActiveBusiness } from "./business-scope";
 import type { Product, CartLine, AuditEntry, Sale } from "@/types";
 
 const kg = (n: number) => n.toFixed(2) + " kg";
 const cash = (n: number) => "₱" + n.toFixed(2);
 const validNonNegative = (n: number) => Number.isFinite(n) && n >= 0;
 
-export async function getProducts() {
+export async function getProducts(businessId: string) {
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   return d.getAllAsync<Product>(
-    "SELECT * FROM products ORDER BY name COLLATE NOCASE",
+    "SELECT * FROM products WHERE business_id=? ORDER BY name COLLATE NOCASE",
+    [businessId],
   );
 }
-export async function getAudits() {
+export async function getAudits(businessId: string) {
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   return d.getAllAsync<AuditEntry>(
-    "SELECT * FROM audit_logs ORDER BY timestamp DESC,id DESC",
+    "SELECT * FROM audit_logs WHERE business_id=? ORDER BY timestamp DESC,id DESC",
+    [businessId],
   );
 }
-export async function getSales() {
+export async function getSales(businessId: string) {
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   return d.getAllAsync<Sale>(
-    "SELECT s.*,COUNT(i.id) item_count,GROUP_CONCAT(i.product_name, ', ') items_summary FROM sales s LEFT JOIN sale_items i ON i.sale_id=s.id GROUP BY s.id ORDER BY s.created_at DESC",
+    "SELECT s.*,COUNT(i.id) item_count,GROUP_CONCAT(i.product_name, ', ') items_summary FROM sales s LEFT JOIN sale_items i ON i.sale_id=s.id AND i.business_id=s.business_id WHERE s.business_id=? GROUP BY s.id ORDER BY s.created_at DESC",
+    [businessId],
   );
 }
 
-export async function saveProduct(p: Product) {
+export async function saveProduct(businessId: string, p: Product) {
   if (
     !p.name.trim() ||
     !validNonNegative(p.stock_qty) ||
@@ -40,19 +47,20 @@ export async function saveProduct(p: Product) {
       "Enter a name and valid non-negative stock and prices, plus a valid sack size.",
     );
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   await d.withTransactionAsync(async () => {
     const old = await d.getFirstAsync<Product>(
-      "SELECT * FROM products WHERE id=?",
-      [p.id],
+      "SELECT * FROM products WHERE id=? AND business_id=?",
+      [p.id, businessId],
     );
     if (!old) throw Error("Product not found.");
     const duplicate = await d.getFirstAsync<{ id: number }>(
-      "SELECT id FROM products WHERE name=? COLLATE NOCASE AND id<>?",
-      [p.name.trim(), p.id],
+      "SELECT id FROM products WHERE name=? COLLATE NOCASE AND id<>? AND business_id=?",
+      [p.name.trim(), p.id, businessId],
     );
     if (duplicate) throw Error("Another product already uses this name.");
     await d.runAsync(
-      "UPDATE products SET name=?,price_per_kg=?,sack_kg=?,sack_price=?,allow_peso_sale=?,stock_qty=?,low_stock_threshold=?,image_uri=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+      "UPDATE products SET name=?,price_per_kg=?,sack_kg=?,sack_price=?,allow_peso_sale=?,stock_qty=?,low_stock_threshold=?,image_uri=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=?",
       [
         p.name.trim(),
         p.price_per_kg,
@@ -63,12 +71,14 @@ export async function saveProduct(p: Product) {
         p.low_stock_threshold,
         p.image_uri,
         p.id,
-      ],
+        businessId,
+        ],
     );
     if (old.stock_qty !== p.stock_qty)
       await d.runAsync(
-        "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?)",
+        "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?,?)",
         [
+          businessId,
           "STOCK_UPDATE",
           p.id,
           p.name,
@@ -86,8 +96,9 @@ export async function saveProduct(p: Product) {
       old.sack_kg !== p.sack_kg
     )
       await d.runAsync(
-        "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?)",
+        "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?,?)",
         [
+          businessId,
           "PRICE_UPDATE",
           p.id,
           p.name,
@@ -104,8 +115,9 @@ export async function saveProduct(p: Product) {
       old.low_stock_threshold !== p.low_stock_threshold
     )
       await d.runAsync(
-        "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?)",
+        "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?,?)",
         [
+          businessId,
           "PRODUCT_EDIT",
           p.id,
           p.name,
@@ -117,7 +129,7 @@ export async function saveProduct(p: Product) {
   });
 }
 
-export async function completeSale(lines: CartLine[], tender: number) {
+export async function completeSale(businessId: string, lines: CartLine[], tender: number) {
   if (!lines.length) throw Error("Order is empty.");
   const total = Number(lines.reduce((a, l) => a + l.lineTotal, 0).toFixed(2));
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(tender))
@@ -126,6 +138,7 @@ export async function completeSale(lines: CartLine[], tender: number) {
   if (amountTendered < total)
     throw Error("Tendered amount must cover the valid order total.");
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   const invoice = "AV-" + Date.now();
   await d.withTransactionAsync(async () => {
     const requestedByProduct = new Map<number, number>();
@@ -167,25 +180,26 @@ export async function completeSale(lines: CartLine[], tender: number) {
     }
     for (const [productId, requestedKg] of requestedByProduct) {
       const p = await d.getFirstAsync<Product>(
-        "SELECT * FROM products WHERE id=?",
-        [productId],
+        "SELECT * FROM products WHERE id=? AND business_id=?",
+        [productId, businessId],
       );
       if (!p || p.stock_qty + 1e-8 < requestedKg)
         throw Error("Insufficient stock for " + (p?.name || "product"));
     }
     const sale = await d.runAsync(
-      "INSERT INTO sales(invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(?,?,?,?,?)",
-      [invoice, total, total, amountTendered, amountTendered - total],
+      "INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(?,?,?,?,?,?)",
+      [businessId, invoice, total, total, amountTendered, amountTendered - total],
     );
     for (const l of lines) {
       const p = await d.getFirstAsync<Product>(
-        "SELECT * FROM products WHERE id=?",
-        [l.product.id],
+        "SELECT * FROM products WHERE id=? AND business_id=?",
+        [l.product.id, businessId],
       );
       const after = (p?.stock_qty || 0) - l.quantityKg;
       await d.runAsync(
-        "INSERT INTO sale_items(sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES(?,?,?,?,?,?,?,?,?)",
         [
+          businessId,
           sale.lastInsertRowId,
           l.product.id,
           l.product.name,
@@ -197,12 +211,13 @@ export async function completeSale(lines: CartLine[], tender: number) {
         ],
       );
       await d.runAsync(
-        "UPDATE products SET stock_qty=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
-        [after, l.product.id],
+        "UPDATE products SET stock_qty=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=?",
+        [after, l.product.id, businessId],
       );
       await d.runAsync(
-        "INSERT INTO audit_logs(action_type,product_id,product_name,reference_no,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,reference_no,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?,?,?)",
         [
+          businessId,
           "SALE",
           l.product.id,
           l.product.name,
@@ -218,28 +233,36 @@ export async function completeSale(lines: CartLine[], tender: number) {
   return invoice;
 }
 
-export async function getCategorySales() {
+export async function getCategorySales(businessId: string) {
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   return d.getAllAsync<{ category: string; total: number }>(
-    "SELECT COALESCE(NULLIF(i.category,''),p.category) category,SUM(i.line_total) total FROM sale_items i JOIN products p ON p.id=i.product_id JOIN sales s ON s.id=i.sale_id WHERE date(s.created_at,'localtime')=date('now','localtime') GROUP BY COALESCE(NULLIF(i.category,''),p.category) ORDER BY total DESC",
+    "SELECT COALESCE(NULLIF(i.category,''),p.category) category,SUM(i.line_total) total FROM sale_items i JOIN products p ON p.id=i.product_id AND p.business_id=i.business_id JOIN sales s ON s.id=i.sale_id AND s.business_id=i.business_id WHERE i.business_id=? AND date(s.created_at,'localtime')=date('now','localtime') GROUP BY COALESCE(NULLIF(i.category,''),p.category) ORDER BY total DESC",
+    [businessId],
   );
 }
-export async function getStats() {
+export async function getStats(businessId: string) {
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   const t = await d.getFirstAsync<any>(
-    "SELECT COALESCE(SUM(total_amount),0) total,COUNT(*) count FROM sales WHERE date(created_at,'localtime')=date('now','localtime')",
+    "SELECT COALESCE(SUM(total_amount),0) total,COUNT(*) count FROM sales WHERE business_id=? AND date(created_at,'localtime')=date('now','localtime')",
+    [businessId],
   );
   const y = await d.getFirstAsync<any>(
-    "SELECT COALESCE(SUM(total_amount),0) total FROM sales WHERE date(created_at,'localtime')=date('now','localtime','-1 day')",
+    "SELECT COALESCE(SUM(total_amount),0) total FROM sales WHERE business_id=? AND date(created_at,'localtime')=date('now','localtime','-1 day')",
+    [businessId],
   );
   const month = await d.getFirstAsync<any>(
-    "SELECT COALESCE(SUM(total_amount),0) total FROM sales WHERE strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')",
+    "SELECT COALESCE(SUM(total_amount),0) total FROM sales WHERE business_id=? AND strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m','now','localtime')",
+    [businessId],
   );
   const previousMonth = await d.getFirstAsync<any>(
-    "SELECT COALESCE(SUM(total_amount),0) total FROM sales WHERE strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m',date('now','localtime','start of month','-1 day'))",
+    "SELECT COALESCE(SUM(total_amount),0) total FROM sales WHERE business_id=? AND strftime('%Y-%m',created_at,'localtime')=strftime('%Y-%m',date('now','localtime','start of month','-1 day'))",
+    [businessId],
   );
   const s = await d.getFirstAsync<any>(
-    "SELECT SUM(stock_qty<=0) sealed,SUM(stock_qty>0 AND stock_qty<=low_stock_threshold) low,COUNT(*) total FROM products",
+    "SELECT SUM(stock_qty<=0) sealed,SUM(stock_qty>0 AND stock_qty<=low_stock_threshold) low,COUNT(*) total FROM products WHERE business_id=?",
+    [businessId],
   );
   return {
     today: t?.total || 0,
@@ -253,7 +276,7 @@ export async function getStats() {
   };
 }
 
-export async function importInventoryCsv(text: string) {
+export async function importInventoryCsv(businessId: string, text: string) {
   const rows = parseCsv(text);
   if (rows.length < 2) throw Error("CSV has no data rows.");
   const h = rows[0].map((x) => x.trim().toLowerCase().replace(/\s+/g, "_"));
@@ -286,6 +309,7 @@ export async function importInventoryCsv(text: string) {
       "CSV needs a SKU or product name column, plus stock_base/stock_qty.",
     );
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   let updated = 0,
     skipped = 0;
   await d.withTransactionAsync(async () => {
@@ -328,14 +352,14 @@ export async function importInventoryCsv(text: string) {
         throw Error("Invalid numeric value on CSV row " + (rowIndex + 2) + ".");
       let p = sku
         ? await d.getFirstAsync<Product>(
-            "SELECT * FROM products WHERE sku=? COLLATE NOCASE",
-            [sku],
+            "SELECT * FROM products WHERE sku=? COLLATE NOCASE AND business_id=?",
+            [sku, businessId],
           )
         : null;
       if (!p && name)
         p = await d.getFirstAsync<Product>(
-          "SELECT * FROM products WHERE name=? COLLATE NOCASE",
-          [name],
+          "SELECT * FROM products WHERE name=? COLLATE NOCASE AND business_id=?",
+          [name, businessId],
         );
       if (!p) {
         skipped++;
@@ -344,8 +368,8 @@ export async function importInventoryCsv(text: string) {
       const nextSku = sku || p.sku;
       if (nextSku !== p.sku) {
         const duplicateSku = await d.getFirstAsync<{ id: number }>(
-          "SELECT id FROM products WHERE sku=? COLLATE NOCASE AND id<>?",
-          [nextSku, p.id],
+          "SELECT id FROM products WHERE sku=? COLLATE NOCASE AND id<>? AND business_id=?",
+          [nextSku, p.id, businessId],
         );
         if (duplicateSku)
           throw Error("Duplicate SKU on CSV row " + (rowIndex + 2) + ".");
@@ -371,8 +395,8 @@ export async function importInventoryCsv(text: string) {
         subI >= 0 && r[subI]?.trim() ? r[subI].trim() : p.subcategory;
       if (nextName !== p.name) {
         const duplicate = await d.getFirstAsync<{ id: number }>(
-          "SELECT id FROM products WHERE name=? COLLATE NOCASE AND id<>?",
-          [nextName, p.id],
+          "SELECT id FROM products WHERE name=? COLLATE NOCASE AND id<>? AND business_id=?",
+          [nextName, p.id, businessId],
         );
         if (duplicate)
           throw Error(
@@ -387,7 +411,7 @@ export async function importInventoryCsv(text: string) {
           ? nextPrice * nextSackKg
           : p.sack_price);
       await d.runAsync(
-        "UPDATE products SET sku=?,name=?,category=?,subcategory=?,stock_qty=?,price_per_kg=?,sack_kg=?,sack_price=?,allow_peso_sale=?,low_stock_threshold=?,batch_number=?,expiry_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+        "UPDATE products SET sku=?,name=?,category=?,subcategory=?,stock_qty=?,price_per_kg=?,sack_kg=?,sack_price=?,allow_peso_sale=?,low_stock_threshold=?,batch_number=?,expiry_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=?",
         [
           nextSku,
           nextName,
@@ -402,12 +426,14 @@ export async function importInventoryCsv(text: string) {
           batch ?? p.batch_number,
           expiry ?? p.expiry_date,
           p.id,
-        ],
+          businessId,
+          ],
       );
       if (stock !== p.stock_qty)
         await d.runAsync(
-          "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?)",
+          "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?,?)",
           [
+            businessId,
             "CSV_IMPORT",
             p.id,
             nextName,
@@ -421,8 +447,9 @@ export async function importInventoryCsv(text: string) {
         );
       if (nextPrice !== p.price_per_kg || nextSackPrice !== p.sack_price)
         await d.runAsync(
-          "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?,?)",
           [
+            businessId,
             "PRICE_UPDATE",
             p.id,
             nextName,
@@ -443,8 +470,9 @@ export async function importInventoryCsv(text: string) {
         (expiry !== null && expiry !== p.expiry_date)
       )
         await d.runAsync(
-          "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,details) VALUES(?,?,?,?,?,?,?)",
           [
+            businessId,
             "PRODUCT_EDIT",
             p.id,
             nextName,
@@ -456,8 +484,9 @@ export async function importInventoryCsv(text: string) {
       updated++;
     }
     await d.runAsync(
-      "INSERT INTO audit_logs(action_type,product_name,details) VALUES(?,?,?)",
+      "INSERT INTO audit_logs(business_id,action_type,product_name,details) VALUES(?,?,?,?)",
       [
+        businessId,
         "CSV_IMPORT",
         "Inventory CSV",
         "Updated " +
@@ -472,6 +501,7 @@ export async function importInventoryCsv(text: string) {
 }
 
 export async function adjustStock(
+  businessId: string,
   productId: number,
   mode: "SET" | "ADD" | "DEDUCT",
   amount: number,
@@ -490,11 +520,12 @@ export async function adjustStock(
   if (!reason.trim())
     throw Error("A reason is required for the stock adjustment.");
   const d = await getDb();
+  await assertActiveBusiness(d, businessId);
   let resultingStock = 0;
   await d.withTransactionAsync(async () => {
     const p = await d.getFirstAsync<Product>(
-      "SELECT * FROM products WHERE id=?",
-      [productId],
+      "SELECT * FROM products WHERE id=? AND business_id=?",
+      [productId, businessId],
     );
     if (!p) throw Error("Product not found.");
     resultingStock =
@@ -506,12 +537,13 @@ export async function adjustStock(
     if (resultingStock < 0)
       throw Error("Cannot deduct more stock than is currently available.");
     await d.runAsync(
-      "UPDATE products SET stock_qty=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
-      [resultingStock, productId],
+      "UPDATE products SET stock_qty=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=?",
+      [resultingStock, productId, businessId],
     );
     await d.runAsync(
-      "INSERT INTO audit_logs(action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO audit_logs(business_id,action_type,product_id,product_name,old_value,new_value,delta_display,details) VALUES(?,?,?,?,?,?,?,?)",
       [
+        businessId,
         "STOCK_UPDATE",
         productId,
         p.name,

@@ -1,6 +1,6 @@
 # UniPOS System Platform
 
-Formerly AgriVet POS. Phase 2B introduces versioned local migrations and persisted business identity; legacy AgriVet installations retain their records. See [architecture notes](docs/architecture.md).
+Formerly AgriVet POS. Phase 2C explicitly scopes operational repository access to the active business. Phase 2B introduces versioned local migrations and persisted business identity; legacy AgriVet installations retain their records. See [architecture notes](docs/architecture.md).
 
 Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
 
