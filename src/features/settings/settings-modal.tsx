@@ -46,7 +46,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0007",padding:16}}>
  <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:700,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:12}}>
  <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business settings</Text>
- <Text style={{color:C.muted}}>Template: AgriVet & Feed Supply · PHP (locked)</Text>
+ <Text style={{color:C.muted}}>Business template: AgriVet & Feed Supply (locked)</Text>
  <Text style={{color:C.text}}>Business name</Text><Input value={name} onChangeText={setName}/>
  <Text style={{color:C.text}}>Address</Text><Input value={address} onChangeText={setAddress}/>
  <Text style={{color:C.text}}>Contact</Text><Input value={contact} onChangeText={setContact}/>

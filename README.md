@@ -42,3 +42,7 @@ Inventory, sales, and audit logs can be exported as CSV.
 ### Bulk add products (CSV)
 
 Download the blank CSV template from setup or Inventory, populate one product per row, and save as UTF-8 CSV. Required columns: sku, name, category, price_per_kg, sack_kg, sack_price. Optional columns: subcategory, stock_qty (0), low_stock_threshold (25), allow_peso_sale (true), batch_number, expiry_date (YYYY-MM-DD). Use plain decimal numbers without currency symbols or grouping separators. Prices are independent. Bulk add creates new products only; duplicate names or SKUs reject the entire import. Use the original Import CSV action to update matched existing products. No data is uploaded to a server.
+
+### Currency
+
+UniPOS targets Philippine businesses. All monetary amounts use Philippine pesos (PHP, ₱) automatically. There is no currency selection during setup or in Settings. Existing currency metadata is retained for database and backup compatibility.

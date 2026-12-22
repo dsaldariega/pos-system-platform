@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { Button,Input } from "@/components/ui";
 import { useTheme,createTheme,type ThemeAccent,type ThemeMode } from "@/context/theme";
+import { BUSINESS_CURRENCY } from "@/utils/currency";
 import { TEMPLATE_REGISTRY } from "@/templates/registry";
 import { createBusiness } from "@/db/business-repository";
 import { pickCatalog,shareCatalogTemplate } from "@/features/inventory/catalog-file";
@@ -41,7 +42,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   }
   async function submit(){
     if(!name.trim()||!confirmed)throw Error("Enter a business name and confirm your template.");
-    await createBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:"agrivet",currency:"PHP"},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},catalog?.products??[]);
+    await createBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},catalog?.products??[]);
     onComplete();
   }
   const heading=(label:string)=><Text style={{fontWeight:"900",fontSize:16,color:C.text}}>{label}</Text>;
@@ -84,7 +85,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
                 {logo?<Image source={{uri:logo}} style={{width:32,height:32}} resizeMode="contain"/>:null}
                 <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{name.trim()||"Your business"}</Text>
               </View>
-              <Text style={{color:preview.text}}>Product Grid · PHP</Text>
+              <Text style={{color:preview.text}}>Product Grid</Text>
               <Text style={{color:preview.muted}}>Compact List and full color customization are coming in the next phase.</Text>
             </View>
           </View>

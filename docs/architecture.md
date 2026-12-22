@@ -76,3 +76,7 @@ Activity replaces the user-facing Audit tab; existing audit storage and export t
 ## Phase 7: business settings and backups (initial implementation)
 
 Settings edits mutable business profile fields and retains locked template/currency. Bulk-create CSV now previews before confirmation. Versioned JSON backups include operational tables, settings, categories and referenced images encoded in base64. Restoration is restricted to the same business ID and requires an empty cart, explicit RESTORE confirmation, a pre-restore recovery file, and transactional replacement with foreign-key validation. Restore onto a fresh installation or another business is not supported yet. Native sharing permits manually saving to installed cloud storage providers; this is not direct authenticated cloud integration or scheduled sync. Backup files contain private operational data and are not encrypted. Physical-device verification and broader malformed-backup testing are required before release.
+
+### Philippine currency policy
+
+PHP is the sole supported currency. It is assigned internally from BUSINESS_CURRENCY during onboarding; no currency selector or locked currency field is displayed in setup or Settings. Retain persisted currency metadata, validation, and immutable database constraints for compatibility. No conversion or changes to calculations are required.
