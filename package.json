@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "check": "npm run typecheck && npm test && npm run doctor && npm run bundle:check",
-    "test": "tsx --test src/db/seed.test.ts src/utils/sort.test.ts src/utils/csv.test.ts src/utils/sales.test.ts src/db/migrations.test.ts src/features/pos/cart.test.ts src/db/foundation.test.ts src/templates/registry.test.ts src/templates/catalog-csv.test.ts src/theme/custom.test.ts src/db/backup-format.test.ts src/templates/demo-catalog.test.ts src/db/backup-images.test.ts",
+    "test": "tsx --test src/db/seed.test.ts src/utils/sort.test.ts src/utils/csv.test.ts src/utils/sales.test.ts src/db/migrations.test.ts src/features/pos/cart.test.ts src/db/foundation.test.ts src/templates/registry.test.ts src/templates/catalog-csv.test.ts src/theme/custom.test.ts src/db/backup-format.test.ts src/templates/demo-catalog.test.ts src/db/backup-images.test.ts src/templates/retail.test.ts",
     "bundle:check": "expo export --platform android",
     "test:migrations": "tsx --test src/db/migrations.test.ts",
     "test:pos": "tsx --test src/features/pos/cart.test.ts",
@@ -18,7 +18,8 @@
     "test:templates": "tsx --test src/templates/registry.test.ts",
     "test:catalog": "tsx --test src/templates/catalog-csv.test.ts",
     "test:theme": "tsx --test src/theme/custom.test.ts",
-    "test:backup": "tsx --test src/db/backup-format.test.ts"
+    "test:backup": "tsx --test src/db/backup-format.test.ts",
+    "test:retail": "tsx --test src/templates/retail.test.ts"
   },
   "dependencies": {
     "expo": "~58.1.1",

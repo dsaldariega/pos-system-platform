@@ -9,3 +9,7 @@ Do not mark the template available until all paths support piece-based quantitie
 5. Versioned backup compatibility, fresh restore, reset, and isolated DEMO catalog for Retail. Test upgrade, transactional rollback, unit validation, stock deduction, financial totals and device UI.
 
 This is a design plan only; the template is not operational in the current increment.
+
+## First implementation increment
+
+The isolated retail domain, piece-cart arithmetic and retail CSV parser are implemented using safe integer pieces and centavos. The existing AgriVet cart and schema are unchanged. Retail remains coming-soon until native persistence, shared checkout integration, template-specific product/inventory screens, backup and reset support are implemented. The independent retail domain is a staging boundary, not a second active POS or a claim of shared-controller parity. Default low-stock threshold is 5 pieces; CSV blank stock defaults to zero.
