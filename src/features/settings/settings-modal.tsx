@@ -51,7 +51,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0007",padding:16}}>
  <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:700,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:12}}>
  <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business settings</Text>
- <Text style={{color:C.muted}}>Business template: AgriVet & Feed Supply (locked)</Text>
+ <Text style={{color:C.muted}}>Business template: {profile.templateId==="general-retail"?"General Retail":"AgriVet & Feed Supply"} (locked)</Text>
  <Text style={{color:C.text}}>Business name</Text><Input value={name} onChangeText={setName}/>
  <Text style={{color:C.text}}>Address</Text><Input value={address} onChangeText={setAddress}/>
  <Text style={{color:C.text}}>Contact</Text><Input value={contact} onChangeText={setContact}/>
@@ -67,7 +67,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  {!canRestore?<Text style={{color:C.warning}}>Clear the current order before restoring.</Text>:null}
  {backup?<View style={{padding:12,gap:8,borderWidth:1,borderColor:C.warning,borderRadius:C.radiusCard}}>
  <Text style={{color:C.text,fontWeight:"800"}}>{String(backup.tables.business_profiles[0].name)} · {backup.createdAt}</Text>
- <Text style={{color:C.muted}}>{backup.tables.products.length} products · {backup.tables.sales.length} sales · {backup.tables.audit_logs.length} activity records</Text>
+ <Text style={{color:C.muted}}>{backup.tables.products.length+(backup.universal?.universal_products.length??0)} products · {backup.tables.sales.length+(backup.universal?.universal_sales.length??0)} sales · {backup.tables.audit_logs.length+(backup.universal?.stock_movements.length??0)} activity records</Text>
  <Text style={{color:C.warning}}>This replaces the current business records. A local recovery copy is created first. Type RESTORE to confirm.</Text>
  <Input value={confirm} onChangeText={setConfirm} placeholder="RESTORE"/>
  <Button label="Restore backup" disabled={busy||!canRestore||confirm!=="RESTORE"} onPress={()=>void run(restore)}/>

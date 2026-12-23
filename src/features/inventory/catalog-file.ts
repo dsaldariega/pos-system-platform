@@ -15,3 +15,7 @@ export async function pickCatalog(){
   if((result.assets[0].size??0)>5_000_000)throw Error("CSV is too large.");
   return {name:result.assets[0].name,products:parseCatalogCsv(await FileSystem.readAsStringAsync(result.assets[0].uri))};
 }
+
+import {RETAIL_CSV_TEMPLATE,parseRetailCatalog} from "../../templates/retail-csv";
+export async function shareRetailTemplate(){if(!FileSystem.cacheDirectory)throw Error("Storage unavailable.");const uri=FileSystem.cacheDirectory+"unipos-retail-template.csv";await FileSystem.writeAsStringAsync(uri,RETAIL_CSV_TEMPLATE);if(!await Sharing.isAvailableAsync())throw Error("Sharing unavailable.");await Sharing.shareAsync(uri,{mimeType:"text/csv"});}
+export async function pickRetailCatalog(){const result=await DocumentPicker.getDocumentAsync({type:["text/csv","text/comma-separated-values","application/vnd.ms-excel"],copyToCacheDirectory:true});if(result.canceled)return null;if((result.assets[0].size??0)>5_000_000)throw Error("CSV is too large.");return {name:result.assets[0].name,products:parseRetailCatalog(await FileSystem.readAsStringAsync(result.assets[0].uri))};}

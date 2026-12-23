@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AGRIVET_TEMPLATE, TEMPLATE_REGISTRY, getOperationalTemplate } from "./registry";
 import { validateAgriVetProduct, type NewProduct } from "./agrivet-product";
-test("only AgriVet is operational",()=> {
-  assert.equal(TEMPLATE_REGISTRY.filter(t=>t.status==="available").length,1);
+test("AgriVet and Retail are operational",()=> {
+  assert.equal(TEMPLATE_REGISTRY.filter(t=>t.status==="available").length,2);
   assert.deepEqual(getOperationalTemplate("agrivet").saleModes,["KILO","SACK","PESO"]);
-  assert.throws(()=>getOperationalTemplate("general-retail"));
+  assert.equal(getOperationalTemplate("general-retail").capabilities.weightInventory,false);
   assert.equal(AGRIVET_TEMPLATE.defaultCategories.length,3);
 });
 const product:NewProduct={sku:"P1",name:"Feed",category:"Custom feed",subcategory:"",price_per_kg:40,sack_kg:20,sack_price:750,stock_qty:0,low_stock_threshold:5,allow_peso_sale:1,image_uri:null,batch_number:null,expiry_date:null};

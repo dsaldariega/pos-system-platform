@@ -50,3 +50,6 @@ Staged Retail inventory now uses the common DataTable and stock adjustment dialo
 
 ## Universal recovery core
 Backup format 6 explicitly identifies the universal operational engine, including empty businesses. The common recovery core preserves canonical and legacy history, validates stock ledger, remaps images, blocks unresolved checkouts, and supports transactional replacement/reset. Legacy backup formats remain accepted; staged v4 canonical data without an engine marker cannot be restored automatically. Reset now snapshots and deletes under one serialized transaction. Universal restore remains gated in the production wrapper until Retail routing and profile schema activation are complete. The canonical host must share the same serialization boundary with recovery operations. Tests added, not executed.
+
+## Retail activation (development)
+Schema 7 widens the profile template constraint with a startup snapshot. General Retail is selectable for real setup, including optional piece-based CSV import, and routes to the canonical host using the shared live write queue. Retail settings support backup/restore/reset and appearance. AgriVet remains on its original engine. Demo Retail, inventory CSV updates, pack configuration UI, full dashboard parity, and device verification remain pending. This is an untested development increment.

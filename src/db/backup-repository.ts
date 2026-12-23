@@ -17,7 +17,7 @@ export async function restoreBackup(input:unknown,businessId:string|null){
  const b=validateBackup(JSON.parse(JSON.stringify(input)));
  if(businessId!==null&&b.tables.business_profiles[0].id!==businessId)throw Error("Backup belongs to a different business.");
  // Current production host cannot open a universal business yet.
- if(b.schemaVersion===6)throw Error("Universal recovery requires the upcoming template activation.");
+ if(b.schemaVersion===6&&b.tables.business_profiles[0].template_id!=="general-retail")throw Error("Unsupported universal template.");
  if(!FS.documentDirectory)throw Error("Local storage unavailable.");
  const dir=FS.documentDirectory+"restore-"+Date.now()+"/";
  await FS.makeDirectoryAsync(dir,{intermediates:true});

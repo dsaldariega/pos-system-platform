@@ -1,3 +1,7 @@
+import {SettingsModal} from "../features/settings/settings-modal";
+import {AppearanceModal} from "../features/appearance/appearance-modal";
+import {saveAppearance,savePosLayout} from "../db/business-repository";
+import type {BusinessDefinition} from "../business/types";
 import {StockAdjustmentDialog} from "../features/inventory/stock-adjustment-dialog";
 import {CanonicalReportsScreen} from "./canonical-reports-screen";
 import {DataTable} from "../components/data-table";
@@ -15,11 +19,12 @@ import {RetailProductDialog} from "../features/inventory/retail-product-dialog";
 import {parseScaledInput} from "../features/pos/quantity-input";
 const money=(n:number)=>"₱"+(n/100).toFixed(2);
 /** Staged Retail screen: host must supply isolated session and durable pending-request lifecycle before activation. */
-export function CanonicalPosScreen({session,newRequestId}:{session:CanonicalSession;newRequestId:()=>Promise<string>}){
- const {colors:C}=useTheme(),{width}=useWindowDimensions();
- const [items,setItems]=useState<OperationalProduct[]>([]),[cart,setCart]=useState<CanonicalCartLine[]>([]),[selected,setSelected]=useState<OperationalProduct|null>(null),[edit,setEdit]=useState<OperationalProduct|"new"|null>(null),[search,setSearch]=useState(""),[list,setList]=useState(false),[tab,setTab]=useState<"POS"|"Inventory"|"Reports"|"Activity">("POS"),[tender,setTender]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[blocked,setBlocked]=useState(false);
+export function CanonicalPosScreen({session,newRequestId,business,restart,refreshProfile}:{session:CanonicalSession;newRequestId:()=>Promise<string>;business:BusinessDefinition;restart:()=>void;refreshProfile:()=>Promise<void>}){
+ const {colors:C,setAppearance}=useTheme(),{width}=useWindowDimensions();
+ const [items,setItems]=useState<OperationalProduct[]>([]),[cart,setCart]=useState<CanonicalCartLine[]>([]),[selected,setSelected]=useState<OperationalProduct|null>(null),[edit,setEdit]=useState<OperationalProduct|"new"|null>(null),[search,setSearch]=useState(""),[list,setList]=useState(business.configuration.layoutId==="compact-list"),[tab,setTab]=useState<"POS"|"Inventory"|"Reports"|"Activity">("POS"),[tender,setTender]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[blocked,setBlocked]=useState(false);
  const lock=useRef(false),pending=useRef<{id:string;tender:number;lines:ReturnType<typeof checkoutLines>}|null>(null);
  const [initializing,setInitializing]=useState(true);
+ const [settings,setSettings]=useState(false),[appearance,setAppearanceOpen]=useState(false);
  const [adjust,setAdjust]=useState<OperationalProduct|null>(null);
  const total=canonicalTotal(cart),columns=list?1:width>=1000?3:2;
  async function reload(){setItems(await session.catalog());}
@@ -34,7 +39,8 @@ export function CanonicalPosScreen({session,newRequestId}:{session:CanonicalSess
  const frozen=initializing||busy||!!pending.current||blocked;
  async function cancelPending(){if(lock.current||!pending.current)return;lock.current=true;setBusy(true);try{await session.resolve(pending.current.id,true);pending.current=null;setError("");setMessage("Unconfirmed checkout cancelled.");}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
  return <View style={{flex:1,backgroundColor:C.bg,padding:10,gap:8}}>
- <View style={{flexDirection:"row",gap:6,alignItems:"center"}}><Button compact label="POS" secondary={tab!=="POS"} disabled={frozen} onPress={()=>setTab("POS")}/><Button compact label="Inventory" secondary={tab!=="Inventory"} disabled={frozen||cart.length>0} onPress={()=>setTab("Inventory")}/><Button compact label="Reports" secondary={tab!=="Reports"} disabled={frozen||cart.length>0} onPress={()=>setTab("Reports")}/><Button compact label="Activity" secondary={tab!=="Activity"} disabled={frozen||cart.length>0} onPress={()=>setTab("Activity")}/>{tab==="POS"||tab==="Inventory"?<View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search name, SKU or category"/></View>:null}{tab==="POS"?<Button compact label={list?"Grid":"List"} secondary onPress={()=>setList(v=>!v)}/>:null}{tab==="Inventory"?<Button compact label="Add product" disabled={frozen} onPress={()=>setEdit("new")}/>:null}</View>
+ <View style={{flexDirection:"row",alignItems:"center",gap:8}}><Text numberOfLines={1} style={{flex:1,color:C.text,fontWeight:"900",fontSize:18}}>{business.profile.name} · General Retail</Text><Button compact secondary label="Appearance" disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><Button compact secondary label="Settings" disabled={frozen||cart.length>0} onPress={()=>setSettings(true)}/></View>
+ <View style={{flexDirection:"row",gap:6,alignItems:"center"}}><Button compact label="POS" secondary={tab!=="POS"} disabled={frozen} onPress={()=>setTab("POS")}/><Button compact label="Inventory" secondary={tab!=="Inventory"} disabled={frozen||cart.length>0} onPress={()=>setTab("Inventory")}/><Button compact label="Reports" secondary={tab!=="Reports"} disabled={frozen||cart.length>0} onPress={()=>setTab("Reports")}/><Button compact label="Activity" secondary={tab!=="Activity"} disabled={frozen||cart.length>0} onPress={()=>setTab("Activity")}/>{tab==="POS"||tab==="Inventory"?<View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search name, SKU or category"/></View>:null}{tab==="POS"?<Button compact label={list?"Grid":"List"} secondary onPress={()=>{const next=!list;void savePosLayout(session.businessId,next?"compact-list":"product-grid").then(()=>setList(next)).catch(e=>setError(String(e)));}}/>:null}{tab==="Inventory"?<Button compact label="Add product" disabled={frozen} onPress={()=>setEdit("new")}/>:null}</View>
  {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}{message?<Text style={{color:C.success}}>{message}</Text>:null}
  {tab==="Reports"||tab==="Activity"?<CanonicalReportsScreen key={tab} session={session} activity={tab==="Activity"}/>:<View style={{flex:1,flexDirection:"row",gap:8}}>
  {tab==="Inventory"?<DataTable fillHeight rows={filtered} minWidth={760} keyExtractor={p=>String(p.id)} columns={[
@@ -49,5 +55,7 @@ export function CanonicalPosScreen({session,newRequestId}:{session:CanonicalSess
  {adjust?<StockAdjustmentDialog key={adjust.id} product={adjust} onClose={()=>setAdjust(null)} onSave={async(kind,delta,reference)=>{await session.inventory.adjust(session.businessId,adjust.id,kind,delta,reference);try{await reload();}catch{setBlocked(true);setError("Stock saved. Reopen POS to refresh inventory.");}}}/>:null}
  {selected?<SellingOptionDialog key={selected.id} product={selected} cart={cart} onAdd={changeCart} onClose={()=>setSelected(null)}/>:null}
  {edit?<RetailProductDialog key={edit==="new"?"new":edit.id} product={edit==="new"?undefined:edit} onClose={()=>setEdit(null)} onSave={async draft=>{if(edit==="new")await session.inventory.create(session.businessId,draft);else await session.inventory.edit(session.businessId,edit.id,draft);try{await reload();}catch{setBlocked(true);setError("Product saved. Reopen POS to refresh inventory.");}}}/>:null}
+ <SettingsModal visible={settings} profile={business.profile} canRestore={!frozen&&!cart.length&&!edit&&!adjust&&!selected} onClose={()=>setSettings(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
+ <AppearanceModal visible={appearance} onClose={()=>setAppearanceOpen(false)} onSave={async a=>{await saveAppearance(session.businessId,a);setAppearance(a);await refreshProfile();}}/>
  </View>;
 }

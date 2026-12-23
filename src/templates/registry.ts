@@ -1,3 +1,4 @@
+import {RETAIL_DEFAULT_CATEGORIES} from "./retail-product";
 import type { BusinessTemplateId, AvailableTemplateId } from "./types";
 import type { SaleMode } from "../types/cart";
 import type { PosLayoutId } from "../layouts/types";
@@ -25,13 +26,15 @@ export const AGRIVET_TEMPLATE: OperationalTemplate = {
   layouts: ["product-grid", "compact-list"],
   capabilities: { weightInventory: true, sackPricing: true, pesoSelling: true, batchExpiry: true },
 };
+export const RETAIL_TEMPLATE:OperationalTemplate={id:"general-retail",name:"General Retail",description:"Piece-based retail products.",status:"available",version:1,defaultCategories:RETAIL_DEFAULT_CATEGORIES,saleModes:[],layouts:["product-grid","compact-list"],capabilities:{weightInventory:false,sackPricing:false,pesoSelling:false,batchExpiry:false}};
 export const TEMPLATE_REGISTRY: readonly TemplateDescriptor[] = [
   AGRIVET_TEMPLATE,
-  { id: "general-retail", name: "General Retail", description: "Piece-based retail products.", status: "coming-soon" },
+  RETAIL_TEMPLATE,
   { id: "milk-tea-coffee", name: "Milk Tea & Coffee", description: "Sizes, variants and add-ons.", status: "coming-soon" },
   { id: "restaurant-quick-service", name: "Restaurant & Quick Service", description: "Meals and modifiers.", status: "coming-soon" },
 ];
 export function getOperationalTemplate(id: BusinessTemplateId): OperationalTemplate {
+  if(id===RETAIL_TEMPLATE.id)return RETAIL_TEMPLATE;
   if (id !== AGRIVET_TEMPLATE.id) throw new Error("Business template is not available.");
   return AGRIVET_TEMPLATE;
 }

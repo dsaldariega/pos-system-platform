@@ -12,8 +12,8 @@ import { Button,Input } from "@/components/ui";
 import { useTheme,createTheme,type ThemeAccent } from "@/context/theme";
 import { BUSINESS_CURRENCY } from "@/utils/currency";
 import { TEMPLATE_REGISTRY } from "@/templates/registry";
-import { createBusiness } from "@/db/business-repository";
-import { pickCatalog,shareCatalogTemplate } from "@/features/inventory/catalog-file";
+import { createBusiness,createRetailBusiness } from "@/db/business-repository";
+import { pickCatalog,shareCatalogTemplate,pickRetailCatalog,shareRetailTemplate } from "@/features/inventory/catalog-file";
 
 export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const {colors:C}=useTheme();
@@ -26,6 +26,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const mode="light" as const;
   const [accent,setAccent]=useState<ThemeAccent>("forest");
   const [confirmed,setConfirmed]=useState(false);
+  const [template,setTemplate]=useState<"agrivet"|"general-retail">("agrivet");
+  const [retailCatalog,setRetailCatalog]=useState<Awaited<ReturnType<typeof pickRetailCatalog>>>(null);
   const [catalog,setCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
   const [recovery,setRecovery]=useState<Backup|null>(null);
   const [recoveryConfirm,setRecoveryConfirm]=useState("");
@@ -61,6 +63,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   }
   async function submit(){
     if(!name.trim()||!confirmed)throw Error("Enter a business name and confirm your template.");
+    if(template==="general-retail"){await createRetailBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},retailCatalog?.products??[]);onComplete();return;}
     await createBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},catalog?.products??[]);
     onComplete();
   }
@@ -77,7 +80,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     </View>
     <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:12,gap:12}}>
       <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:12}}>
-      {step===0?<View style={{gap:12}}><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Your records stay on this device.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setConfirmed(false);navigate(2);}}/></View>
+      {step===0?<View style={{gap:12}}><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Your records stay on this device.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);setConfirmed(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setTemplate("agrivet");setConfirmed(false);navigate(2);}}/></View>
 <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.tables.products.length} products · {recovery.tables.sales.length} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
 </View>:null}
       {step===1?<View style={panel}>
@@ -93,10 +96,10 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>:null}
       {step===2?<View style={panel}>
             {heading("Business template")}
-            {TEMPLATE_REGISTRY.map(t=><View key={t.id} style={{padding:10,borderWidth:1,borderColor:t.status==="available"?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.status==="available"?C.pale:C.surfaceAlt}}>
-              <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.status==="available"?"Selected":"Coming soon"}</Text>
+            {TEMPLATE_REGISTRY.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"||(demo&&t.id!=="agrivet")}} disabled={busy||t.status!=="available"||(demo&&t.id!=="agrivet")} onPress={()=>{if(t.id==="agrivet"||t.id==="general-retail"){setTemplate(t.id);setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
+              <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?(demo?"Real setup only":"Available"):"Coming soon"}</Text>
               <Text style={{color:C.muted,fontSize:12}}>{t.description}</Text>
-            </View>)}
+            </Pressable>)}
             <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{paddingVertical:10}}>
               <Text style={{color:C.text}}>{confirmed?"☑":"☐"} I understand that changing the template requires setting up a different business.</Text>
             </Pressable>
@@ -114,11 +117,12 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
               <Text style={{color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
             </View>
           </View>:null}
-      {step===4?<View style={{gap:12}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>AgriVet & Feed Supply · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
+      {step===4?<View style={{gap:12}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>{template==="general-retail"?"General Retail":"AgriVet & Feed Supply"} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":template==="general-retail"&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
             {heading("Product catalog (optional)")}
             <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
-            <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(shareCatalogTemplate)}/>
-            <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);})}/>
+            <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(template==="general-retail"?shareRetailTemplate:shareCatalogTemplate)}/>
+            <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{if(template==="general-retail"){setRetailCatalog(null);const next=await pickRetailCatalog();if(next)setRetailCatalog(next);}else{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);}})}/>
+            {retailCatalog?<View style={{gap:6}}><Text style={{color:C.success}}>{retailCatalog.name} · {retailCatalog.products.length} products validated</Text><Button label="Remove CSV" secondary disabled={busy} onPress={()=>setRetailCatalog(null)}/></View>:null}
             {catalog?<View style={{gap:6}}><Text style={{color:C.success,fontWeight:"800"}}>{catalog.name} · {catalog.products.length} products validated</Text>
               {catalog.products.slice(0,5).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg</Text>)}
               {catalog.products.length>5?<Text style={{color:C.muted}}>and {catalog.products.length-5} more</Text>:null}

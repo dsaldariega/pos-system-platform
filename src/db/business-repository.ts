@@ -1,3 +1,5 @@
+import type {AvailableTemplateId} from "../templates/types";
+import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
 import {THEME_PRESETS} from "../theme/types";
 import { validateAppearance } from "../theme/custom";
 import { assertActiveBusiness } from "./business-scope";
@@ -14,7 +16,7 @@ import { assertNewBusinessProfile } from "../business/validation";
 interface BusinessRow {
   id: string; name: string; logo_uri: string | null;
   address: string | null; contact: string | null;
-  template_id: "agrivet"; currency: "PHP"; operational_engine: "legacy"|"universal";
+  template_id: AvailableTemplateId; currency: "PHP"; operational_engine: "legacy"|"universal";
   template_version: number | null; layout_id: PosLayoutId | null;
   appearance_json: string | null;
 }
@@ -28,7 +30,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   if (!rows.length) return null;
   if (rows.length !== 1) throw new Error("Multiple businesses are not supported yet.");
   const row = rows[0];
-  if(row.operational_engine!=="legacy")throw Error("This business requires the universal operational interface. No legacy records were changed.");
+  if(row.operational_engine!==(row.template_id==="general-retail"?"universal":"legacy"))throw Error("Unsupported template and operational engine combination.");
   if (row.template_version === null || !row.layout_id || !row.appearance_json) {
     throw new Error("Business configuration is incomplete.");
   }
@@ -45,6 +47,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
 
 export async function createBusiness(definition:BusinessDefinition, products:readonly NewProduct[] = []):Promise<void>{
   const {profile,configuration}=definition;
+  if(profile.templateId!=="agrivet")throw Error("Use Retail business setup.");
   assertNewBusinessProfile(profile);
   const template=getOperationalTemplate(profile.templateId);
   if(configuration.templateVersion!==template.version || configuration.layoutId!=="product-grid")throw Error("Unsupported initial configuration.");
@@ -75,4 +78,23 @@ export async function updateBusinessProfile(id:string,fields:{name:string;addres
  if(id.startsWith("demo-")&&!fields.name.trim().startsWith("DEMO"))throw Error("Demo business names must start with DEMO.");
  const db=await getDb();await assertActiveBusiness(db,id);
  await serializeWrite(async()=>{await db.runAsync("UPDATE business_profiles SET name=?,address=?,contact=?,logo_uri=? WHERE id=?",[fields.name.trim(),fields.address,fields.contact,fields.logoUri,id]);});
+}
+
+export async function createRetailBusiness(definition:BusinessDefinition,products:readonly RetailProductInput[]=[]){
+ const {profile,configuration}=definition;assertNewBusinessProfile(profile);
+ if(profile.templateId!=="general-retail"||configuration.templateVersion!==1)throw Error("Invalid Retail configuration.");
+ validateAppearance(configuration.appearance);
+ for(const p of products){validateRetailProduct(p);if(p.unitPriceCentavos<=0)throw Error("Retail prices must be positive.");}
+ const db=await getDb();await serializeWrite(()=>db.withTransactionAsync(async()=>{
+ if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles"))?.n)throw Error("A business already exists.");
+ await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,operational_engine) VALUES(?,?,?,?,?,?,?,'universal')",[profile.id,profile.name.trim(),profile.logoUri,profile.address,profile.contact,profile.templateId,profile.currency]);
+ await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[profile.id,1,configuration.layoutId,JSON.stringify(configuration.appearance)]);
+ for(const name of getOperationalTemplate(profile.templateId).defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,name]);
+ for(const [i,p] of products.entries()){
+ const id=i+1;await db.runAsync("INSERT OR IGNORE INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,p.category.trim()]);
+ await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units) VALUES(?,?,?,?,?,?,?,'piece',?,?)",[profile.id,id,p.sku.trim(),p.name.trim(),p.category.trim(),p.subcategory,p.imageUri,p.stockPieces,p.lowStockPieces]);
+ await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,'piece','Piece','piece',1,?,1)",[profile.id,id,p.unitPriceCentavos]);
+ if(p.stockPieces)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,'piece','opening',?,?,'setup')",[profile.id,id,p.stockPieces,p.stockPieces]);
+ }
+ }));
 }
