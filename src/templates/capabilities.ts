@@ -1,19 +1,33 @@
 import type {BusinessTemplateId} from "./types";
 import type {StockUnit} from "../domain/selling";
+export type SellingMode="PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT";
 export interface TemplateCapabilities{
  stockUnits:readonly StockUnit[];
- sellingModes:readonly ("PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT")[];
- batchExpiry:boolean;
- variants:boolean;
- modifiers:boolean;
- recipeInventory:boolean;
- barcode:boolean;
- orderTypes:boolean;
+ sellingModes:readonly SellingMode[];
+ batchExpiry:boolean;variants:boolean;modifiers:boolean;recipeInventory:boolean;barcode:boolean;orderTypes:boolean;
 }
-/** Planned capabilities are distinct from availability. No unfinished feature is enabled by this registry. */
-export const TEMPLATE_CAPABILITIES:Readonly<Record<BusinessTemplateId,TemplateCapabilities>>={
- agrivet:{stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true,variants:false,modifiers:false,recipeInventory:false,barcode:false,orderTypes:false},
- "general-retail":{stockUnits:["piece"],sellingModes:["PIECE","PACK"],batchExpiry:true,variants:true,modifiers:false,recipeInventory:false,barcode:true,orderTypes:false},
- "milk-tea-coffee":{stockUnits:["piece","gram"],sellingModes:["PIECE","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,barcode:false,orderTypes:true},
- "restaurant-quick-service":{stockUnits:["piece","gram"],sellingModes:["PIECE","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,barcode:false,orderTypes:true}
+export type Engine="legacy"|"universal";
+export type CapabilityProfile={engine:Engine|null;available:TemplateCapabilities;planned:TemplateCapabilities};
+const none:TemplateCapabilities={stockUnits:[],sellingModes:[],batchExpiry:false,variants:false,modifiers:false,recipeInventory:false,barcode:false,orderTypes:false};
+const agrivet:TemplateCapabilities={...none,stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true};
+const retail:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE"]};
+const food:TemplateCapabilities={...none,stockUnits:["piece","gram"],sellingModes:["PIECE","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,orderTypes:true};
+/** Single capability source. Planned features are never authorization to perform an operation. */
+export const CAPABILITY_PROFILES:Readonly<Record<BusinessTemplateId,CapabilityProfile>>={
+ agrivet:{engine:"legacy",available:agrivet,planned:agrivet},
+ "general-retail":{engine:"universal",available:retail,planned:{...retail,sellingModes:["PIECE","PACK"],batchExpiry:true,variants:true,barcode:true}},
+ "milk-tea-coffee":{engine:null,available:none,planned:food},
+ "restaurant-quick-service":{engine:null,available:none,planned:food}
 };
+export function getCapabilityProfile(id:BusinessTemplateId){const p=CAPABILITY_PROFILES[id];if(!p)throw Error("Unknown business template.");return p;}
+/** Compatibility projection for existing planning consumers. */
+export const TEMPLATE_CAPABILITIES:Readonly<Record<BusinessTemplateId,TemplateCapabilities>>={
+ agrivet:CAPABILITY_PROFILES.agrivet.planned,"general-retail":CAPABILITY_PROFILES["general-retail"].planned,
+ "milk-tea-coffee":CAPABILITY_PROFILES["milk-tea-coffee"].planned,"restaurant-quick-service":CAPABILITY_PROFILES["restaurant-quick-service"].planned
+};
+export function assertTemplateEngine(id:BusinessTemplateId,engine:string){
+ if(getCapabilityProfile(id).engine!==engine)throw Error("Unsupported template and operational engine combination.");
+}
+export function assertAvailableStockUnit(id:BusinessTemplateId,unit:StockUnit){
+ if(!getCapabilityProfile(id).available.stockUnits.includes(unit))throw Error("Inventory unit is unavailable for this template.");
+}

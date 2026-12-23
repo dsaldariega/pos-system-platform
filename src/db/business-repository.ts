@@ -1,3 +1,4 @@
+import {assertTemplateEngine} from "../templates/capabilities";
 import type {AvailableTemplateId} from "../templates/types";
 import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
 import {THEME_PRESETS} from "../theme/types";
@@ -30,7 +31,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   if (!rows.length) return null;
   if (rows.length !== 1) throw new Error("Multiple businesses are not supported yet.");
   const row = rows[0];
-  if(row.operational_engine!==(row.template_id==="general-retail"?"universal":"legacy"))throw Error("Unsupported template and operational engine combination.");
+  assertTemplateEngine(row.template_id,row.operational_engine);
   if (row.template_version === null || !row.layout_id || !row.appearance_json) {
     throw new Error("Business configuration is incomplete.");
   }

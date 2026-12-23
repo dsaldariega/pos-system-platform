@@ -53,3 +53,6 @@ Backup format 6 explicitly identifies the universal operational engine, includin
 
 ## Retail activation (development)
 Schema 7 widens the profile template constraint with a startup snapshot. General Retail is selectable for real setup, including optional piece-based CSV import, and routes to the canonical host using the shared live write queue. Retail settings support backup/restore/reset and appearance. AgriVet remains on its original engine. Demo Retail, inventory CSV updates, pack configuration UI, full dashboard parity, and device verification remain pending. This is an untested development increment.
+
+## Phase 9B.1 — capability consolidation
+Capability profiles now distinguish available features, planned features and the operational engine. The operational registry derives its capability metadata from that source, while the planning projection remains backward compatible. Business startup validates template/engine compatibility through the registry. Current Retail piece selling is enabled; pack configuration, variants, barcode and expiry support remain planned. AgriVet remains legacy until its migration and validation are complete. No schema changes or automatic data conversion in this increment.

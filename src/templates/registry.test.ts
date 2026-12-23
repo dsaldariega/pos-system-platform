@@ -1,3 +1,4 @@
+import {getCapabilityProfile,assertTemplateEngine,assertAvailableStockUnit} from "./capabilities";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AGRIVET_TEMPLATE, TEMPLATE_REGISTRY, getOperationalTemplate } from "./registry";
@@ -15,4 +16,17 @@ test("custom category and zero stock are valid; invalid prices and dates are rej
   assert.throws(()=>validateAgriVetProduct({...product,sack_kg:0}));
   assert.throws(()=>validateAgriVetProduct({...product,expiry_date:"2026-02-30"}));
   assert.throws(()=>validateAgriVetProduct({...product,category:"All"}));
+});
+
+test("operational capabilities are distinct from planned capabilities",()=>{
+ const retail=getOperationalTemplate("general-retail");
+ assert.deepEqual(retail.capabilities.sellingModes,["PIECE"]);
+ assert.equal(retail.capabilities.barcode,false);
+ assert.equal(retail.plannedCapabilities.barcode,true);
+ assert.equal(retail.engine,"universal");
+ assert.deepEqual(getCapabilityProfile("milk-tea-coffee").available.sellingModes,[]);
+ assert.throws(()=>getOperationalTemplate("milk-tea-coffee"));
+ assert.throws(()=>assertTemplateEngine("general-retail","legacy"));
+ assert.doesNotThrow(()=>assertTemplateEngine("agrivet","legacy"));
+ assert.throws(()=>assertAvailableStockUnit("general-retail","gram"));
 });

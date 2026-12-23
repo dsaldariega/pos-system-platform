@@ -1,3 +1,4 @@
+import {getCapabilityProfile,type TemplateCapabilities,type Engine} from "./capabilities";
 import {RETAIL_DEFAULT_CATEGORIES} from "./retail-product";
 import type { BusinessTemplateId, AvailableTemplateId } from "./types";
 import type { SaleMode } from "../types/cart";
@@ -16,7 +17,13 @@ export interface OperationalTemplate extends TemplateDescriptor {
   defaultCategories: readonly string[];
   saleModes: readonly SaleMode[];
   layouts: readonly PosLayoutId[];
-  capabilities: { weightInventory: boolean; sackPricing: boolean; pesoSelling: boolean; batchExpiry: boolean };
+  capabilities: TemplateCapabilities & { weightInventory: boolean; sackPricing: boolean; pesoSelling: boolean };
+  engine: Engine;
+  plannedCapabilities: TemplateCapabilities;
+}
+function operationalCapabilities(id:AvailableTemplateId){
+ const p=getCapabilityProfile(id);if(!p.engine)throw Error("Template is not operational.");
+ return {engine:p.engine,plannedCapabilities:p.planned,capabilities:{...p.available,weightInventory:p.available.stockUnits.includes("gram"),sackPricing:p.available.sellingModes.includes("SACK"),pesoSelling:p.available.sellingModes.includes("PESO")}};
 }
 export const AGRIVET_TEMPLATE: OperationalTemplate = {
   id: "agrivet", name: "AgriVet & Feed Supply", description: "Kilo, sack and peso-value sales.",
@@ -24,9 +31,9 @@ export const AGRIVET_TEMPLATE: OperationalTemplate = {
   defaultCategories: ["Cat Food", "Dog Food", "Chicken Feeds"],
   saleModes: ["KILO", "SACK", "PESO"],
   layouts: ["product-grid", "compact-list"],
-  capabilities: { weightInventory: true, sackPricing: true, pesoSelling: true, batchExpiry: true },
+  ...operationalCapabilities("agrivet"),
 };
-export const RETAIL_TEMPLATE:OperationalTemplate={id:"general-retail",name:"General Retail",description:"Piece-based retail products.",status:"available",version:1,defaultCategories:RETAIL_DEFAULT_CATEGORIES,saleModes:[],layouts:["product-grid","compact-list"],capabilities:{weightInventory:false,sackPricing:false,pesoSelling:false,batchExpiry:false}};
+export const RETAIL_TEMPLATE:OperationalTemplate={id:"general-retail",name:"General Retail",description:"Piece-based retail products.",status:"available",version:1,defaultCategories:RETAIL_DEFAULT_CATEGORIES,saleModes:[],layouts:["product-grid","compact-list"],...operationalCapabilities("general-retail")};
 export const TEMPLATE_REGISTRY: readonly TemplateDescriptor[] = [
   AGRIVET_TEMPLATE,
   RETAIL_TEMPLATE,
