@@ -25,3 +25,5 @@ Legacy AgriVet and universal Retail are the proposed initial release scope. Univ
 
 ## UI and sample history refinements
 Check rounded corners, anchored dropdown placement, outside dismissal (except during protected writes), and contrast in all eight presets. Fresh AgriVet sample setup now creates 80 synthetic products and 730 days of simulated sales and stock replenishment in its existing sample-only business transaction. Existing sample databases are not automatically reseeded. This is not an isolated Demo Space. Validate generation time and large history scrolling on device. Distribution target: GitHub Releases APK, not Play Store.
+
+General Template (existing general-retail ID) is now the first/default template. Sample setup supports both General and AgriVet, with 80 products and 730 days of synthetic history. Milk Tea & Coffee and Restaurant & Quick Service remain Coming soon until their distinct capabilities are implemented. General sample generation is transactional, restricted to a new sample business, and uses canonical piece stock movements. Test both samples, backup/restore and performance. No isolated Demo Space yet.

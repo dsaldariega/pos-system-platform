@@ -33,10 +33,10 @@ export const AGRIVET_TEMPLATE: OperationalTemplate = {
   layouts: ["product-grid", "compact-list"],
   ...operationalCapabilities("agrivet"),
 };
-export const RETAIL_TEMPLATE:OperationalTemplate={id:"general-retail",name:"General Retail",description:"Piece-based retail products.",status:"available",version:1,defaultCategories:RETAIL_DEFAULT_CATEGORIES,saleModes:[],layouts:["product-grid","compact-list"],...operationalCapabilities("general-retail")};
+export const RETAIL_TEMPLATE:OperationalTemplate={id:"general-retail",name:"General Template",description:"Flexible everyday POS for shops and small businesses. Sell pieces, packs or boxes.",status:"available",version:1,defaultCategories:RETAIL_DEFAULT_CATEGORIES,saleModes:[],layouts:["product-grid","compact-list"],...operationalCapabilities("general-retail")};
 export const TEMPLATE_REGISTRY: readonly TemplateDescriptor[] = [
-  AGRIVET_TEMPLATE,
   RETAIL_TEMPLATE,
+  AGRIVET_TEMPLATE,
   { id: "milk-tea-coffee", name: "Milk Tea & Coffee", description: "Sizes, variants and add-ons.", status: "coming-soon" },
   { id: "restaurant-quick-service", name: "Restaurant & Quick Service", description: "Meals and modifiers.", status: "coming-soon" },
 ];

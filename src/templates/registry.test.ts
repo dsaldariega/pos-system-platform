@@ -1,3 +1,4 @@
+import {demoRetailCatalog} from "./demo-retail";
 import {getCapabilityProfile,assertTemplateEngine,assertAvailableStockUnit} from "./capabilities";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -30,3 +31,5 @@ test("operational capabilities are distinct from planned capabilities",()=>{
  assert.doesNotThrow(()=>assertTemplateEngine("agrivet","legacy"));
  assert.throws(()=>assertAvailableStockUnit("general-retail","gram"));
 });
+
+test("General Template is the first available choice; food service remains planned",()=>{assert.equal(TEMPLATE_REGISTRY[0].id,"general-retail");assert.equal(TEMPLATE_REGISTRY[0].name,"General Template");assert.equal(TEMPLATE_REGISTRY[1].id,"agrivet");assert.equal(TEMPLATE_REGISTRY[2].id,"milk-tea-coffee");const rows=demoRetailCatalog();assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));});

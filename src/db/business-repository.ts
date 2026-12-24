@@ -1,3 +1,4 @@
+import {insertDemoRetailHistory} from "./demo-retail-history";
 import {insertDemoHistory} from "./demo-history-repository";
 import {assertTemplateEngine} from "../templates/capabilities";
 import type {AvailableTemplateId} from "../templates/types";
@@ -99,5 +100,6 @@ export async function createRetailBusiness(definition:BusinessDefinition,product
  await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,'piece','Piece','piece',1,?,1)",[profile.id,id,p.unitPriceCentavos]);
  if(p.stockPieces)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,'piece','opening',?,?,'setup')",[profile.id,id,p.stockPieces,p.stockPieces]);
  }
+ if(profile.id.startsWith("demo-"))await insertDemoRetailHistory(db,profile.id,products);
  }));
 }
