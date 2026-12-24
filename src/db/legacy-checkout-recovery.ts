@@ -1,3 +1,4 @@
+import {assertLegacyLineQuote} from "../features/pos/legacy-line-validation";
 import type {CartLine} from "../types";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -11,7 +12,11 @@ export async function assertLegacyEngine(db:CheckoutDatabase,id:string){
 }
 export function validateLegacyPending(p:LegacyPending){
  if(!p||typeof p.requestId!=="string"||!p.requestId||!Array.isArray(p.lines)||!p.lines.length||!Number.isFinite(p.tender)||p.tender<=0||p.lines.some(l=>!l?.product||!Number.isSafeInteger(l.product.id)||!Number.isFinite(l.lineTotal)||l.lineTotal<=0||!Number.isFinite(l.quantityKg)||l.quantityKg<=0||!Number.isFinite(l.unitPrice)||l.unitPrice<=0||!["KILO","SACK","PESO"].includes(l.saleMode)))throw Error("Invalid pending order.");
- if(Number(p.tender.toFixed(2))<p.lines.reduce((n,l)=>n+Math.round(l.lineTotal*100),0)/100)throw Error("Insufficient payment.");
+ const cents=p.lines.reduce((n,l)=>n+Math.round(l.lineTotal*100),0);
+ if(!Number.isSafeInteger(cents)||!Number.isSafeInteger(Math.round(p.tender*100)))throw Error("Order amount outside supported range.");
+ if(Number(p.tender.toFixed(2))<cents/100)throw Error("Insufficient payment.");
+ // Older pending payloads must remain readable, including already saved receipts.
+ for(const line of p.lines)if(line.quoteInputs!==undefined)assertLegacyLineQuote(line);
  return p;
 }
 export async function readLegacyPending(db:CheckoutDatabase,id:string){

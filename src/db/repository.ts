@@ -1,3 +1,4 @@
+import {assertLegacyLineQuote} from "../features/pos/legacy-line-validation";
 import {assertLegacyEngine,readLegacyPending,prepareLegacyPending,resolveLegacyPending,type LegacyPending} from "./legacy-checkout-recovery";
 import { parseCsv } from "@/utils/csv";
 import { getDb } from "./database";
@@ -140,8 +141,9 @@ export const resolveLegacyCheckout=(id:string,requestId:string,cancel=false)=>se
 export const newLegacyRequestId=()=>serializeWrite(async()=>{const d=await getDb();const row=await d.getFirstAsync<{id:string}>("SELECT lower(hex(randomblob(16))) id");if(!row)throw Error("Cannot create request.");return row.id;});
 export async function completeSale(businessId: string, lines: CartLine[], tender: number, requestId?:string) {
   if (!lines.length) throw Error("Order is empty.");
-  const total = lines.reduce((a,l)=>a+Math.round(l.lineTotal*100),0)/100;
-  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(tender))
+  const totalCents = lines.reduce((a,l)=>a+Math.round(l.lineTotal*100),0);
+  const total=totalCents/100;
+  if (!Number.isSafeInteger(totalCents) || total <= 0 || !Number.isFinite(tender) || !Number.isSafeInteger(Math.round(tender*100)))
     throw Error("Order total and tender must be valid amounts.");
   const amountTendered = Number(tender.toFixed(2));
   if (amountTendered < total)
@@ -163,36 +165,7 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
     invoice="AV-"+stamp;
     const requestedByProduct = new Map<number, number>();
     for (const l of lines) {
-      if (
-        !Number.isFinite(l.quantityKg) ||
-        l.quantityKg <= 0 ||
-        !Number.isFinite(l.unitPrice) ||
-        l.unitPrice <= 0 ||
-        !Number.isFinite(l.lineTotal) ||
-        l.lineTotal <= 0 ||
-        !["KILO", "SACK", "PESO"].includes(l.saleMode)
-      )
-        throw Error("Invalid sale line for " + l.product.name);
-      if (
-        l.saleMode === "KILO" &&
-        Math.abs(l.quantityKg * l.unitPrice - l.lineTotal) > 0.02
-      )
-        throw Error("Invalid kilo sale total for " + l.product.name);
-      if (
-        l.saleMode === "PESO" &&
-        Math.abs(l.quantityKg * l.unitPrice - l.lineTotal) >
-          Math.max(0.02, l.product.price_per_kg * 0.0005 + 0.01)
-      )
-        throw Error("Invalid peso sale total for " + l.product.name);
-      if (
-        l.saleMode === "SACK" &&
-        (!Number.isFinite(l.product.sack_kg) ||
-          l.product.sack_kg <= 0 ||
-          Math.abs(
-            (l.quantityKg / l.product.sack_kg) * l.unitPrice - l.lineTotal,
-          ) > 0.02)
-      )
-        throw Error("Invalid sack sale total for " + l.product.name);
+      assertLegacyLineQuote(l);
       requestedByProduct.set(
         l.product.id,
         (requestedByProduct.get(l.product.id) || 0) + l.quantityKg,

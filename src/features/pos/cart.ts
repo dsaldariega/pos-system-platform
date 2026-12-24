@@ -29,6 +29,7 @@ export function addCartLine(cart: readonly CartLine[], product: Product, mode: S
     unitPrice: calc.unitPrice,
     lineTotal: (Math.round((old?.lineTotal || 0)*100)+Math.round(calc.lineTotal*100))/100,
     saleMode: mode,
+    ...(old&&!old.quoteInputs?{}:{quoteInputs:[...(old?.quoteInputs??[]),input]}),
   };
   return old ? cart.map(candidate => matchesCartLine(candidate, line) ? line : candidate) : [...cart, line];
 }
@@ -44,5 +45,5 @@ export function adjustCartQuantity(cart: readonly CartLine[], line: CartLine, di
   const reserved = cart.filter(candidate => candidate.product.id === current.product.id && !matchesCartLine(candidate, current))
     .reduce((sum, candidate) => sum + candidate.quantityKg, 0);
   assertStockAvailable(calculation.quantityKg, current.product.stock_qty - reserved);
-  return cart.map(candidate => matchesCartLine(candidate, current) ? { ...candidate, ...calculation } : candidate);
+  return cart.map(candidate => matchesCartLine(candidate, current) ? { ...candidate, ...calculation, quoteInputs:[nextInput] } : candidate);
 }

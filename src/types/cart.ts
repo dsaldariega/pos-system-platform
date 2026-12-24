@@ -6,4 +6,6 @@ export interface CartLine {
   unitPrice: number;
   lineTotal: number;
   saleMode: SaleMode;
+  /** Inputs of individually rounded quotes; absent only in older recovered carts. */
+  quoteInputs?: number[];
 }

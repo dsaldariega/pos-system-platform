@@ -35,7 +35,7 @@ test("AgriVet editor metadata persists without rewriting stock",async()=>{
  const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
  try{await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','agrivet','PHP','universal')");
  const writer=createCanonicalInventory(db);const draft:CatalogDraft={sku:"F",name:"Feed",category:"Feed",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:12500,lowStock:2500,allowValueSale:true,options:buildAgriVetOptions(13000,25000,300000,true),batchNumber:"B1",expiryDate:"2027-02-28"};
- const id=await writer.create("b",draft);await writer.edit("b",id,{...draft,openingStock:0,batchNumber:"B2"});const [p]=await readCanonicalCatalog(db,"b");assert.equal(p.stockQuantity,12500);assert.equal(p.batchNumber,"B2");assert.equal(p.expiryDate,"2027-02-28");assert.throws(()=>writer.create("b",{...draft,expiryDate:"2027-02-30"}));
+ const id=await writer.create("b",draft);await writer.edit("b",id,{...draft,openingStock:0,batchNumber:"B2"});const [p]=await readCanonicalCatalog(db,"b");assert.equal(p.stockQuantity,12500);assert.equal(p.batchNumber,"B2");assert.equal(p.expiryDate,"2027-02-28");await assert.rejects(writer.create("b",{...draft,expiryDate:"2027-02-30"}));
  }finally{sqlite.close();}
 });
 

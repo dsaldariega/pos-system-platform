@@ -1,3 +1,4 @@
+import {assertLegacyLineQuote} from "./legacy-line-validation";
 import {deliverCheckoutFeedback} from "./feedback-delivery";
 import {filterQuickAccess} from "./quick-access";
 import {findBarcodeProduct} from "./barcode-lookup";
@@ -106,4 +107,24 @@ test("checkout feedback defaults can be silent and failed channels cannot reject
  assert.equal(sounds,0);assert.equal(vibrations,0);
  assert.deepEqual(await deliverCheckoutFeedback({sound:true,vibration:true},ports),{sound:false,vibration:true});
  assert.equal(sounds,1);assert.equal(vibrations,1);
+});
+
+test("merged legacy quotes reconcile repeated per-add rounding without changing the displayed total",()=>{
+ const feed={...product,price_per_kg:133.33,stock_qty:1000,sack_kg:25.123,sack_price:1234.57};
+ for(const [mode,input] of [["KILO",0.333],["PESO",10],["SACK",0.125]] as const){
+  let cart:ReturnType<typeof addCartLine>=[];
+  const single=addCartLine([],feed,mode,input)[0];
+  for(let i=0;i<30;i++)cart=addCartLine(cart,feed,mode,input);
+  assert.equal(cart.length,1);assert.equal(cart[0].quoteInputs?.length,30);
+  assert.equal(cartTotal(cart),Math.round(single.lineTotal*100)*30/100);
+  assert.doesNotThrow(()=>assertLegacyLineQuote(cart[0]));
+  assert.throws(()=>assertLegacyLineQuote({...cart[0],lineTotal:cart[0].lineTotal+0.01}),/do not match/);
+  assert.throws(()=>assertLegacyLineQuote({...cart[0],quantityKg:cart[0].quantityKg+0.001}),/do not match/);
+  assert.throws(()=>assertLegacyLineQuote({...cart[0],quoteInputs:[...cart[0].quoteInputs!,0]}));
+  const adjusted=adjustCartQuantity(cart,cart[0],"increase");
+  assert.equal(adjusted[0].quoteInputs?.length,1);assert.doesNotThrow(()=>assertLegacyLineQuote(adjusted[0]));
+ }
+ const older={...addCartLine([],product,"KILO",1)[0]};delete older.quoteInputs;
+ assert.doesNotThrow(()=>assertLegacyLineQuote(older));
+ assert.equal(addCartLine([older],product,"KILO",1)[0].quoteInputs,undefined);
 });
