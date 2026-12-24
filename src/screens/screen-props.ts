@@ -26,7 +26,8 @@ export interface ScreenViewModel {
   removeLine: (line: CartLine) => void;
   undoName:string|null;
   undoRemoved:()=>void;
-  selectProduct: (product: Product) => void;
+  selectProduct: (product: Product) => import("@/features/pos/barcode-lookup").ProductSelectionResult;
+  scanDisabled:boolean;
   adjustCartLine: (line: CartLine, direction: "increase" | "decrease") => void;
   openCheckout: () => void;
   name: string;

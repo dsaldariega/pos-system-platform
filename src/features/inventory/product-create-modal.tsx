@@ -60,7 +60,7 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
       <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:680,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:18,gap:12}}>
         <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Add product</Text>
         <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
-          {field("SKU",sku,setSku)}{field("Product name",name,setName)}
+          {field("SKU / barcode",sku,setSku)}{field("Product name",name,setName)}
           {field("Subcategory (optional)",subcategory,setSubcategory)}
           <View style={{width:"48%",flexGrow:1,gap:4}}>
             <Text style={{color:C.text,fontWeight:"700",fontSize:14}}>Category</Text>

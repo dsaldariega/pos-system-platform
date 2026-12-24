@@ -1,3 +1,4 @@
+import type {ProductSelectionResult} from "./barcode-lookup";
 import { useMemo, useRef, useState } from "react";
 import type { CartLine, Product, SaleMode } from "../../types";
 import { completeSale } from "../../db/repository";
@@ -38,9 +39,12 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     : mode === "SACK" ? ["1", "2", "3", "5"] : ["20", "50", "100", "200"];
   const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
 
-  function selectProduct(product: Product) {
-    if(refreshBlocked.current){notify("Reopen the app to refresh saved stock before selling.","warning");return;}
+  function selectProduct(product: Product):ProductSelectionResult {
+    if(checkoutLock.current||checkoutOpen||selected)return "rejected";
+    if(refreshBlocked.current){notify("Reopen the app to refresh saved stock before selling.","warning");return "rejected";}
+    if(remainingStock(cartRef.current,product)<=0){notify("No remaining stock for "+product.name+".","warning");return "rejected";}
     setSelected(product); setQty("0"); setSaleMode("KILO");
+    return "options";
   }
   function addLine() {
     if (!selected || checkoutLock.current) return;

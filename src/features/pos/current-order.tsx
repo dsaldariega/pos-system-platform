@@ -14,10 +14,12 @@ function quantity(l:CanonicalCartLine){
  if(l.quote.stockUnit==="gram")return l.quote.optionId==="sack"?String(l.quote.inputUnits/(o?.quantityScale??1000))+" sack(s)":kg(l.quote.stockUnits);
  return String(l.quote.inputUnits)+(o?.stockPerOption===1?" pcs":" × "+l.optionLabel);
 }
-type Props={cart:readonly CanonicalCartLine[];compact:boolean;panelWidth:number;frozen:boolean;busy:boolean;blocked:boolean;initializing:boolean;pendingTender:number|null;pendingTotal:number|null;tender:string;onTender:(v:string)=>void;onStep:(index:number,delta:-1|1,line:CanonicalCartLine)=>void;onRemove:(index:number,line:CanonicalCartLine)=>void;undoName:string|null;onUndo:()=>void;onPaymentOpen:()=>void;onClear:()=>void;onSubmit:()=>void;onCancelPending:()=>void;error:string};
-export function CurrentOrder({cart,compact,panelWidth,frozen,busy,blocked,initializing,pendingTender,pendingTotal,tender,onTender,onStep,onRemove,undoName,onUndo,onPaymentOpen,onClear,onSubmit,onCancelPending,error}:Props){
+type Props={cart:readonly CanonicalCartLine[];compact:boolean;panelWidth:number;frozen:boolean;busy:boolean;blocked:boolean;initializing:boolean;pendingTender:number|null;pendingTotal:number|null;tender:string;onTender:(v:string)=>void;onStep:(index:number,delta:-1|1,line:CanonicalCartLine)=>void;onRemove:(index:number,line:CanonicalCartLine)=>void;undoName:string|null;onUndo:()=>void;onPaymentOpen:()=>void;onDialogChange:(open:boolean)=>void;onClear:()=>void;onSubmit:()=>void;onCancelPending:()=>void;error:string};
+export function CurrentOrder({cart,compact,panelWidth,frozen,busy,blocked,initializing,pendingTender,pendingTotal,tender,onTender,onStep,onRemove,undoName,onUndo,onPaymentOpen,onDialogChange,onClear,onSubmit,onCancelPending,error}:Props){
  const {colors:C}=useTheme(),{height}=useWindowDimensions();
  const [dialog,setDialog]=useState<"order"|"payment"|null>(null);
+ useEffect(()=>{onDialogChange(dialog!==null);},[dialog,onDialogChange]);
+ useEffect(()=>()=>onDialogChange(false),[onDialogChange]);
  const pending=pendingTender!==null,total=pendingTotal??canonicalTotal(cart),count=cart.length;
  const unknownTotal=pending&&pendingTotal===null&&!count;
  const totalLabel=unknownTotal?"Pending verification":money(total);

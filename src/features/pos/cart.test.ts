@@ -1,3 +1,4 @@
+import {findBarcodeProduct} from "./barcode-lookup";
 import {createRemovalUndo,restoreRemoval} from "./cart-removal-undo";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -74,4 +75,15 @@ test("undo restores exact removed legacy line and order, including rounded value
  const empty=adjustCartQuantity(single,single[0],"decrease");
  assert.strictEqual(restoreRemoval(createRemovalUndo(single,empty,product.name),empty),single);
  assert.equal(createRemovalUndo(before,[],product.name),null);
+});
+
+test("SKU scan matches exactly across the catalog without losing leading zeros",()=>{
+ const rows=[{sku:"001234",name:"First"},{sku:"1234",name:"Second"},{sku:"FEED-01",name:"Feed"}];
+ assert.deepEqual(findBarcodeProduct(rows,"001234\r\n"),{status:"matched",product:rows[0]});
+ assert.deepEqual(findBarcodeProduct(rows,"1234"),{status:"matched",product:rows[1]});
+ assert.deepEqual(findBarcodeProduct(rows," feed-01 "),{status:"matched",product:rows[2]});
+ assert.deepEqual(findBarcodeProduct(rows,"01234"),{status:"not-found"});
+ assert.deepEqual(findBarcodeProduct(rows,"FEED"),{status:"not-found"});
+ assert.deepEqual(findBarcodeProduct(rows," "),{status:"empty"});
+ assert.deepEqual(findBarcodeProduct([...rows,{sku:"feed-01",name:"Duplicate"}],"FEED-01"),{status:"ambiguous"});
 });

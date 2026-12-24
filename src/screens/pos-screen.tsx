@@ -1,9 +1,10 @@
+import {PosProductSearch} from "@/features/pos/pos-product-search";
 import {CartUndoNotice} from "@/features/pos/cart-undo-notice";
 import {catalogColumnCount} from "@/theme/ui-metrics";
 import React, { useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { SortOption } from "@/types";
-import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
+import { Button, Panel, FilterDropdown } from "@/components/ui";
 import { CatalogCard,CatalogListRow } from "@/components/product-card";
 import {remainingStock} from "@/features/pos/cart";
 import {TOUCH_TARGET} from "@/theme/ui-metrics";
@@ -66,7 +67,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   if (isCompact) {
     return (
       <View style={{ flex: 1, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 8, gap: 8 }}>
-        <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search products"/></View>{layoutToggle}</View>
+        <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1}}><PosProductSearch products={p.items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={p.scanDisabled||cartSheetOpen}/></View>{layoutToggle}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: TOUCH_TARGET, maxHeight: TOUCH_TARGET }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
           {categories.map((item) => {
             const active = category === item.value;
@@ -158,7 +159,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
       }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
-        <View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search products by name, category or SKU"/></View>{layoutToggle}</View>
+        <View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{flex:1}}><PosProductSearch products={p.items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={p.scanDisabled||cartSheetOpen}/></View>{layoutToggle}</View>
         <ScrollView
           horizontal
           style={{ flexGrow: 0, flexShrink: 0, maxHeight: TOUCH_TARGET+4 }}

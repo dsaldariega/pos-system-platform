@@ -389,6 +389,7 @@ export function MainScreen() {
     setSort,
     cart,
     selectProduct,
+    scanDisabled:checkoutOpen||checkoutSubmitting||!!selected||settingsOpen||appearanceOpen||alertsOpen||catalogBusy||layoutBusy||!!manage||!!adjustProduct||createOpen||!!pendingCatalog,
     adjustCartLine,
     clearCart,
     removeLine,
