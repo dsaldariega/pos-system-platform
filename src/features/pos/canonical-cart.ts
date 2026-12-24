@@ -45,3 +45,28 @@ export function setCanonicalPieceQuantity(cart:readonly CanonicalCartLine[],inde
  const updated=appendCanonicalLine(rest,product,line.quote.optionId,quantity);
  const next=[...cart];next[index]=updated[updated.length-1];return next;
 }
+
+/** AgriVet step sizes match the legacy cashier controls. Each quote remains independent. */
+export function canonicalLineStep(line:CanonicalCartLine):number{
+ if(line.mode==="value")return 1000;
+ if(line.quote.stockUnit==="piece")return 1;
+ const option=line.product.options.find(o=>o.id===line.quote.optionId);
+ return line.quote.optionId==="sack"?(option?.quantityScale??1000):250;
+}
+export function setCanonicalLineInput(cart:readonly CanonicalCartLine[],index:number,input:number,product:OperationalProduct):CanonicalCartLine[]{
+ const line=cart[index];if(!line||line.product.id!==product.id)throw Error("Order line unavailable.");
+ const old=line.product.options.find(o=>o.id===line.quote.optionId),next=product.options.find(o=>o.id===line.quote.optionId);
+ if(!old||!next||old.priceCentavos!==next.priceCentavos||old.stockPerOption!==next.stockPerOption||old.quantityScale!==next.quantityScale||old.stockUnit!==next.stockUnit||old.label!==next.label)throw Error("Selling option changed. Remove and add the product again.");
+ if(!Number.isSafeInteger(input)||input<0)throw Error("Invalid selling quantity.");
+ const rest=cart.filter((_,i)=>i!==index);if(input===0)return rest;
+ const updated=appendCanonicalLine(rest,product,line.quote.optionId,input,line.mode);
+ const result=[...cart];result[index]=updated[updated.length-1];return result;
+}
+export function stepCanonicalLine(cart:readonly CanonicalCartLine[],index:number,direction:-1|1,product:OperationalProduct){
+ const line=cart[index];if(!line)throw Error("Order line unavailable.");
+ return setCanonicalLineInput(cart,index,Math.max(0,line.quote.inputUnits+direction*canonicalLineStep(line)),product);
+}
+export function canIncreaseCanonicalLine(cart:readonly CanonicalCartLine[],index:number):boolean{
+ const line=cart[index];if(!line)return false;
+ try{stepCanonicalLine(cart,index,1,line.product);return true;}catch{return false;}
+}

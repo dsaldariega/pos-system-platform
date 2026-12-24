@@ -101,19 +101,19 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
         <Modal visible={cartSheetOpen} transparent animationType="slide" onRequestClose={() => setCartSheetOpen(false)} statusBarTranslucent>
           <View style={{ flex: 1, justifyContent: "flex-end" }}>
             <Pressable onPress={() => setCartSheetOpen(false)} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.48)" }} />
-            <View style={{ maxHeight: Math.round(height * 0.88), minHeight: Math.min(260, Math.round(height * 0.55)), backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16, gap: 10, borderWidth: 1, borderColor: C.border }}>
+            <View style={{ maxHeight: Math.round(height * 0.88), minHeight: Math.min(260, Math.round(height * 0.55)), backgroundColor: C.white, borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16, gap: 10, borderWidth: 1, borderColor: C.border }}>
               <View style={{ alignSelf: "center", width: 42, height: 4, borderRadius: 3, backgroundColor: C.border, marginBottom: 2 }} />
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <View style={{ gap: 2 }}><Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>Current order</Text><Text style={{ fontSize: 12, color: C.muted }}>{cart.length} {cart.length === 1 ? "line item" : "line items"}</Text></View>
                 <View style={{ flexDirection: "row", gap: 7, alignItems: "center" }}><Button label="Clear" compact secondary disabled={!cart.length} onPress={clearCart} /><Button label="Done" compact secondary onPress={() => setCartSheetOpen(false)} /></View>
               </View>
               <View style={{ height: 1, backgroundColor: C.border }} />
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
                 {cart.length === 0 ? <View style={{ padding: 30, alignItems: "center", gap: 7 }}><Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>Your order is empty</Text><Text style={{ fontSize: 12, color: C.muted }}>Select a product to add it to this sale.</Text></View> : cart.map((line) => (
-                  <View key={line.product.id + "-" + line.saleMode} style={{ paddingVertical: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: C.border }}>
+                  <View key={line.product.id + "-" + line.saleMode} style={{ padding: 12, gap: 10, borderWidth: 1, borderColor: C.border, borderRadius: C.radiusCard, backgroundColor: C.surfaceAlt }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: "800", color: C.text }}>{line.product.name}</Text><Text style={{ fontSize: 11, color: C.muted }}>{line.saleMode} · {lineQuantity(line)}</Text></View>
-                      <Text style={{ fontSize: 14, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(line.lineTotal)}</Text>
+                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: "800", color: C.text }}>{line.product.name}</Text><Text style={{ fontSize: 11, color: C.muted }}>{line.saleMode} · {money(line.unitPrice)}/{line.saleMode==="SACK"?"sack":"kg"}</Text></View>
+                      <Text style={{ fontSize: 17, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(line.lineTotal)}</Text>
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
@@ -348,7 +348,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
         {(!isCompact || cartExpanded) && (
         <ScrollView
           style={{ flex: 1, minHeight: 60 }}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: 4 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 12, gap: 10 }}
           keyboardShouldPersistTaps="handled"
         >
           {cart.length === 0 ? (
@@ -376,10 +376,12 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
               <View
                 key={line.product.id + "-" + line.saleMode}
                 style={{
-                  paddingVertical: 11,
-                  gap: 8,
-                  borderBottomWidth: 1,
-                  borderBottomColor: C.border,
+                  padding: 12,
+                  gap: 10,
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  borderRadius: C.radiusCard,
+                  backgroundColor: C.surfaceAlt,
                 }}
               >
                 <View
@@ -402,12 +404,12 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       {line.product.name}
                     </Text>
                     <Text style={{ fontSize: 11, color: C.muted }}>
-                      {line.saleMode} · {lineQuantity(line)}
+                      {line.saleMode} · {money(line.unitPrice)}/{line.saleMode==="SACK"?"sack":"kg"}
                     </Text>
                   </View>
                   <Text
                     style={{
-                      fontSize: 14,
+                      fontSize: 17,
                       fontWeight: "900",
                       color: C.green,
                       fontVariant: ["tabular-nums"],
@@ -438,8 +440,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       }
                       onPress={() => adjustCartLine(line, "decrease")}
                       style={({ pressed }) => ({
-                        width: 42,
-                        height: 42,
+                        width: 44,
+                        height: 44,
                         borderRadius: C.radiusControl,
                         borderWidth: 1,
                         borderColor: C.border,
@@ -477,8 +479,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       }
                       onPress={() => adjustCartLine(line, "increase")}
                       style={({ pressed }) => ({
-                        width: 42,
-                        height: 42,
+                        width: 44,
+                        height: 44,
                         borderRadius: C.radiusControl,
                         borderWidth: 1,
                         borderColor: C.greenMid,

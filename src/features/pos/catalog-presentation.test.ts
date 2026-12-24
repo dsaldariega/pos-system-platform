@@ -1,3 +1,4 @@
+import {stepCanonicalLine,canIncreaseCanonicalLine} from "./canonical-cart";
 import {validPeriod,inReportPeriod,localDateKey} from "./report-period";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,3 +13,12 @@ test("simple piece products use direct add; pack choices retain dialog",()=>{con
 test("whole-piece quantities merge exactly and reserve stock across options",()=>{let cart=addCanonicalPieces([],product,"piece",1);cart=addCanonicalPieces(cart,product,"piece",2);assert.equal(cart.length,1);assert.equal(cart[0].quote.inputUnits,3);cart=addCanonicalPieces(cart,product,"pack",1);assert.equal(canonicalTotal(cart),12500);assert.throws(()=>setCanonicalPieceQuantity(cart,0,5,product),/Insufficient/);cart=setCanonicalPieceQuantity(cart,0,4,product);assert.equal(canonicalTotal(cart),14000);assert.equal(setCanonicalPieceQuantity(cart,0,0,product).length,1);assert.throws(()=>setCanonicalPieceQuantity(cart,0,2,{...product,options:product.options.map(o=>({...o,priceCentavos:o.priceCentavos+1}))}),/changed/);});
 
 test("date filters are inclusive and reject impossible or reversed dates",()=>{assert.equal(validPeriod("2026-02-30",""),false);assert.equal(validPeriod("2026-12-24","2026-12-23"),false);const d=localDateKey(new Date("2026-12-24T12:00:00Z"));assert.equal(inReportPeriod("2026-12-24 12:00:00",d,d),true);});
+
+test("order step controls use piece, kilo, sack and peso steps with shared stock limits",()=>{
+ const feed:OperationalProduct={...product,id:2,stockUnit:"gram",stockQuantity:30000,lowStockQuantity:1000,quantityScale:1000,allowValueSale:true,options:[{id:"kilo",label:"Kilo",stockUnit:"gram",stockPerOption:1000,priceCentavos:10000,quantityScale:1000},{id:"sack",label:"Sack",stockUnit:"gram",stockPerOption:25000,priceCentavos:200000,quantityScale:1000}]};
+ let c=appendCanonicalLine([],feed,"kilo",1000);c=stepCanonicalLine(c,0,1,feed);assert.equal(c[0].quote.stockUnits,1250);assert.equal(canonicalTotal(c),12500);
+ c=appendCanonicalLine(c,feed,"sack",1000);assert.equal(canIncreaseCanonicalLine(c,1),false);
+ c=appendCanonicalLine(c,feed,"kilo",10000,"value");c=stepCanonicalLine(c,2,1,feed);assert.equal(c[2].quote.inputUnits,11000);assert.equal(c[2].quote.stockUnits,1100);
+ assert.equal(stepCanonicalLine(c,1,-1,feed).length,2);
+ const p=addCanonicalPieces([],product,"piece",1);assert.equal(stepCanonicalLine(p,0,1,product)[0].quote.inputUnits,2);assert.equal(stepCanonicalLine(p,0,-1,product).length,0);
+});
