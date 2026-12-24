@@ -62,3 +62,6 @@ Retail products now expose piece price, optional pack/box options (up to ten), s
 
 ## Phase 9B.3 — shared navigation and screen layout
 Both engines now use OperationalNavigation for the landscape sidebar and compact bottom navigation, including common tab labels and business identity. Retail gains a Dashboard with actual sales totals, low stock and recent sales, a shared inventory TablePanel, and a header mode toggle. Retail's pending-checkout navigation guard remains intact. Legacy operational screens and calculations stay unchanged. Full reporting parity, category analytics, and unified checkout workflow remain subsequent phases. Device testing remains pending.
+
+## Phase 9B.4 — smart selection and quantity controls
+Single-option whole-piece products add directly to the cart. Products with multiple options or weight/value requirements keep the selection dialog. Identical whole-piece quotes merge exactly, while weight/value rounding remains unchanged. Cart controls use a synchronous ref to avoid lost rapid taps, enforce shared inventory reservations, offer clear-order confirmation and exact cash, and preserve pending checkout guards. Product cards display available stock after cart reservations. Legacy AgriVet remains unchanged. Device and regression validation pending.

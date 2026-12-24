@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {presentCanonicalProduct} from "./catalog-presentation";
-import {appendCanonicalLine,canonicalTotal,checkoutLines} from "./canonical-cart";
+import {appendCanonicalLine,canonicalTotal,checkoutLines,directSellingOption,addCanonicalPieces,setCanonicalPieceQuantity} from "./canonical-cart";
 import type {OperationalProduct} from "../../db/operational-catalog";
 const product:OperationalProduct={id:1,sku:"A",name:"Water",category:"Beverages",subcategory:"",imageUri:null,stockUnit:"piece",stockQuantity:10,lowStockQuantity:2,quantityScale:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1},{id:"pack",label:"Pack",stockUnit:"piece",stockPerOption:6,priceCentavos:8000,quantityScale:1}]};
 test("catalog displays pieces without weight labels",()=>{const p=presentCanonicalProduct(product);assert.equal(p.stockLabel,"10 pcs");assert.equal(p.priceLabel,"₱15.00");assert.equal(p.priceUnit,"/piece");assert.equal(p.secondaryPriceLabel,"₱80.00 / Pack");});
 test("canonical cart reserves stock across independent selling options",()=>{const a=appendCanonicalLine([],product,"pack",1);const b=appendCanonicalLine(a,product,"piece",4);assert.equal(canonicalTotal(b),14000);assert.throws(()=>appendCanonicalLine(b,product,"piece",1),/Insufficient/);assert.equal(checkoutLines(b)[0].inputUnits,1);assert.throws(()=>appendCanonicalLine([],product,"piece",1.5));});
+
+test("simple piece products use direct add; pack choices retain dialog",()=>{const simple={...product,options:[product.options[0]]};assert.equal(directSellingOption(simple)?.id,"piece");assert.equal(directSellingOption(product),undefined);assert.equal(directSellingOption({...simple,allowValueSale:true}),undefined);});
+test("whole-piece quantities merge exactly and reserve stock across options",()=>{let cart=addCanonicalPieces([],product,"piece",1);cart=addCanonicalPieces(cart,product,"piece",2);assert.equal(cart.length,1);assert.equal(cart[0].quote.inputUnits,3);cart=addCanonicalPieces(cart,product,"pack",1);assert.equal(canonicalTotal(cart),12500);assert.throws(()=>setCanonicalPieceQuantity(cart,0,5,product),/Insufficient/);cart=setCanonicalPieceQuantity(cart,0,4,product);assert.equal(canonicalTotal(cart),14000);assert.equal(setCanonicalPieceQuantity(cart,0,0,product).length,1);assert.throws(()=>setCanonicalPieceQuantity(cart,0,2,{...product,options:product.options.map(o=>({...o,priceCentavos:o.priceCentavos+1}))}),/changed/);});
