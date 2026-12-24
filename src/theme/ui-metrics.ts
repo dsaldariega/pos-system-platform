@@ -3,6 +3,7 @@ export const UI_TYPE={caption:12,body:14,emphasis:16,heading:20,price:19,total:2
 export const TOUCH_TARGET=48;
 export const SIDE_NAV_WIDTH=100;
 /** Compute columns from the actual catalog area, not the whole device. */
-export function catalogColumnCount(availableWidth:number,max=5){
- return Math.max(1,Math.min(max,Math.floor((availableWidth+8)/168)));
+export const CATALOG_MIN_TILE_WIDTH=212;
+export function catalogColumnCount(availableWidth:number,max=5,gap=8){
+ return Math.max(1,Math.min(max,Math.floor((availableWidth+gap)/(CATALOG_MIN_TILE_WIDTH+gap))));
 }

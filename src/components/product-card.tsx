@@ -14,20 +14,24 @@ export function CatalogCard({p,onPress,compact=false}:{p:CatalogPresentation;onP
  const stockBg=p.outOfStock?C.redBg:p.lowStock?C.warningBg:C.successBg;
  const h=(compact?166:180)+Math.ceil(Math.max(0,fontScale-1)*115);
  const nameHeight=Math.ceil(40*Math.max(1,fontScale));
- const imageSize=compact?38:44;
+ const imageWidth=compact?56:64;
  return <Pressable accessibilityRole="button" accessibilityLabel={p.name+", "+p.priceLabel+p.priceUnit+", "+(p.outOfStock?"out of stock":p.stockLabel+" available")} accessibilityState={{disabled:!p.selectable}} disabled={!p.selectable} onPress={onPress}
- style={({pressed})=>({width:"100%",height:h,minHeight:h,flexShrink:0,padding:9,gap:6,borderWidth:1,borderColor:p.outOfStock?C.red:pressed?C.greenMid:C.border,borderRadius:C.radiusCard,backgroundColor:pressed?C.pale:C.white,opacity:!p.selectable&&!p.outOfStock?0.65:1,elevation:1})}>
- <View style={{flexDirection:"row",alignItems:"center",gap:7,minHeight:imageSize}}>
- {p.imageUri?<Image source={{uri:p.imageUri}} resizeMode="cover" style={{width:imageSize,height:imageSize,borderRadius:C.radiusImage,backgroundColor:C.surfaceAlt}}/>:null}
- <View style={{flex:1,minWidth:0,gap:4}}><Text numberOfLines={1} style={{fontSize:UI_TYPE.caption,fontWeight:"700",color:C.muted}}>{p.category}</Text><View style={{alignSelf:"flex-start",maxWidth:"100%",paddingHorizontal:6,paddingVertical:3,borderRadius:C.radiusBadge,backgroundColor:stockBg}}><Text numberOfLines={2} style={{fontSize:UI_TYPE.caption,fontWeight:"800",color:stockColor}}>{p.outOfStock?"Out of stock":p.stockLabel+(p.lowStock?" · Low":"")}</Text></View></View>
+ style={({pressed})=>({width:"100%",height:h,minHeight:h,flexShrink:0,flexDirection:"row",alignItems:"stretch",padding:9,gap:9,borderWidth:1,borderColor:p.outOfStock?C.red:pressed?C.greenMid:C.border,borderRadius:C.radiusCard,backgroundColor:pressed?C.pale:C.white,opacity:!p.selectable&&!p.outOfStock?0.65:1,elevation:1})}>
+ {p.imageUri?<View style={{width:imageWidth,flexShrink:0,alignSelf:"stretch",justifyContent:"center",backgroundColor:C.surfaceAlt,borderRadius:C.radiusImage,borderWidth:1,borderColor:C.border,padding:3,overflow:"hidden"}}><Image source={{uri:p.imageUri}} resizeMode="contain" style={{width:"100%",height:"100%"}}/></View>:null}
+ <View style={{flex:1,minWidth:0,gap:4,justifyContent:"space-between"}}>
+ <View style={{gap:3}}>
+ <Text numberOfLines={1} style={{fontSize:UI_TYPE.caption,fontWeight:"700",color:C.muted}}>{p.category}</Text>
+ <Text numberOfLines={2} style={{minHeight:nameHeight,fontSize:15,lineHeight:20,fontWeight:"800",color:C.text}}>{p.name}</Text>
+ <View style={{alignSelf:"flex-start",maxWidth:"100%",paddingHorizontal:6,paddingVertical:3,borderRadius:C.radiusBadge,backgroundColor:stockBg}}><Text numberOfLines={2} style={{fontSize:UI_TYPE.caption,fontWeight:"800",color:stockColor}}>{p.outOfStock?"Out of stock":p.stockLabel+(p.lowStock?" · Low":"")}</Text></View>
  </View>
- <Text numberOfLines={2} style={{height:nameHeight,fontSize:15,lineHeight:20,fontWeight:"800",color:C.text}}>{p.name}</Text>
- <View style={{flex:1,justifyContent:"flex-end",minHeight:0,gap:2}}>
- <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{fontSize:UI_TYPE.price,fontWeight:"900",color:C.green,fontVariant:["tabular-nums"]}}>{p.priceLabel}<Text style={{fontSize:UI_TYPE.caption,color:C.muted,fontWeight:"600"}}>{p.priceUnit}</Text></Text>
+ <View style={{gap:2,minWidth:0}}>
+ <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{fontSize:UI_TYPE.price,fontWeight:"900",color:C.green,fontVariant:["tabular-nums"]}}>{p.priceLabel}<Text style={{fontSize:UI_TYPE.caption,color:C.muted,fontWeight:"600"}}>{p.priceUnit}</Text></Text>
  {p.secondaryPriceLabel?<Text numberOfLines={1} style={{fontSize:UI_TYPE.caption,color:C.muted}}>{p.secondaryPriceLabel}</Text>:null}
+ </View>
  </View>
  </Pressable>;
 }
+
 export function CatalogListRow({p,onPress}:{p:CatalogPresentation;onPress:()=>void}){
  const {colors:C}=useTheme();
  return <Pressable accessibilityRole="button" accessibilityLabel={p.name+", "+p.priceLabel+p.priceUnit+", "+(p.outOfStock?"out of stock":p.stockLabel+" available")} accessibilityState={{disabled:!p.selectable}} disabled={!p.selectable} onPress={onPress} style={({pressed})=>({flexDirection:"row",alignItems:"center",gap:10,padding:10,minHeight:66,borderRadius:C.radiusCard,borderWidth:1,borderColor:p.outOfStock?C.red:pressed?C.greenMid:C.border,backgroundColor:pressed?C.pale:C.white,opacity:!p.selectable&&!p.outOfStock?0.65:1})}>

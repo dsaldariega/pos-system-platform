@@ -1,3 +1,4 @@
+import {catalogColumnCount} from "@/theme/ui-metrics";
 import React, { useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { SortOption } from "@/types";
@@ -40,8 +41,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   } = p;
 
   const list=p.layout==="compact-list";
-  const columns=list?1:cols;
   const [catalogWidth,setCatalogWidth]=useState(0);
+  const columns=list?1:catalogWidth>0?catalogColumnCount(catalogWidth,5,isCompact?8:10):cols;
   const tileWidth=catalogWidth>0?Math.max(1,Math.floor((catalogWidth-(columns-1)*(isCompact?8:10))/columns)):0;
   const layoutToggle=<View style={{flexDirection:"row",gap:4}}>{(["product-grid","compact-list"] as const).map(v=><Button key={v} label={v==="product-grid"?"Grid":"List"} compact secondary={p.layout!==v} disabled={p.layoutBusy} onPress={()=>void p.changeLayout(v)}/>)}</View>;
   const renderProduct=(item:(typeof filtered)[number])=>{const presentation=presentLegacyProduct({...item,stock_qty:Math.max(0,remainingStock(cart,item))});return list?<CatalogListRow p={presentation} onPress={()=>selectProduct(item)}/>:<View style={{minWidth:0,...(tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}><CatalogCard p={presentation} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;};
