@@ -117,7 +117,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
               <Text style={{color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
             </View>
           </View>:null}
-      {step===4?<View style={{gap:12}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>{template==="general-retail"?"General Retail":"AgriVet & Feed Supply"} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"30 synthetic products. No real business records are imported.":template==="general-retail"&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
+      {step===4?<View style={{gap:12}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>{template==="general-retail"?"General Retail":"AgriVet & Feed Supply"} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity. No real business records are imported.":template==="general-retail"&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
             {heading("Product catalog (optional)")}
             <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
             <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(template==="general-retail"?shareRetailTemplate:shareCatalogTemplate)}/>
@@ -134,7 +134,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     </ScrollView>
     {step>0?<View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10,paddingHorizontal:16,paddingVertical:10,borderTopWidth:1,borderColor:C.border,backgroundColor:C.white}}>
       <Button label="Back" secondary disabled={busy} onPress={()=>navigate(step===2&&demo?0:step-1)}/>
-      {step<4?<Button label="Next" disabled={busy||!canNext} onPress={()=>navigate(step+1)}/>:<Button label={busy?"Working…":demo?"Generate demo business":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
+      {step<4?<Button label="Next" disabled={busy||!canNext} onPress={()=>navigate(step+1)}/>:<Button label={busy?(demo?"Generating sample history…":"Working…"):demo?"Generate demo business":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
     </View>:null}
   </SafeAreaView>;
 }

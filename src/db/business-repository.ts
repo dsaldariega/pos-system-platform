@@ -1,3 +1,4 @@
+import {insertDemoHistory} from "./demo-history-repository";
 import {assertTemplateEngine} from "../templates/capabilities";
 import type {AvailableTemplateId} from "../templates/types";
 import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
@@ -60,6 +61,7 @@ export async function createBusiness(definition:BusinessDefinition, products:rea
     await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[profile.id,configuration.templateVersion,configuration.layoutId,JSON.stringify(configuration.appearance)]);
     for(const category of template.defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,category]);
     await insertCatalog(db,profile.id,products);
+    if(profile.id.startsWith("demo-"))await insertDemoHistory(db,profile.id,products);
   }));
 }
 

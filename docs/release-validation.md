@@ -22,3 +22,6 @@ Run from dev after npm install:
 
 ## Release scope
 Legacy AgriVet and universal Retail are the proposed initial release scope. Universal AgriVet activation is not enabled: remaining aggregate cart behavior, disabled sack metadata and new metadata audit logging are follow-up gates. Do not mark as released until checks pass. Sample business is not isolated; reset with backup is required before real setup.
+
+## UI and sample history refinements
+Check rounded corners, anchored dropdown placement, outside dismissal (except during protected writes), and contrast in all eight presets. Fresh AgriVet sample setup now creates 80 synthetic products and 730 days of simulated sales and stock replenishment in its existing sample-only business transaction. Existing sample databases are not automatically reseeded. This is not an isolated Demo Space. Validate generation time and large history scrolling on device. Distribution target: GitHub Releases APK, not Play Store.
