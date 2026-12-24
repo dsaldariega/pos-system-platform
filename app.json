@@ -21,7 +21,9 @@
         {
           "photosPermission": "Allow UniPOS to select product photos."
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-splash-screen"
     ]
   }
 }
