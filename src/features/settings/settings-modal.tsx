@@ -1,3 +1,4 @@
+import {CheckoutFeedbackSettings} from "./checkout-feedback-settings";
 import {getOperationalTemplate} from "../../templates/registry";
 import {DialogBackdrop} from "@/components/ui";
 import {APP_VERSION,RELEASE_STATUS,RELEASE_NOTES} from "../../platform/release";
@@ -61,6 +62,8 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <Text style={{color:C.text}}>Contact</Text><Input value={contact} onChangeText={setContact}/>
  <View style={{flexDirection:"row",alignItems:"center",gap:8}}>{logo?<Image source={{uri:logo}} style={{width:48,height:48}} resizeMode="contain"/>:null}<Button label="Choose logo" secondary disabled={busy} onPress={()=>void run(chooseLogo)}/><Button label="Remove logo" secondary disabled={busy||!logo} onPress={()=>setLogo(null)}/></View>
  <Button label="Save business details" disabled={busy||!name.trim()} onPress={()=>void run(async()=>{await updateBusinessProfile(profile.id,{name,address:address.trim()||null,contact:contact.trim()||null,logoUri:logo});await onProfileSaved();setMessage("Business details saved.");})}/>
+ <View style={{height:1,backgroundColor:C.border}}/>
+ {visible?<CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>:null}
  <View style={{height:1,backgroundColor:C.border}}/>
  <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
  <Text style={{color:C.muted}}>Export a complete JSON backup with products, sales, activity, settings and images. Save it locally or choose a cloud storage app from your device's share sheet. Direct cloud synchronization is not connected.</Text>

@@ -1,3 +1,4 @@
+import {readCheckoutFeedback,writeCheckoutFeedback} from "./checkout-feedback-core";
 import {readQuickAccess,setQuickFavorite} from "./quick-access-core";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {UNIVERSAL_TABLES,assertUniversalTablesEmpty} from "./universal-schema";
@@ -205,5 +206,22 @@ test("schema 9 upgrade adds business-local favorites; recents use committed sale
   assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[7],recent:[7]});
   sqlite.exec("UPDATE universal_products SET archived=1 WHERE id=7");
   assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[]});
+ }finally{sqlite.close();}
+});
+
+test("feedback settings upgrade from schema 10 and persist only within the active business",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE checkout_feedback; PRAGMA user_version=10");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:false,vibration:false});
+  await writeCheckoutFeedback(access,LEGACY_BUSINESS_ID,{sound:true,vibration:false});
+  assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:true,vibration:false});
+  await assert.rejects(writeCheckoutFeedback(access,"wrong",{sound:true,vibration:true}),/changed/);
+  await writeCheckoutFeedback(access,LEGACY_BUSINESS_ID,{sound:false,vibration:true});
+  assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:false,vibration:true});
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
  }finally{sqlite.close();}
 });

@@ -1,3 +1,4 @@
+import {deliverCheckoutFeedback} from "./feedback-delivery";
 import {filterQuickAccess} from "./quick-access";
 import {findBarcodeProduct} from "./barcode-lookup";
 import {createRemovalUndo,restoreRemoval} from "./cart-removal-undo";
@@ -96,4 +97,13 @@ test("quick access intersects category/search results and recent rank without ch
  assert.deepEqual(filterQuickAccess(rows,"recent",data),[{id:2},{id:3}]);
  assert.deepEqual(filterQuickAccess(rows.slice(0,2),"recent",data),[{id:3}]);
  assert.deepEqual(rows,[{id:3},{id:1},{id:2}]);
+});
+
+test("checkout feedback defaults can be silent and failed channels cannot reject a saved sale",async()=>{
+ let sounds=0,vibrations=0;
+ const ports={sound:()=>{sounds++;throw Error("Audio unavailable");},vibration:()=>{vibrations++;}};
+ assert.deepEqual(await deliverCheckoutFeedback({sound:false,vibration:false},ports),{sound:true,vibration:true});
+ assert.equal(sounds,0);assert.equal(vibrations,0);
+ assert.deepEqual(await deliverCheckoutFeedback({sound:true,vibration:true},ports),{sound:false,vibration:true});
+ assert.equal(sounds,1);assert.equal(vibrations,1);
 });

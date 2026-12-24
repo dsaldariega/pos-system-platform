@@ -1,3 +1,4 @@
+import {signalCompletedSale} from "./checkout-feedback";
 import type {ProductSelectionResult} from "./barcode-lookup";
 import { useMemo, useRef, useState } from "react";
 import type { CartLine, Product, SaleMode } from "../../types";
@@ -93,6 +94,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
       if (result.status === "busy") return;
       setCheckoutOpen(false);
       replaceCart([]);
+      void signalCompletedSale(businessId);
       // Persistence succeeded: a refresh failure must not be reported as a failed sale.
       try {
         await reload();

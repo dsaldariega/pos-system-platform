@@ -6,7 +6,7 @@
 - Sell by kilo, sack or peso in AgriVet, by piece, pack and box in General Template, or by menu item in food-service templates.
 - Manage products, stock, images and bulk CSV imports and exports.
 - Track sales, inventory activity and daily or monthly performance.
-- Customize your POS layout, business logo and light or dark theme.
+- Customize your POS layout, business logo, light or dark theme and optional checkout feedback.
 - Work offline and export local backups, with optional sharing to cloud storage.
 
 Release status: pending regression and physical-device validation. Existing AgriVet businesses remain on the legacy engine; universal engine upgrade is not yet enabled. No APK has been built.

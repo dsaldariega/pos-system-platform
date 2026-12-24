@@ -1,3 +1,4 @@
+import {signalCompletedSale} from "../features/pos/checkout-feedback";
 import {useQuickAccess} from "../features/pos/use-quick-access";
 import {filterQuickAccess} from "../features/pos/quick-access";
 import {CatalogQuickAccess,QuickAccessEmpty} from "../features/pos/catalog-quick-access";
@@ -75,7 +76,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
 
  async function submit(){if(lock.current||blocked||initializing||(!cartRef.current.length&&!pending.current))return;removal.discard();lock.current=true;setBusy(true);setError("");try{
   if(!pending.current){const amount=parseScaledInput(tender,100);if(amount<canonicalTotal(cartRef.current))throw Error("Insufficient payment.");pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cartRef.current)};}
-  const p=pending.current;const request={requestId:p.id,tenderCentavos:p.tender,lines:p.lines};await session.prepare(request);const receipt=await session.checkout(request);await session.resolve(p.id);pending.current=null;cartRef.current=[];setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));
+  const p=pending.current;const request={requestId:p.id,tenderCentavos:p.tender,lines:p.lines};await session.prepare(request);const receipt=await session.checkout(request);await session.resolve(p.id);pending.current=null;cartRef.current=[];setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));void signalCompletedSale(session.businessId);
   try{await reload();}catch{setBlocked(true);setError("Sale saved. Reopen POS to refresh inventory.");}
  }catch(e){setError(pending.current?"Checkout not confirmed. Retry the same order. "+String(e):String(e));}finally{lock.current=false;setBusy(false);}}
  const price=(p:OperationalProduct)=>p.options.find(o=>o.id===(p.stockUnit==="gram"?"kilo":"piece"))?.priceCentavos??p.options[0]?.priceCentavos??0;
