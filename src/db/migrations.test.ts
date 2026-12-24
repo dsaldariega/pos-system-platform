@@ -1,3 +1,5 @@
+import {prepareLegacyPending,readLegacyPending,resolveLegacyPending} from "./legacy-checkout-recovery";
+import type {Product} from "../types";
 import {readSalesPage,readActivityPage,readHistoryDashboard,exportSalesRows,readActivityKinds,EMPTY_HISTORY_FILTER} from "./history-query";
 import {readCheckoutFeedback,writeCheckoutFeedback} from "./checkout-feedback-core";
 import {readQuickAccess,setQuickFavorite} from "./quick-access-core";
@@ -259,4 +261,28 @@ test("history pagination queries all matches but returns bounded rows, totals an
 
 test("schema 12 adds catalog activity without inventing historical changes",async()=>{
  const {sqlite,db}=fixture();try{legacy(sqlite);await migrateDatabase(db,async()=>{});sqlite.exec("DROP TABLE catalog_activity; PRAGMA user_version=12");let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM catalog_activity").get()?.n,0);assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);}finally{sqlite.close();}
+});
+
+test("legacy pending recovery survives migration and rejects cancellation after a receipt is saved",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE legacy_checkout_receipts; PRAGMA user_version=13");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  const product=sqlite.prepare("SELECT * FROM products WHERE id=7").get() as unknown as Product;
+  const p={requestId:"legacy-test",tender:150,lines:[{product,saleMode:"KILO" as const,quantityKg:1,unitPrice:130,lineTotal:130}]};
+  await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
+  assert.deepEqual(await readLegacyPending(access,LEGACY_BUSINESS_ID),p);
+  await assert.rejects(prepareLegacyPending(access,LEGACY_BUSINESS_ID,{...p,tender:200}),/existing checkout/);
+  await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,true);
+  assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
+  await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
+  sqlite.prepare("INSERT INTO legacy_checkout_receipts(business_id,request_id,invoice,request_json) VALUES(?,?,?,?)").run(LEGACY_BUSINESS_ID,p.requestId,"AV-1",JSON.stringify(p));
+  await assert.rejects(resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,true),/already saved/);
+  await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,false);
+  assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
+  await assert.rejects(prepareLegacyPending(access,LEGACY_BUSINESS_ID,p),/already saved/);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,12.5);
+ }finally{sqlite.close();}
 });
