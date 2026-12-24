@@ -4,7 +4,7 @@ import * as DocumentPicker from "expo-document-picker";
 import {restoreBackup} from "@/db/backup-repository";
 import {validateBackup,type Backup} from "@/db/backup-format";
 import React,{useRef,useState} from "react";
-import { Image, ScrollView, Text, View, Pressable } from "react-native";
+import { Image, ScrollView, Text, View, Pressable, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -17,6 +17,9 @@ import { pickCatalog,shareCatalogTemplate,pickRetailCatalog,shareRetailTemplate 
 
 export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const {colors:C}=useTheme();
+  const {height}=useWindowDimensions();
+  const compact=height<450;
+  const bottomSpace=compact?24:40;
   const [step,setStep]=useState(0);
   const [demo,setDemo]=useState(false);
   const [name,setName]=useState("");
@@ -68,19 +71,19 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     onComplete();
   }
   const heading=(label:string)=><Text style={{fontWeight:"900",fontSize:16,color:C.text}}>{label}</Text>;
-  const panel={backgroundColor:C.white,borderColor:C.border,borderWidth:1,borderRadius:C.radiusCard,padding:14,gap:10};
+  const panel={backgroundColor:C.white,borderColor:C.border,borderWidth:1,borderRadius:C.radiusCard,padding:compact?14:20,gap:12};
   const steps=["Get started","Business details","Template","Appearance","Review"];
   const canNext=step===1?!!name.trim():step===2?confirmed:true;
   function navigate(next:number){setError("");setStep(next);}
   return <SafeAreaView style={{flex:1,backgroundColor:C.bg}}>
-    <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:8,gap:6}}>
+    <View style={{paddingHorizontal:16,paddingTop:compact?10:16,paddingBottom:12,gap:8}}>
       <Text style={{fontSize:22,fontWeight:"900",color:C.text}}>UniPOS System Platform</Text>
       <Text style={{color:C.muted,fontSize:12}}>{steps[step]} · {step+1} of {steps.length}</Text>
       <View style={{flexDirection:"row",gap:5}}>{steps.map((label,i)=><View key={label} style={{flex:1,height:5,borderRadius:4,backgroundColor:i<=step?C.greenMid:C.border}}/>)}</View>
     </View>
-    <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:12,gap:12}}>
-      <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:12}}>
-      {step===0?<View style={{gap:12}}><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Sample setup creates a local test business; reset it before setting up a real business.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);setConfirmed(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setTemplate("agrivet");setConfirmed(false);navigate(2);}}/></View>
+    <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingTop:8,paddingBottom:bottomSpace,gap:16}}>
+      <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:16}}>
+      {step===0?<View style={{gap:16}}><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Sample setup creates a local test business; reset it before setting up a real business.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);setConfirmed(false);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setTemplate("agrivet");setConfirmed(false);navigate(2);}}/></View>
 <View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.universal?.universal_products.length??recovery.tables.products.length} products · {recovery.tables.sales.length+(recovery.universal?.universal_sales.length??0)} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
 </View>:null}
       {step===1?<View style={panel}>
@@ -89,7 +92,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             <Text style={{color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
             <Text style={{color:C.text}}>Contact (optional)</Text><Input value={contact} onChangeText={setContact}/>
             <View style={{flexDirection:"row",gap:8,alignItems:"center"}}>
-              {logo?<Image source={{uri:logo}} style={{width:56,height:56,borderRadius:8}} resizeMode="contain"/>:null}
+              {logo?<Image source={{uri:logo}} style={{width:56,height:56,borderRadius:C.radiusImage}} resizeMode="contain"/>:null}
               <Button label="Choose logo" secondary disabled={busy} onPress={()=>void perform(chooseLogo)}/>
               {logo?<Button label="Remove" secondary disabled={busy} onPress={()=>setLogo(null)}/>:null}
             </View>
@@ -108,8 +111,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             {heading("Appearance")}
             <Text style={{color:C.muted}}>Choose your business color theme. Light mode is the default; switch modes anytime in the POS.</Text>
             <ThemePicker value={accent} disabled={busy} onChange={v=>{if(v!=="custom")setAccent(v);}}/>
-            <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:10,padding:12,gap:8}}>
-              <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:6,flexDirection:"row",gap:8,alignItems:"center"}}>
+            <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:preview.radiusCard,padding:12,gap:8}}>
+              <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:preview.radiusControl,flexDirection:"row",gap:8,alignItems:"center"}}>
                 {logo?<Image source={{uri:logo}} style={{width:32,height:32}} resizeMode="contain"/>:null}
                 <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{demo?"DEMO — AgriVet":name.trim()||"Your business"}</Text>
               </View>
@@ -117,7 +120,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
               <Text style={{color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
             </View>
           </View>:null}
-      {step===4?<View style={{gap:12}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>{template==="general-retail"?"General Retail":"AgriVet & Feed Supply"} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity. No real business records are imported.":template==="general-retail"&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
+      {step===4?<View style={{gap:16}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?"DEMO — AgriVet":name.trim()}</Text><Text style={{color:C.muted}}>{template==="general-retail"?"General Retail":"AgriVet & Feed Supply"} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity. No real business records are imported.":template==="general-retail"&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
             {heading("Product catalog (optional)")}
             <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
             <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(template==="general-retail"?shareRetailTemplate:shareCatalogTemplate)}/>
@@ -132,7 +135,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
       {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
       </View>
     </ScrollView>
-    {step>0?<View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10,paddingHorizontal:16,paddingVertical:10,borderTopWidth:1,borderColor:C.border,backgroundColor:C.white}}>
+    {step>0?<View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10,paddingHorizontal:16,paddingTop:compact?12:16,paddingBottom:compact?14:20,borderTopWidth:1,borderColor:C.border,backgroundColor:C.white}}>
       <Button label="Back" secondary disabled={busy} onPress={()=>navigate(step===2&&demo?0:step-1)}/>
       {step<4?<Button label="Next" disabled={busy||!canNext} onPress={()=>navigate(step+1)}/>:<Button label={busy?(demo?"Generating sample history…":"Working…"):demo?"Generate demo business":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
     </View>:null}
