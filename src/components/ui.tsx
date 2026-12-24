@@ -8,6 +8,8 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
+  StyleSheet,
 } from "react-native";
 import { useTheme } from "@/context/theme";
 
@@ -53,7 +55,7 @@ export function Button({
         minHeight: compact ? 44 : 48,
         paddingHorizontal: compact ? 13 : 18,
         paddingVertical: compact ? 8 : 13,
-        borderRadius: compact ? C.radiusCompact : C.radiusControl,
+        borderRadius: C.radiusControl,
         backgroundColor: actionBg,
         borderWidth: secondary || tone !== "default" ? 1 : 0,
         borderColor:
@@ -129,51 +131,36 @@ export function FilterDropdown({
   onSelect: (value: string) => void;
 }) {
   const { colors: C } = useTheme();
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={{ position: "relative", zIndex: 30 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((current) => !current)}
-        style={({ pressed }) => ({
-          minHeight: 44,
-          minWidth: 116,
-          maxWidth: 200,
-          paddingHorizontal: 12,
-          borderRadius: C.radiusCompact,
-          borderWidth: 1,
-          borderColor: open ? C.greenMid : C.border,
-          backgroundColor: C.surfaceAlt,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          opacity: pressed ? 0.8 : 1,
-        })}
-      >
-        <Text
-          numberOfLines={1}
-          style={{ flex: 1, fontSize: 12, fontWeight: "800", color: C.text }}
-        >
-          {label}: {value}
-        </Text>
-        <Text style={{ fontSize: 13, color: C.muted }}>{open ? "⌃" : "⌄"}</Text>
-      </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
-        <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}>
-          <Pressable accessibilityLabel="Dismiss menu" onPress={()=>setOpen(false)} style={{position:"absolute",top:0,bottom:0,left:0,right:0}}/>
-          <View style={{alignSelf:"center",width:"100%",maxWidth:360,maxHeight:"90%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:12,gap:8,borderWidth:1,borderColor:C.border}}>
-            <Text style={{fontSize:16,fontWeight:"800",color:C.text}}>{label}</Text>
-            <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled">
-              {options.map(option=><Pressable key={option.value} accessibilityRole="button" accessibilityState={{selected:option.value===value}} onPress={()=>{setOpen(false);onSelect(option.value);}} style={{minHeight:44,padding:12,justifyContent:"center",borderRadius:C.radiusControl,backgroundColor:option.value===value?C.pale:C.white}}><Text style={{color:C.text,fontWeight:option.value===value?"800":"500"}}>{option.label}</Text></Pressable>)}
-            </ScrollView>
-            <Button label="Close" secondary compact onPress={()=>setOpen(false)}/>
-          </View>
+  const [open,setOpen]=useState(false);
+  const [anchor,setAnchor]=useState({x:0,y:0,width:0,height:0});
+  const trigger=useRef<View>(null);
+  const {width,height}=useWindowDimensions();
+  const menuWidth=Math.min(Math.max(anchor.width,180),width-16);
+  const menuHeight=Math.min(Math.max(options.length*44+8,52),260,Math.max(52,height-24));
+  const below=height-anchor.y-anchor.height-8,above=anchor.y-8;
+  const top=below>=menuHeight||below>=above?Math.min(anchor.y+anchor.height+4,height-menuHeight-8):Math.max(8,anchor.y-menuHeight-4);
+  const left=Math.max(8,Math.min(anchor.x,width-menuWidth-8));
+  useEffect(()=>{setOpen(false);},[width,height]);
+  function show(){trigger.current?.measureInWindow((x,y,w,h)=>{if(w>0&&h>0){setAnchor({x,y,width:w,height:h});setOpen(true);}});}
+  return <View ref={trigger} collapsable={false}>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={show} style={({pressed})=>({minHeight:44,minWidth:116,maxWidth:200,paddingHorizontal:12,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:10,opacity:pressed?0.8:1})}>
+      <Text numberOfLines={1} style={{flex:1,fontSize:12,fontWeight:"800",color:C.text}}>{label}: {options.find(o=>o.value===value)?.label??value}</Text>
+      <View style={{width:14,height:14,alignItems:"center",justifyContent:"center"}}><View style={{width:8,height:8,borderRightWidth:2,borderBottomWidth:2,borderColor:C.muted,transform:[{rotate:open?"225deg":"45deg"},{translateY:-1}]}}/></View>
+    </Pressable>
+    <Modal visible={open} transparent animationType="none" onRequestClose={()=>setOpen(false)}>
+      <View style={{flex:1}}>
+        <Pressable accessibilityLabel="Dismiss menu" onPress={()=>setOpen(false)} style={StyleSheet.absoluteFill}/>
+        <View style={{position:"absolute",left,top,width:menuWidth,maxHeight:menuHeight,padding:4,borderRadius:C.radiusControl,borderWidth:1,borderColor:C.border,backgroundColor:C.white,elevation:8,shadowColor:"#000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
+          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:o.value===value}} onPress={()=>{setOpen(false);onSelect(o.value);}} style={({pressed})=>({minHeight:44,paddingHorizontal:10,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontWeight:o.value===value?"800":"500"}}>{o.label}</Text>{o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
         </View>
-      </Modal>
-    </View>
-  );
+      </View>
+    </Modal>
+  </View>;
+}
+
+/** Separate sibling backdrop: touches inside the dialog never dismiss it. */
+export function DialogBackdrop({onClose}:{onClose:()=>void}){
+ return <Pressable accessibilityRole="button" accessibilityLabel="Close dialog" onPress={onClose} style={StyleSheet.absoluteFill}/>;
 }
 
 export function ScreenHeader({

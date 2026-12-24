@@ -1,3 +1,4 @@
+import {DialogBackdrop} from "@/components/ui";
 import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
 import { getOperationalTemplate } from "@/templates/registry";
 import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-file";
@@ -445,7 +446,7 @@ export function MainScreen() {
           style={{
             width: 112,
             height: 112,
-            borderRadius: 56,
+            borderRadius: C.radiusControl,
             backgroundColor: C.white,
             borderWidth: 1,
             borderColor: C.border,
@@ -547,7 +548,7 @@ export function MainScreen() {
               style={{
                 paddingHorizontal: 9,
                 paddingVertical: 6,
-                borderRadius: 18,
+                borderRadius: C.radiusControl,
                 backgroundColor:
                   salesDelta === null
                     ? C.bg
@@ -592,7 +593,7 @@ export function MainScreen() {
                 paddingHorizontal: 10,
                 paddingVertical: 7,
                 minHeight:44,justifyContent:"center",
-                borderRadius: 18,
+                borderRadius: C.radiusControl,
                 backgroundColor: stockAlerts.length ? C.warningBg : C.bg,
                 borderWidth: 1,
                 borderColor: stockAlerts.length ? C.warning : C.border,
@@ -628,7 +629,7 @@ export function MainScreen() {
                   paddingHorizontal: 10,
                   paddingVertical: 7,
                   minHeight:44,
-                  borderRadius: 8,
+                  borderRadius: C.radiusControl,
                   backgroundColor: C.pale,
                   borderWidth: 1,
                   borderColor: C.border,
@@ -663,16 +664,16 @@ export function MainScreen() {
             justifyContent: "center",
             alignItems: "center",
             padding: 18,
-            backgroundColor: "#0007",
+            backgroundColor: "#0009",
           }}
-        >
+        ><DialogBackdrop onClose={()=>setAlertsOpen(false)}/>
           <View
             style={{
               width: "100%",
               maxWidth: 480,
               maxHeight: "80%",
               backgroundColor: C.white,
-              borderRadius: 18,
+              borderRadius: C.radiusControl,
               borderWidth: 1,
               borderColor: C.border,
               padding: 14,
@@ -776,11 +777,11 @@ export function MainScreen() {
             justifyContent: modalCentered ? "center" : "flex-end",
             paddingHorizontal: modalCentered ? 18 : 0,
             paddingVertical: modalCentered ? 18 : 0,
-            backgroundColor: "#0007",
+            backgroundColor: "#0009",
           }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           keyboardVerticalOffset={safe.top}
-        >
+        ><DialogBackdrop onClose={()=>setSelected(null)}/>
           <View
             style={{
               backgroundColor: C.white,
@@ -790,8 +791,8 @@ export function MainScreen() {
               alignSelf: "center",
               borderTopLeftRadius: C.radiusModal,
               borderTopRightRadius: C.radiusModal,
-              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
-              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomLeftRadius: C.radiusModal,
+              borderBottomRightRadius: C.radiusModal,
               overflow: "hidden",
             }}
           >
@@ -878,7 +879,7 @@ export function MainScreen() {
                 <View
                   style={{
                     padding: 9,
-                    borderRadius: 10,
+                    borderRadius: C.radiusControl,
                     borderWidth: 2,
                     borderColor: calculatorExceedsStock ? C.red : C.greenMid,
                     backgroundColor: C.bg,
@@ -907,7 +908,7 @@ export function MainScreen() {
                 <Text
                   style={{
                     padding: 8,
-                    borderRadius: 8,
+                    borderRadius: C.radiusControl,
                     backgroundColor: C.redBg,
                     color: C.red,
                     fontSize: 11,
@@ -1023,9 +1024,9 @@ export function MainScreen() {
             justifyContent: modalCentered ? "center" : "flex-end",
             paddingHorizontal: modalCentered ? 18 : 0,
             paddingVertical: modalCentered ? 18 : 0,
-            backgroundColor: "#0007",
+            backgroundColor: "#0009",
           }}
-        >
+        ><DialogBackdrop onClose={()=>setManage(null)}/>
           <ScrollView
             style={{
               maxHeight: "90%",
@@ -1037,8 +1038,8 @@ export function MainScreen() {
               borderColor: C.border,
               borderTopLeftRadius: C.radiusModal,
               borderTopRightRadius: C.radiusModal,
-              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
-              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomLeftRadius: C.radiusModal,
+              borderBottomRightRadius: C.radiusModal,
               padding: 18,
             }}
             contentContainerStyle={{ gap: 12, paddingBottom: 28 }}
@@ -1185,9 +1186,9 @@ export function MainScreen() {
             justifyContent: modalCentered ? "center" : "flex-end",
             paddingHorizontal: modalCentered ? 18 : 0,
             paddingVertical: modalCentered ? 18 : 0,
-            backgroundColor: "#0007",
+            backgroundColor: "#0009",
           }}
-        >
+        ><DialogBackdrop onClose={()=>setAdjustProduct(null)}/>
           <View
             style={{
               backgroundColor: C.white,
@@ -1198,8 +1199,8 @@ export function MainScreen() {
               padding: 20,
               borderTopLeftRadius: C.radiusModal,
               borderTopRightRadius: C.radiusModal,
-              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
-              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomLeftRadius: C.radiusModal,
+              borderBottomRightRadius: C.radiusModal,
               gap: 12,
             }}
           >
@@ -1284,7 +1285,7 @@ export function MainScreen() {
             <View
               style={{
                 padding: 9,
-                borderRadius: 10,
+                borderRadius: C.radiusControl,
                 borderWidth: 1,
                 borderColor: C.greenMid,
                 backgroundColor: C.bg,
@@ -1339,9 +1340,9 @@ export function MainScreen() {
             justifyContent: modalCentered ? "center" : "flex-end",
             paddingHorizontal: modalCentered ? 18 : 0,
             paddingVertical: modalCentered ? 18 : 0,
-            backgroundColor: "#0007",
+            backgroundColor: "#0009",
           }}
-        >
+        ><DialogBackdrop onClose={closeCheckout}/>
           <ScrollView
             style={{
               backgroundColor: C.white,
@@ -1351,8 +1352,8 @@ export function MainScreen() {
               alignSelf: "center",
               borderTopLeftRadius: C.radiusModal,
               borderTopRightRadius: C.radiusModal,
-              borderBottomLeftRadius: modalCentered ? C.radiusModal : 0,
-              borderBottomRightRadius: modalCentered ? C.radiusModal : 0,
+              borderBottomLeftRadius: C.radiusModal,
+              borderBottomRightRadius: C.radiusModal,
               overflow: "hidden",
             }}
             contentContainerStyle={{ padding: 20, gap: 12 }}
@@ -1365,7 +1366,7 @@ export function MainScreen() {
             <View
               style={{
                 padding: 14,
-                borderRadius: 12,
+                borderRadius: C.radiusControl,
                 borderWidth: 1,
                 borderColor: C.border,
                 backgroundColor: C.bg,
@@ -1382,7 +1383,7 @@ export function MainScreen() {
             <View
               style={{
                 padding: 11,
-                borderRadius: 10,
+                borderRadius: C.radiusControl,
                 backgroundColor: C.bg,
                 gap: 4,
               }}
@@ -1469,7 +1470,7 @@ export function MainScreen() {
       />
       <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!cart.length&&!checkoutSubmitting&&!checkoutOpen&&!selected&&!manage&&!adjustProduct&&!catalogBusy&&!layoutBusy&&!appearanceBusy} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
       <Modal visible={!!pendingCatalog} transparent animationType="fade" onRequestClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}>
-        <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:10}}>
+        <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0009"}}><DialogBackdrop onClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}/><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:10}}>
           <Text style={{fontSize:18,fontWeight:"900",color:C.text}}>Review bulk product import</Text>
           <Text style={{color:C.muted}}>{pendingCatalog?.name} · {pendingCatalog?.products.length} validated products. Existing products will not be overwritten.</Text>
           {pendingCatalog?.products.slice(0,20).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg · {money(p.price_per_kg)}/kg</Text>)}

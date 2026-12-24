@@ -1,3 +1,4 @@
+import {DialogBackdrop} from "@/components/ui";
 import {localDateKey,validPeriod,inReportPeriod} from "../features/pos/report-period";
 import {shareCsv} from "../features/inventory/retail-inventory-csv";
 import {sumCentavos} from "../domain/selling";
@@ -50,7 +51,7 @@ export function CanonicalReportsScreen({session,activity=false}:{session:Canonic
  {key:"change",label:"CHANGE",width:120,render:s=>text(money(s.change_centavos))},{key:"detail",label:"DETAILS",width:100,render:s=><Button compact secondary label="View" onPress={()=>setSelected(s)}/>} ]}/>}
  <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center",gap:8}}><Button compact secondary label="Previous" disabled={current===0} onPress={()=>setPage(current-1)}/>{text("Page "+(current+1)+" of "+(lastPage+1))}<Button compact secondary label="Next" disabled={current===lastPage} onPress={()=>setPage(current+1)}/></View>
  </TablePanel>
- {selected?<Modal visible transparent animationType="fade" onRequestClose={()=>setSelected(null)}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0008",padding:12}}><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:14,gap:8}}><Text style={{fontSize:18,fontWeight:"900",color:C.text}}>{selected.invoice_no}</Text>{text(selected.created_at+" UTC",C.muted)}
+ {selected?<Modal visible transparent animationType="fade" onRequestClose={()=>setSelected(null)}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={()=>setSelected(null)}/><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:14,gap:8}}><Text style={{fontSize:18,fontWeight:"900",color:C.text}}>{selected.invoice_no}</Text>{text(selected.created_at+" UTC",C.muted)}
  {detailError?text(detailError,C.red):!details?text("Preparing transaction…",C.muted):details.map(l=><View key={l.lineNo} style={{gap:4,borderBottomWidth:1,borderColor:C.border,paddingVertical:8}}><Text style={{color:C.text,fontWeight:"800"}}>{l.productName} · {l.optionLabel}</Text>{text((l.category??"Unclassified (historical)")+" · "+l.stockLabel,C.muted)}{text("Recorded option price "+money(l.priceCentavos)+" · Line total "+money(l.totalCentavos))}</View>)}
  {text("Total "+money(selected.total_centavos))}{text("Tender "+money(selected.tender_centavos))}{text("Change "+money(selected.change_centavos))}<Button compact secondary label="Close" onPress={()=>setSelected(null)}/></ScrollView></View></Modal>:null}</View>;
 }

@@ -1,3 +1,4 @@
+import {DialogBackdrop} from "@/components/ui";
 import React, { useEffect, useRef, useState } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
 import { Button, Input, FilterDropdown } from "@/components/ui";
@@ -55,7 +56,7 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
     </View>
   );
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-    <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0007"}}>
+    <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0009"}}><DialogBackdrop onClose={close}/>
       <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:680,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:18,gap:12}}>
         <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Add product</Text>
         <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>

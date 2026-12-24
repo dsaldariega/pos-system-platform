@@ -2,7 +2,7 @@ import React, { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useColorScheme } from "react-native";
 import type { AppearanceConfiguration, ThemePresetId } from "../theme/types";
-import { CUSTOM_DEFAULTS,validateCustomColors } from "../theme/custom";
+import { CUSTOM_DEFAULTS,validateCustomColors,contrast } from "../theme/custom";
 export type ThemeMode = "light" | "dark";
 export type ThemeAccent = Exclude<ThemePresetId,"custom">;
 export type ThemeColors = {
@@ -91,20 +91,21 @@ const accents: Record<
 };
 export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
   const a = accents[accent];
+  const accessibleButton=(hex:string)=>contrast("#FFFFFF",hex)>=4.5?hex:a.darkPrimary;
   if (mode === "dark")
     return {
       green: a.darkText,
       greenMid: a.darkText,
       primary: a.darkPrimary,
-      primaryButton: a.darkActive,
+      primaryButton: accessibleButton(a.darkActive),
       modeOverlay: "rgba(8,12,10,0.58)",
       sidebar: a.darkNav,
-      navActive: a.darkActive,
+      navActive: accessibleButton(a.darkActive),
       pale: a.darkActive+"47",
       bg: "#121513",
       white: "#1B201D",
       surfaceAlt: "#222824",
-      border: "#343E38",
+      border: "#46534B",
       text: "#F1F5F2",
       muted: "#A7B2AA",
       red: "#F87171",
@@ -115,13 +116,13 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
       warningBg: "rgba(217,119,6,0.20)",
       info: "#38BDF8",
       infoBg: "rgba(3,105,161,0.20)",
-      radiusCard: 14,
-      radiusModal: 20,
+      radiusCard: 10,
+      radiusModal: 10,
       radiusControl: 10,
-      radiusCompact: 8,
-      radiusBadge: 6,
+      radiusCompact: 10,
+      radiusBadge: 10,
       radiusImage: 10,
-      radiusToast: 12,
+      radiusToast: 10,
     };
   return {
     green: a.green,
@@ -130,12 +131,12 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
     primaryButton: a.green,
     modeOverlay: "rgba(255,255,255,0.58)",
     sidebar: a.green,
-    navActive: a.greenMid,
+    navActive: contrast("#FFFFFF",a.greenMid)>=4.5?a.greenMid:a.green,
     pale: a.pale,
     bg: "#F5F5F0",
     white: "#FFFFFF",
     surfaceAlt: "#FAFBF8",
-    border: "#E2E4DC",
+    border: "#CDD5CE",
     text: "#1E2420",
     muted: "#647068",
     red: "#DC2626",
@@ -146,13 +147,13 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
     warningBg: "#FEF3C7",
     info: "#0369A1",
     infoBg: "#E0F2FE",
-    radiusCard: 14,
-    radiusModal: 20,
+    radiusCard: 10,
+    radiusModal: 10,
     radiusControl: 10,
-    radiusCompact: 8,
-    radiusBadge: 6,
+    radiusCompact: 10,
+    radiusBadge: 10,
     radiusImage: 10,
-    radiusToast: 12,
+    radiusToast: 10,
   };
 }
 export function themeForAppearance(mode:ThemeMode,a:AppearanceConfiguration):ThemeColors {

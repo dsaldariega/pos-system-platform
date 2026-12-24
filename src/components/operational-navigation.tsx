@@ -10,7 +10,7 @@ export function OperationalNavigation({profile,tab,onChange,wide,disabled}:{prof
  const {colors:C}=useTheme();
  const buttons=OPERATIONAL_TABS.map(t=>{
  const inactive=disabled?.(t)??false,selected=tab===t;
- return <Pressable key={t} accessibilityRole="button" accessibilityState={{selected,disabled:inactive}} disabled={inactive} onPress={()=>onChange(t)} style={wide?{width:"100%",minHeight:58,paddingVertical:9,paddingHorizontal:2,borderRadius:8,backgroundColor:selected?C.navActive:"transparent",alignItems:"center",justifyContent:"center",gap:3,opacity:inactive&&!selected?0.45:1}:{flex:1,minHeight:44,alignItems:"center",justifyContent:"center",paddingVertical:8,borderBottomWidth:3,borderBottomColor:selected?C.greenMid:"transparent",opacity:inactive&&!selected?0.45:1}}>
+ return <Pressable key={t} accessibilityRole="button" accessibilityState={{selected,disabled:inactive}} disabled={inactive} onPress={()=>onChange(t)} style={wide?{width:"100%",minHeight:58,paddingVertical:9,paddingHorizontal:2,borderRadius:C.radiusControl,backgroundColor:selected?C.navActive:"transparent",alignItems:"center",justifyContent:"center",gap:3,opacity:inactive&&!selected?0.45:1}:{flex:1,minHeight:44,alignItems:"center",justifyContent:"center",paddingVertical:8,borderBottomWidth:3,borderBottomColor:selected?C.greenMid:"transparent",opacity:inactive&&!selected?0.45:1}}>
  {wide?<Text accessibilityElementsHidden style={{fontSize:19,lineHeight:22,fontWeight:"600",color:"#FFFFFF",textAlign:"center"}}>{icons[t]}</Text>:null}
  <Text numberOfLines={1} style={{fontSize:10,fontWeight:"800",color:wide?(selected?"#FFFFFF":"rgba(255,255,255,0.75)"):(selected?C.greenMid:C.muted),textAlign:"center"}}>{t}</Text>
  </Pressable>;

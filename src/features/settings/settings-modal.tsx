@@ -1,3 +1,4 @@
+import {DialogBackdrop} from "@/components/ui";
 import {APP_VERSION,RELEASE_STATUS,RELEASE_NOTES} from "../../platform/release";
 import {resetBusiness} from "@/db/reset-repository";
 import React,{useEffect,useRef,useState} from "react";
@@ -50,7 +51,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
   await restoreBackup(backup,profile.id);
   setBackup(null);setConfirm("");setMessage("Restored. Recovery copy: "+recovery);onRestored();
  }
- return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0007",padding:16}}>
+ return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:16}}><DialogBackdrop onClose={close}/>
  <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:700,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:12}}>
  <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business settings</Text>
  <Text style={{color:C.muted}}>Business template: {profile.templateId==="general-retail"?"General Retail":"AgriVet & Feed Supply"} (locked)</Text>

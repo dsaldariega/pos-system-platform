@@ -1,3 +1,4 @@
+import {DialogBackdrop} from "@/components/ui";
 import React,{useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
 import {Button} from "../../components/ui";
@@ -9,7 +10,7 @@ import type {OperationalProduct} from "../../db/operational-catalog";
 export function RetailCsvDialog({weight=false,session,items,onClose,onSaved}:{weight?:boolean;session:CanonicalSession;items:OperationalProduct[];onClose:()=>void;onSaved:()=>Promise<void>}){
  const {colors:C}=useTheme();const [preview,setPreview]=useState<Awaited<ReturnType<typeof pickRetailInventory>>|Awaited<ReturnType<typeof pickAgriVetInventory>>>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");const lock=useRef(false);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn();}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
- return <Modal visible transparent animationType="fade" onRequestClose={()=>{if(!lock.current)onClose();}}><View style={{flex:1,justifyContent:"center",padding:12,backgroundColor:"#0008"}}><ScrollView style={{width:"100%",maxWidth:620,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:14,gap:8}}>
+ return <Modal visible transparent animationType="fade" onRequestClose={()=>{if(!lock.current)onClose();}}><View style={{flex:1,justifyContent:"center",padding:12,backgroundColor:"#0009"}}><DialogBackdrop onClose={()=>{if(!lock.current)onClose();}}/><ScrollView style={{width:"100%",maxWidth:620,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:14,gap:8}}>
  <Text style={{fontSize:18,fontWeight:"900",color:C.text}}>Import / Export CSV</Text>
  <Text style={{color:C.muted}}>{weight?"CSV includes kilo/sack prices, stock counts and batch/expiry metadata. Existing images are preserved on update.":"CSV contains piece prices and stock counts only. Existing pack options and images are retained on update."} Use JSON backup for complete recovery.</Text>
  <Button compact secondary label="Download template" disabled={busy} onPress={()=>void run(weight?shareCatalogTemplate:shareRetailTemplate)}/><Button compact secondary label="Export inventory" disabled={busy} onPress={()=>void run(()=>weight?exportAgriVetInventory(items):exportRetailInventory(items))}/>
