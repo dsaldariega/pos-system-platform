@@ -31,7 +31,7 @@ export async function inspectAgriVetCutover(db:CheckoutDatabase,businessId:strin
 /** Staging/test only until the AgriVet host, recovery route and parity gates are validated.
  * Snapshot must be a verified standalone database copy; caller owns an exclusive connection.
  * No app screen calls this operation. */
-export async function stageAgriVetCutover(db:CheckoutDatabase,businessId:string,snapshot:()=>Promise<void>){
+async function runCutover(db:CheckoutDatabase,businessId:string,snapshot:()=>Promise<void>,activate:boolean){
  const initial=await inspectAgriVetCutover(db,businessId);if(initial.blockers.length)throw Error(initial.blockers.join("; "));
  await snapshot();
  await db.execAsync("BEGIN IMMEDIATE");
@@ -45,7 +45,17 @@ export async function stageAgriVetCutover(db:CheckoutDatabase,businessId:string,
  for(const p of expected.universal_products){const saved=actual.universal_products.find(x=>x.id===p.id);if(!saved||Object.keys(p).some(k=>saved[k]!==p[k]))throw Error("Product reconciliation failed: "+p.id);}
  for(const o of expected.selling_options){const saved=actual.selling_options.find(x=>x.product_id===o.product_id&&x.id===o.id);if(!saved||Object.keys(o).some(k=>saved[k]!==o[k]))throw Error("Selling option reconciliation failed.");}
  if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Cutover relationship check failed.");
- // Deliberately roll back: this is a rehearsal, not a live conversion.
- await db.execAsync("ROLLBACK");return report;
+ if(activate){
+  await db.runAsync("UPDATE business_profiles SET operational_engine='universal' WHERE id=? AND operational_engine='legacy'",[businessId]);
+  if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND operational_engine='universal'",[businessId])))throw Error("Engine activation failed.");
+  await db.execAsync("COMMIT");
+ }else await db.execAsync("ROLLBACK");
+ return report;
  }catch(e){try{await db.execAsync("ROLLBACK");}catch{/* preserve failure */}throw e;}
+}
+
+export function stageAgriVetCutover(db:CheckoutDatabase,businessId:string,snapshot:()=>Promise<void>){return runCutover(db,businessId,snapshot,false);}
+export function activateAgriVetCutover(db:CheckoutDatabase,businessId:string,snapshot:()=>Promise<void>,confirmation:string){
+ if(confirmation!=="UPGRADE POS")throw Error("Type UPGRADE POS to confirm.");
+ return runCutover(db,businessId,snapshot,true);
 }

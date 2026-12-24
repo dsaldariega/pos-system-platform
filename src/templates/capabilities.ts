@@ -1,3 +1,4 @@
+import {ENABLE_AGRIVET_UPGRADE} from "../platform/release";
 import type {BusinessTemplateId} from "./types";
 import type {StockUnit} from "../domain/selling";
 export type SellingMode="PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT";
@@ -26,6 +27,7 @@ export const TEMPLATE_CAPABILITIES:Readonly<Record<BusinessTemplateId,TemplateCa
  "milk-tea-coffee":CAPABILITY_PROFILES["milk-tea-coffee"].planned,"restaurant-quick-service":CAPABILITY_PROFILES["restaurant-quick-service"].planned
 };
 export function assertTemplateEngine(id:BusinessTemplateId,engine:string){
+ if(id==="agrivet"&&engine==="universal"&&ENABLE_AGRIVET_UPGRADE)return;
  if(getCapabilityProfile(id).engine!==engine)throw Error("Unsupported template and operational engine combination.");
 }
 export function assertAvailableStockUnit(id:BusinessTemplateId,unit:StockUnit){

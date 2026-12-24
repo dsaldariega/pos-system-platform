@@ -36,7 +36,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async function initialize() {
       try {
         const definition = await getBusinessDefinition();
-        const products = definition?.profile.templateId==="agrivet" ? await getProducts(definition.profile.id) : [];
+        const products = definition&&definition.operationalEngine!=="universal"&&definition.profile.templateId==="agrivet" ? await getProducts(definition.profile.id) : [];
         if (active) {
           if (definition) {
             setAppearance(definition.configuration.appearance);
@@ -69,7 +69,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }
   if (!business) return <BusinessSetup onComplete={() => { setLoading(true); setAttempt(n=>n+1); }} />;
-  if(business.profile.templateId==="general-retail")return <CanonicalHost key={business.profile.id} business={business} restart={restart} refreshProfile={refreshProfile}/>;
+  if(business.operationalEngine==="universal"||business.profile.templateId==="general-retail")return <CanonicalHost key={business.profile.id} business={business} restart={restart} refreshProfile={refreshProfile}/>;
   return (
     <Ctx.Provider value={{ items, loading, business, refresh, refreshProfile, restart }}>{children}</Ctx.Provider>
   );

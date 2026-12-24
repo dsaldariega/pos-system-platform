@@ -1,3 +1,4 @@
+import {activateAgriVetCutover} from "./agrivet-cutover";
 import {inspectAgriVetCutover,stageAgriVetCutover} from "./agrivet-cutover";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -55,5 +56,16 @@ test("AgriVet rehearsal refuses incompatible precision or snapshot failure",asyn
  sqlite.exec("UPDATE products SET stock_qty=12.34567");const p=await inspectAgriVetCutover(db,"b");assert.ok(p.blockers.some(v=>v.includes("stock_qty")));
  await assert.rejects(stageAgriVetCutover(db,"b",async()=>{}),/stock_qty/);
  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM universal_products").get()?.n,0);
+ }finally{sqlite.close();}
+});
+
+test("explicit cutover commits exact stock and protects historical writes",async()=>{
+ const {sqlite,db}=await fixture();try{
+ await assert.rejects(async()=>activateAgriVetCutover(db,"b",async()=>{},"WRONG"),/UPGRADE POS/);
+ await activateAgriVetCutover(db,"b",async()=>{},"UPGRADE POS");
+ assert.equal(sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"universal");
+ assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products").get()?.stock_units,12500);
+ assert.throws(()=>sqlite.exec("UPDATE products SET stock_qty=0"),/read-only/);
+ await assert.rejects(activateAgriVetCutover(db,"b",async()=>{},"UPGRADE POS"),/legacy/);
  }finally{sqlite.close();}
 });

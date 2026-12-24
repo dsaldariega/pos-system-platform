@@ -43,7 +43,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   assertNewBusinessProfile(profile);
   const appearance = JSON.parse(row.appearance_json) as AppearanceConfiguration;
   validateAppearance(appearance);
-  return { profile, configuration: { templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
+  return { profile, operationalEngine:row.operational_engine, configuration: { templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
 }
 
 export async function createBusiness(definition:BusinessDefinition, products:readonly NewProduct[] = []):Promise<void>{

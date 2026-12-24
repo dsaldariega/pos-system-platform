@@ -18,6 +18,7 @@ export interface BusinessConfiguration {
   appearance: AppearanceConfiguration;
 }
 export interface BusinessDefinition {
+  operationalEngine?: "legacy"|"universal";
   profile: BusinessProfile;
   configuration: BusinessConfiguration;
 }

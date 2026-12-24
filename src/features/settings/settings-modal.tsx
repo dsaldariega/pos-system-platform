@@ -1,3 +1,4 @@
+import {APP_VERSION,RELEASE_STATUS,RELEASE_NOTES} from "../../platform/release";
 import {resetBusiness} from "@/db/reset-repository";
 import React,{useEffect,useRef,useState} from "react";
 import {Modal,ScrollView,Text,View,Image} from "react-native";
@@ -17,8 +18,9 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  const [backup,setBackup]=useState<Backup|null>(null),[confirm,setConfirm]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [resetOpen,setResetOpen]=useState(false),[resetConfirm,setResetConfirm]=useState("");
  const [allowMissingImages,setAllowMissingImages]=useState(false);
+ const [showChanges,setShowChanges]=useState(false);
  const lock=useRef(false);
- useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);}},[visible]);
+ useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);setShowChanges(false);}},[visible]);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
  const close=()=>{if(!lock.current)onClose();};
  async function saveFile(b:Backup,recovery=false){
@@ -74,6 +76,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <Button label="Cancel restore" secondary disabled={busy} onPress={()=>setBackup(null)}/>
  </View>:null}
  <View style={{height:1,backgroundColor:C.border}}/><Text style={{color:C.red,fontWeight:"800"}}>Reset POS</Text><Text style={{color:C.muted}}>Delete this business and all its operational records, then return to setup. A recovery backup is required first. Export a copy outside the app before resetting.</Text><Button label="Reset POS…" secondary disabled={busy||!canRestore} onPress={()=>setResetOpen(true)}/>{resetOpen?<View style={{gap:8,borderWidth:1,borderColor:C.red,borderRadius:C.radiusCard,padding:12}}><Text style={{color:C.red}}>Type RESET POS to permanently remove the current business.</Text><Input value={resetConfirm} onChangeText={setResetConfirm} placeholder="RESET POS"/><Button label="Delete business and reset" disabled={busy||!canRestore||resetConfirm!=="RESET POS"} onPress={()=>void run(async()=>{await resetBusiness(profile.id,resetConfirm,allowMissingImages);onRestored();})}/><Button label="Cancel reset" secondary disabled={busy} onPress={()=>setResetOpen(false)}/></View>:null}
+ <View style={{height:1,backgroundColor:C.border}}/><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>About UniPOS</Text><Text style={{color:C.muted}}>Version {APP_VERSION} · {RELEASE_STATUS}</Text><Button secondary label={showChanges?"Hide changelog":"What’s new / Changelog"} onPress={()=>setShowChanges(v=>!v)}/>{showChanges?<View style={{gap:8,padding:12,borderWidth:1,borderColor:C.border,borderRadius:C.radiusCard}}><Text style={{color:C.text,fontWeight:"800"}}>Version {APP_VERSION}</Text>{RELEASE_NOTES.map(note=><Text key={note} style={{color:C.text,fontSize:13}}>• {note}</Text>)}</View>:null}
  {message?<Text accessibilityLiveRegion="polite" style={{color:C.text}}>{message}</Text>:null}
  <Button label={busy?"Working…":"Close"} secondary disabled={busy} onPress={close}/>
  </ScrollView></View></Modal>;

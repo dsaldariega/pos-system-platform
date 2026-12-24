@@ -1,3 +1,4 @@
+import {ENABLE_AGRIVET_UPGRADE} from "../platform/release";
 import * as FS from "expo-file-system/legacy";
 import {getDb} from "./database";
 import {serializeWrite} from "./write-queue";
@@ -17,7 +18,7 @@ export async function restoreBackup(input:unknown,businessId:string|null){
  const b=validateBackup(JSON.parse(JSON.stringify(input)));
  if(businessId!==null&&b.tables.business_profiles[0].id!==businessId)throw Error("Backup belongs to a different business.");
  // Universal AgriVet recovery remains gated until the matching operational host is enabled.
- if(backupEngine(b)==="universal"&&b.tables.business_profiles[0].template_id!=="general-retail")throw Error("Unsupported universal template.");
+ if(backupEngine(b)==="universal"&&b.tables.business_profiles[0].template_id!=="general-retail"&&!ENABLE_AGRIVET_UPGRADE)throw Error("Unsupported universal template.");
  const db=await getDb();
  await serializeWrite(async()=>{await assertNoPending(db);assertRestoreIdentity(b,await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles"),businessId);});
  if(!FS.documentDirectory)throw Error("Local storage unavailable.");
