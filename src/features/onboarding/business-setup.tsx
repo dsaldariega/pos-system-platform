@@ -1,3 +1,6 @@
+import {isAvailableTemplate,isPieceTemplate,type AvailableTemplateId} from "@/templates/types";
+import {getOperationalTemplate} from "@/templates/registry";
+import {demoMenuCatalog} from "@/templates/demo-menu";
 import {demoRetailCatalog} from "@/templates/demo-retail";
 import {ThemePicker} from "../appearance/theme-picker";
 import {demoCatalog} from "@/templates/demo-catalog";
@@ -30,7 +33,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const mode="light" as const;
   const [accent,setAccent]=useState<ThemeAccent>("forest");
   const [confirmed,setConfirmed]=useState(false);
-  const [template,setTemplate]=useState<"agrivet"|"general-retail">("general-retail");
+  const [template,setTemplate]=useState<AvailableTemplateId>("general-retail");
   const [retailCatalog,setRetailCatalog]=useState<Awaited<ReturnType<typeof pickRetailCatalog>>>(null);
   const [catalog,setCatalog]=useState<Awaited<ReturnType<typeof pickCatalog>>>(null);
   const [recovery,setRecovery]=useState<Backup|null>(null);
@@ -61,14 +64,16 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     const target=FileSystem.documentDirectory+"business-logo-"+Date.now()+".jpg";
     await FileSystem.copyAsync({from:result.assets[0].uri,to:target});setLogo(target);
   }
+  const templateName=getOperationalTemplate(template).name;
+  const demoName="DEMO — "+(template==="general-retail"?"General":template==="agrivet"?"AgriVet":templateName);
   async function submitDemo(){
     if(!confirmed)throw Error("Confirm the template first.");
-    if(template==="general-retail"){await createRetailBusiness({profile:{id:"demo-"+Date.now(),name:"DEMO — General",logoUri:null,address:null,contact:null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},demoRetailCatalog());onComplete();return;}
+    if(isPieceTemplate(template)){await createRetailBusiness({profile:{id:"demo-"+Date.now(),name:demoName,logoUri:null,address:null,contact:null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},template==="general-retail"?demoRetailCatalog():demoMenuCatalog(template));onComplete();return;}
     await createBusiness({profile:{id:"demo-"+Date.now(),name:"DEMO — AgriVet",logoUri:null,address:null,contact:null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},demoCatalog());onComplete();
   }
   async function submit(){
     if(!name.trim()||!confirmed)throw Error("Enter a business name and confirm your template.");
-    if(template==="general-retail"){await createRetailBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},retailCatalog?.products??[]);onComplete();return;}
+    if(isPieceTemplate(template)){await createRetailBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},retailCatalog?.products??[]);onComplete();return;}
     await createBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},catalog?.products??[]);
     onComplete();
   }
@@ -101,7 +106,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>:null}
       {step===2?<View style={panel}>
             {heading("Business template")}
-            {TEMPLATE_REGISTRY.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(t.id==="agrivet"||t.id==="general-retail"){setTemplate(t.id);setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
+            {TEMPLATE_REGISTRY.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(isAvailableTemplate(t.id)){setTemplate(t.id);setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?"Available":"Coming soon"}</Text>
               <Text style={{color:C.muted,fontSize:12}}>{t.description}</Text>
             </Pressable>)}
@@ -116,17 +121,17 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:preview.radiusCard,padding:12,gap:8}}>
               <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:preview.radiusControl,flexDirection:"row",gap:8,alignItems:"center"}}>
                 {logo?<Image source={{uri:logo}} style={{width:32,height:32}} resizeMode="contain"/>:null}
-                <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{demo?(template==="general-retail"?"DEMO — General":"DEMO — AgriVet"):name.trim()||"Your business"}</Text>
+                <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{demo?demoName:name.trim()||"Your business"}</Text>
               </View>
               <Text style={{color:preview.text}}>Product Grid</Text>
               <Text style={{color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
             </View>
           </View>:null}
-      {step===4?<View style={{gap:16}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?(template==="general-retail"?"DEMO — General":"DEMO — AgriVet"):name.trim()}</Text><Text style={{color:C.muted}}>{template==="general-retail"?"General Template":"AgriVet & Feed Supply"} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?(template==="general-retail"?"80 synthetic products and approximately two years of sample sales and stock movements.":"80 synthetic products and approximately two years of sample sales, stock deliveries and activity."):template==="general-retail"&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
+      {step===4?<View style={{gap:16}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?demoName:name.trim()}</Text><Text style={{color:C.muted}}>{templateName} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity.":isPieceTemplate(template)&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
             {heading("Product catalog (optional)")}
             <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
-            <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(template==="general-retail"?shareRetailTemplate:shareCatalogTemplate)}/>
-            <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{if(template==="general-retail"){setRetailCatalog(null);const next=await pickRetailCatalog();if(next)setRetailCatalog(next);}else{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);}})}/>
+            <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(isPieceTemplate(template)?shareRetailTemplate:shareCatalogTemplate)}/>
+            <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{if(isPieceTemplate(template)){setRetailCatalog(null);const next=await pickRetailCatalog();if(next)setRetailCatalog(next);}else{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);}})}/>
             {retailCatalog?<View style={{gap:6}}><Text style={{color:C.success}}>{retailCatalog.name} · {retailCatalog.products.length} products validated</Text><Button label="Remove CSV" secondary disabled={busy} onPress={()=>setRetailCatalog(null)}/></View>:null}
             {catalog?<View style={{gap:6}}><Text style={{color:C.success,fontWeight:"800"}}>{catalog.name} · {catalog.products.length} products validated</Text>
               {catalog.products.slice(0,5).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg</Text>)}

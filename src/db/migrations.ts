@@ -6,7 +6,7 @@ import { createDefaultBusinessConfiguration } from "../business/configuration";
 
 import { AGRIVET_TEMPLATE } from "../templates/registry";
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -51,7 +51,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
-  if (version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6 || version === 7) {
+  if (version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6 || version === 7 || version === 8) {
     await assertIntegrity(db);
     await snapshot();
     await db.execAsync("PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;");
@@ -104,7 +104,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
         logo_uri TEXT,
         address TEXT,
         contact TEXT,
-        template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail')),
+        template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail','milk-tea-coffee','restaurant-quick-service')),
         currency TEXT NOT NULL CHECK(currency='PHP'),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
@@ -186,11 +186,11 @@ async function migrateCategories(db: MigrationDatabase) {
 /** Exclusive startup only, with foreign keys disabled outside the transaction. Preserve all profile IDs and referenced table names. */
 async function widenTemplateConstraint(db:MigrationDatabase){
  const row=await db.getFirstAsync<{sql:string}>("SELECT sql FROM sqlite_master WHERE type='table' AND name='business_profiles'");
- if(row?.sql.includes("general-retail"))return;
+ if(row?.sql.includes("milk-tea-coffee")&&row.sql.includes("restaurant-quick-service"))return;
  const before=await rowCounts(db,["business_profiles"]);
  await db.execAsync(`CREATE TABLE business_profiles_next (
  id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL CHECK(length(trim(name))>0),logo_uri TEXT,address TEXT,contact TEXT,
- template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail')),currency TEXT NOT NULL CHECK(currency='PHP'),
+ template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail','milk-tea-coffee','restaurant-quick-service')),currency TEXT NOT NULL CHECK(currency='PHP'),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,operational_engine TEXT NOT NULL DEFAULT 'legacy' CHECK(operational_engine IN ('legacy','universal')));
  INSERT INTO business_profiles_next SELECT id,name,logo_uri,address,contact,template_id,currency,created_at,operational_engine FROM business_profiles;
  DROP TABLE business_profiles;

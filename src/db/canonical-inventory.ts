@@ -1,8 +1,9 @@
+import {isPieceTemplate} from "../templates/types";
 import {assertAgriVetOptions} from "../templates/agrivet-options";
 import {validDateKey} from "../features/pos/report-period";
 import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
 import {buildRetailOptions} from "../templates/retail-options";
-import {assertRetailOptions} from "../templates/retail-options";
+import {assertPieceTemplateOptions} from "../templates/retail-options";
 import {assertAvailableStockUnit} from "../templates/capabilities";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {readEngine} from "./engine-selection";
@@ -81,7 +82,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const seen=new Set<string>();
    for(const p of rows){validateRetailProduct(p);buildRetailOptions(p.unitPriceCentavos,[]);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
    return transaction(businessId,async()=>{
-    if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id='general-retail'",[businessId])))throw Error("Retail import requires a Retail business.");
+    if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id IN ('general-retail','milk-tea-coffee','restaurant-quick-service')",[businessId])))throw Error("Retail import requires a Retail business.");
     let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     for(const p of rows){
      const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
@@ -108,9 +109,9 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(profile?.template_id==="general-retail"){assertAvailableStockUnit("general-retail",p.stockUnit);assertRetailOptions(p.options);}
+    if(profile&&isPieceTemplate(profile.template_id)){assertAvailableStockUnit(profile.template_id,p.stockUnit);assertPieceTemplateOptions(profile.template_id,p.options);}
     if(profile?.template_id==="agrivet"){assertAvailableStockUnit("agrivet",p.stockUnit);assertAgriVetOptions(p.options,p.allowValueSale);}
-    if(profile?.template_id==="general-retail"&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for Retail.");
+    if(isPieceTemplate(profile?.template_id)&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for Retail.");
     if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
     const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     if(!Number.isSafeInteger(id)||id<=0)throw Error("Product ID exhausted.");
@@ -126,9 +127,9 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    return transaction(businessId,async()=>{
     const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(profile?.template_id==="general-retail"){assertAvailableStockUnit("general-retail",p.stockUnit);assertRetailOptions(p.options);}
+    if(profile&&isPieceTemplate(profile.template_id)){assertAvailableStockUnit(profile.template_id,p.stockUnit);assertPieceTemplateOptions(profile.template_id,p.options);}
     if(profile?.template_id==="agrivet"){assertAvailableStockUnit("agrivet",p.stockUnit);assertAgriVetOptions(p.options,p.allowValueSale);}
-    if(profile?.template_id==="general-retail"&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for Retail.");
+    if(isPieceTemplate(profile?.template_id)&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for Retail.");
     if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
     const cat=await category(businessId,p.category);
     await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,p.batchNumber===undefined?old.batch_number??null:p.batchNumber?.trim()||null,p.expiryDate===undefined?old.expiry_date??null:p.expiryDate,businessId,id]);

@@ -1,3 +1,5 @@
+import {demoMenuCatalog} from "./demo-menu";
+import {assertPieceTemplateOptions,buildRetailOptions} from "./retail-options";
 import {demoRetailCatalog} from "./demo-retail";
 import {getCapabilityProfile,assertTemplateEngine,assertAvailableStockUnit} from "./capabilities";
 import test from "node:test";
@@ -5,7 +7,7 @@ import assert from "node:assert/strict";
 import { AGRIVET_TEMPLATE, TEMPLATE_REGISTRY, getOperationalTemplate } from "./registry";
 import { validateAgriVetProduct, type NewProduct } from "./agrivet-product";
 test("AgriVet and Retail are operational",()=> {
-  assert.equal(TEMPLATE_REGISTRY.filter(t=>t.status==="available").length,2);
+  assert.equal(TEMPLATE_REGISTRY.filter(t=>t.status==="available").length,4);
   assert.deepEqual(getOperationalTemplate("agrivet").saleModes,["KILO","SACK","PESO"]);
   assert.equal(getOperationalTemplate("general-retail").capabilities.weightInventory,false);
   assert.equal(AGRIVET_TEMPLATE.defaultCategories.length,3);
@@ -25,11 +27,14 @@ test("operational capabilities are distinct from planned capabilities",()=>{
  assert.equal(retail.capabilities.barcode,false);
  assert.equal(retail.plannedCapabilities.barcode,true);
  assert.equal(retail.engine,"universal");
- assert.deepEqual(getCapabilityProfile("milk-tea-coffee").available.sellingModes,[]);
- assert.throws(()=>getOperationalTemplate("milk-tea-coffee"));
+ assert.deepEqual(getCapabilityProfile("milk-tea-coffee").available.sellingModes,["PIECE"]);
+ assert.equal(getOperationalTemplate("milk-tea-coffee").engine,"universal");
+ assert.equal(getOperationalTemplate("milk-tea-coffee").capabilities.recipeInventory,false);
  assert.throws(()=>assertTemplateEngine("general-retail","legacy"));
  assert.doesNotThrow(()=>assertTemplateEngine("agrivet","legacy"));
  assert.throws(()=>assertAvailableStockUnit("general-retail","gram"));
 });
 
-test("General Template is the first available choice; food service remains planned",()=>{assert.equal(TEMPLATE_REGISTRY[0].id,"general-retail");assert.equal(TEMPLATE_REGISTRY[0].name,"General Template");assert.equal(TEMPLATE_REGISTRY[1].id,"agrivet");assert.equal(TEMPLATE_REGISTRY[2].id,"milk-tea-coffee");const rows=demoRetailCatalog();assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));});
+test("General Template is the first available choice; food service starts with item selling",()=>{assert.equal(TEMPLATE_REGISTRY[0].id,"general-retail");assert.equal(TEMPLATE_REGISTRY[0].name,"General Template");assert.equal(TEMPLATE_REGISTRY[1].id,"agrivet");assert.equal(TEMPLATE_REGISTRY[2].id,"milk-tea-coffee");const rows=demoRetailCatalog();assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));});
+
+test("menu templates have distinct valid catalogs and no false modifier or recipe capability",()=>{for(const id of ["milk-tea-coffee","restaurant-quick-service"] as const){const rows=demoMenuCatalog(id);assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));assert.equal(getOperationalTemplate(id).capabilities.modifiers,false);assert.doesNotThrow(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[])));assert.throws(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[{id:"pack",label:"Pack",pieces:2,priceCentavos:15000}])));}});

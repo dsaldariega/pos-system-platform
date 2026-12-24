@@ -1,5 +1,6 @@
+import {isPieceTemplate} from "../templates/types";
 import {assertAgriVetOptions} from "../templates/agrivet-options";
-import {assertRetailOptions} from "../templates/retail-options";
+import {assertPieceTemplateOptions} from "../templates/retail-options";
 import type {SellingOption} from "../domain/selling";
 import {validateUniversalTables,type UniversalBackupTables} from "./universal-backup";
 import { validateAppearance } from "../theme/custom";
@@ -30,7 +31,7 @@ export function validateBackup(value:unknown):Backup{
  const profiles=b.tables.business_profiles;
  if(profiles.length!==1||b.tables.business_settings.length!==1)throw Error("Expected one business.");
  const p=profiles[0],id=p.id;
- if(typeof id!=="string"||!id||typeof p.name!=="string"||!p.name.trim()||!["agrivet","general-retail"].includes(String(p.template_id))||p.currency!=="PHP")throw Error("Invalid business identity.");
+ if(typeof id!=="string"||!id||typeof p.name!=="string"||!p.name.trim()||!(p.template_id==="agrivet"||isPieceTemplate(p.template_id))||p.currency!=="PHP")throw Error("Invalid business identity.");
  for(const table of Object.keys(BACKUP_TABLES) as TableName[])if(table!=="business_profiles"&&b.tables[table].some(row=>row.business_id!==id))throw Error("Business ownership mismatch.");
  const settings=b.tables.business_settings[0];
  if(settings.template_version!==1||!["product-grid","compact-list"].includes(String(settings.layout_id))||typeof settings.appearance_json!=="string")throw Error("Invalid business settings.");
@@ -54,14 +55,14 @@ export function validateBackup(value:unknown):Backup{
   }
   if(b.schemaVersion!==8&&b.universal&&Array.isArray(b.universal.universal_sale_items))b.universal={...b.universal,universal_sale_items:b.universal.universal_sale_items.map(row=>Object.prototype.hasOwnProperty.call(row,"category_snapshot")?row:{...row,category_snapshot:null})};
   const canonical=validateUniversalTables(b.universal,id);
-  if((b.schemaVersion===6||b.schemaVersion===8)&&p.template_id==="general-retail"&&(b.tables.products.length||b.tables.sales.length||b.tables.sale_items.length||b.tables.audit_logs.length||canonical.universal_products.some(row=>row.stock_unit!=="piece"||row.allow_value_sale!==0)))throw Error("Retail backup contains incompatible records.");
+  if((b.schemaVersion===6||b.schemaVersion===8)&&isPieceTemplate(p.template_id)&&(b.tables.products.length||b.tables.sales.length||b.tables.sale_items.length||b.tables.audit_logs.length||canonical.universal_products.some(row=>row.stock_unit!=="piece"||row.allow_value_sale!==0)))throw Error("Retail backup contains incompatible records.");
   if(b.schemaVersion===6||b.schemaVersion===8){
    const optionsByProduct=new Map<number,SellingOption[]>();
    for(const o of canonical.selling_options){const list=optionsByProduct.get(Number(o.product_id))??[];list.push({id:String(o.id),label:String(o.label),stockUnit:o.stock_unit==="gram"?"gram":"piece",stockPerOption:Number(o.stock_per_option),priceCentavos:Number(o.price_centavos),quantityScale:Number(o.quantity_scale)});optionsByProduct.set(Number(o.product_id),list);}
    for(const product of canonical.universal_products){
     const options=optionsByProduct.get(Number(product.id))??[];
     if(p.template_id==="agrivet"){if(product.stock_unit!=="gram")throw Error("AgriVet backup requires weight inventory.");assertAgriVetOptions(options,product.allow_value_sale===1);}
-    else {if(product.stock_unit!=="piece"||product.allow_value_sale!==0)throw Error("Retail backup requires piece inventory.");assertRetailOptions(options);}
+    else {if(product.stock_unit!=="piece"||product.allow_value_sale!==0)throw Error("Retail backup requires piece inventory.");assertPieceTemplateOptions(String(p.template_id),options);}
    }
   }
   for(const p of canonical.universal_products)if(typeof p.image_uri==="string"&&!Object.prototype.hasOwnProperty.call(b.images,p.image_uri))throw Error("Missing universal backup image.");

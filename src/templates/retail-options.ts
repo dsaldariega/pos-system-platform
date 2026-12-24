@@ -18,3 +18,6 @@ export function assertRetailOptions(options:readonly SellingOption[]){
  }
  if(!ids.has("piece"))throw Error("A piece selling option is required.");
 }
+
+/** Menu items have one whole-item price; size-specific SKUs are separate products. */
+export function assertPieceTemplateOptions(template:string,options:readonly SellingOption[]){assertRetailOptions(options);if(template!=="general-retail"&&options.length!==1)throw Error("Menu items support one price per SKU. Add a separate item for another size.");}

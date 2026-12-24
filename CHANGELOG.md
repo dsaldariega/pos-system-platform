@@ -2,8 +2,8 @@
 
 ## 1.0.0 — Release candidate (unreleased)
 
-- Choose General Template or AgriVet when setting up your business, with two years of sample history to explore.
-- Sell by kilo, sack or peso in AgriVet, or by piece, pack and box in General Template.
+- Choose General Template, AgriVet, Milk Tea & Coffee or Restaurant & Quick Service, with two years of sample history to explore.
+- Sell by kilo, sack or peso in AgriVet, by piece, pack and box in General Template, or by menu item in food-service templates.
 - Manage products, stock, images and bulk CSV imports and exports.
 - Track sales, inventory activity and daily or monthly performance.
 - Customize your POS layout, business logo and light or dark theme.

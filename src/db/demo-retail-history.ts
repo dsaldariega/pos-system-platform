@@ -1,10 +1,11 @@
+import {isPieceTemplate} from "../templates/types";
 import type {SQLiteDatabase} from "expo-sqlite";
 import type {RetailProductInput} from "../templates/retail-product";
 import {DEMO_DAYS} from "../templates/demo-history";
 /** Fresh sample setup only; caller owns the transaction. No real data is modified. */
 export async function insertDemoRetailHistory(db:SQLiteDatabase,businessId:string,products:readonly RetailProductInput[]){
  const profiles=await db.getAllAsync<{id:string;name:string;template_id:string}>("SELECT id,name,template_id FROM business_profiles");
- if(!businessId.startsWith("demo-")||profiles.length!==1||profiles[0].id!==businessId||!profiles[0].name.startsWith("DEMO")||profiles[0].template_id!=="general-retail")throw Error("Sample Retail business required.");
+ if(!businessId.startsWith("demo-")||profiles.length!==1||profiles[0].id!==businessId||!profiles[0].name.startsWith("DEMO")||!isPieceTemplate(profiles[0].template_id))throw Error("Sample Retail business required.");
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM universal_sales WHERE business_id=?",[businessId]))?.n)throw Error("Sample history already exists.");
  const rows=await db.getAllAsync<{id:number;sku:string;stock_units:number}>("SELECT id,sku,stock_units FROM universal_products WHERE business_id=?",[businessId]);
  const bySku=new Map(rows.map(p=>[p.sku,p]));if(!products.length||rows.length!==products.length||products.some(p=>!bySku.has(p.sku)))throw Error("Sample catalog mismatch.");
