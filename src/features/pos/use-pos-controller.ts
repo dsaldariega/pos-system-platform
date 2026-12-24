@@ -12,7 +12,9 @@ type Notify = (message: string, type?: "success" | "warning" | "error" | "info")
 
 export function usePosController(businessId: string, reload: () => Promise<void>, notify: Notify) {
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [selected, setSelected] = useState<Product | null>(null);
+  const [selected, setSelectedState] = useState<Product | null>(null);
+  const selectedRef=useRef<Product|null>(null);
+  function setSelected(value:Product|null){selectedRef.current=value;setSelectedState(value);}
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
   const [qty, setQty] = useState("0");
@@ -41,16 +43,17 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   const calculatorExceedsStock = !!selected && !!calculatorPreview && calculatorPreview.quantityKg > remaining(selected);
 
   function selectProduct(product: Product):ProductSelectionResult {
-    if(checkoutLock.current||checkoutOpen||selected)return "rejected";
+    if(checkoutLock.current||checkoutOpen||selectedRef.current)return "rejected";
     if(refreshBlocked.current){notify("Reopen the app to refresh saved stock before selling.","warning");return "rejected";}
     if(remainingStock(cartRef.current,product)<=0){notify("No remaining stock for "+product.name+".","warning");return "rejected";}
     setSelected(product); setQty("0"); setSaleMode("KILO");
     return "options";
   }
   function addLine() {
-    if (!selected || checkoutLock.current) return;
+    const product=selectedRef.current;
+    if (!product || checkoutLock.current || checkoutOpen || refreshBlocked.current) return;
     try {
-      replaceCart(addCartLine(cartRef.current, selected, mode, Number(qty)));
+      replaceCart(addCartLine(cartRef.current, product, mode, Number(qty)));
       setSelected(null);
     } catch (error) { notify(String(error), "warning"); }
   }
@@ -77,7 +80,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     if(next)replaceCart(next);
   }
   function openCheckout() {
-    if (!cartRef.current.length || checkoutLock.current) return;
+    if (!cartRef.current.length || checkoutLock.current || refreshBlocked.current || selectedRef.current) return;
     removal.discard();
     setTender(cartTotal(cartRef.current).toFixed(2)); setCheckoutOpen(true);
   }

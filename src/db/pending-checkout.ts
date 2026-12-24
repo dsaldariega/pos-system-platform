@@ -22,9 +22,8 @@ export async function savePendingCheckout(db:CheckoutDatabase,businessId:string,
 /** Safe only after confirmed receipt or explicit cancellation with no matching committed sale. */
 export async function resolvePendingCheckout(db:CheckoutDatabase,businessId:string,requestId:string,cancel=false){
  const existing=await readPendingCheckout(db,businessId);
- if(!existing)return;
- if(existing.requestId!==requestId)throw Error("Pending request changed.");
+ if(existing&&existing.requestId!==requestId)throw Error("Pending request changed.");
  const committed=await db.getFirstAsync("SELECT id FROM universal_sales WHERE business_id=? AND request_id=?",[businessId,requestId]);
  if(cancel?!!committed:!committed)throw Error(cancel?"Sale already saved. Retry to retrieve the receipt.":"Sale not confirmed.");
- await db.runAsync("DELETE FROM pending_checkouts WHERE business_id=? AND request_id=?",[businessId,requestId]);
+ if(existing)await db.runAsync("DELETE FROM pending_checkouts WHERE business_id=? AND request_id=?",[businessId,requestId]);
 }

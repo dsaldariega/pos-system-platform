@@ -18,5 +18,8 @@ test("durable checkout survives session recreation and prevents duplicate sale",
  const afterCrash=createCanonicalSession(db,"b");assert.equal((await afterCrash.checkout(p)).invoice,receipt.invoice);
  await assert.rejects(afterCrash.resolve(p.requestId,true),/already saved/);
  await afterCrash.resolve(p.requestId);assert.equal(await afterCrash.pending(),null);assert.equal((await afterCrash.catalog())[0].stockQuantity,9);
+ await assert.rejects(afterCrash.resolve(p.requestId,true),/already saved/);
+ await assert.rejects(afterCrash.resolve("never-saved"),/not confirmed/);
+ const unsaved={...p,requestId:"cancelled"};await afterCrash.prepare(unsaved);await afterCrash.resolve(unsaved.requestId,true);assert.equal(await afterCrash.pending(),null);assert.equal((await afterCrash.catalog())[0].stockQuantity,9);
  }finally{sqlite.close();}
 });

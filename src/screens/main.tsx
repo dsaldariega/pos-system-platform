@@ -374,6 +374,7 @@ export function MainScreen() {
     if(!pendingCatalog||catalogLock.current)return;catalogLock.current=true;setCatalogBusy(true);
     try{const n=await importNewCatalog(businessId,pendingCatalog.products);setPendingCatalog(null);try{await reload();notify(n+" products created.","success");}catch{notify("Products saved; refresh failed.","warning");}}catch(e){notify(String(e),"error");}finally{catalogLock.current=false;setCatalogBusy(false);}
   }
+  const navigationBlocked=(t:OperationalTab)=>checkoutSubmitting||checkoutOpen||!!selected||catalogBusy||layoutBusy||(t!=="POS"&&cart.length>0);
   const screenProps: ScreenViewModel = {
     items,businessId,
     C,
@@ -615,7 +616,7 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
-              <Button label="Settings" compact secondary onPress={()=>setSettingsOpen(true)}/>
+              <Button label="Settings" compact secondary disabled={checkoutSubmitting||checkoutOpen||cart.length>0||!!selected} onPress={()=>setSettingsOpen(true)}/>
               <Button label={isCompact?"Theme":"Appearance"} compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               <Pressable
                 accessibilityRole="button"
@@ -751,7 +752,7 @@ export function MainScreen() {
       </Modal>
 
       <View style={{ flex: 1, flexDirection: isWide ? "row" : "column" }}>
-        {isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={setTab} wide/>:null}
+        {isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide/>:null}
 
         <View style={{ flex: 1, minWidth: 0 }}>
           {tab === "POS" && <PosScreen screenProps={screenProps} />}
@@ -766,7 +767,7 @@ export function MainScreen() {
         </View>
       </View>
 
-      {!isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={setTab} wide={false}/>:null}
+      {!isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide={false}/>:null}
 
       <Modal
         visible={!!selected}

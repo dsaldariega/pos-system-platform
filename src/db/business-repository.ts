@@ -87,7 +87,7 @@ export async function updateBusinessProfile(id:string,fields:{name:string;addres
 
 export async function createRetailBusiness(definition:BusinessDefinition,products:readonly RetailProductInput[]=[]){
  const {profile,configuration}=definition;assertNewBusinessProfile(profile);
- if(!isPieceTemplate(profile.templateId)||configuration.templateVersion!==1)throw Error("Invalid Retail configuration.");
+ if(!isPieceTemplate(profile.templateId)||configuration.templateVersion!==1||configuration.layoutId!=="product-grid")throw Error("Invalid Retail configuration.");
  validateAppearance(configuration.appearance);
  for(const p of products){validateRetailProduct(p);if(p.unitPriceCentavos<=0)throw Error("Retail prices must be positive.");}
  const db=await getDb();await serializeWrite(()=>db.withTransactionAsync(async()=>{

@@ -1,10 +1,11 @@
+import {CategorySalesPanel} from "../components/category-sales-panel";
 import {DialogBackdrop} from "@/components/ui";
 import {localDateKey,validPeriod} from "../features/pos/report-period";
 import {shareCsv} from "../features/inventory/retail-inventory-csv";
 import {HistoryPager} from "../components/history-pager";
 import {DEFAULT_TABLE_PAGE_SIZE,type TablePageSize} from "../components/table-pagination";
 import type {HistoryRepository} from "../db/history-repository";
-import type {HistoryPage,ActivityRow,HistoryFilter} from "../db/history-query";
+import type {HistorySummary,HistoryPage,ActivityRow,HistoryFilter} from "../db/history-query";
 import React,{useEffect,useState,useRef} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
 import {Button,Input,TablePanel,FilterDropdown} from "../components/ui";
@@ -12,7 +13,7 @@ import {DataTable} from "../components/data-table";
 import {useTheme} from "../context/theme";
 import type {ReportSale,ReportLine} from "../db/canonical-reports";
 const money=(v:number)=>"₱"+(v/100).toFixed(2);
-export function CanonicalReportsScreen({session,activity=false,header}:{session:HistoryRepository;activity?:boolean;header?:React.ReactNode}){
+export function CanonicalReportsScreen({session,activity=false,header,catalogCount,onViewActivity}:{session:HistoryRepository;activity?:boolean;header?:React.ReactNode;catalogCount?:number;onViewActivity?:()=>void}){
  const {colors:C}=useTheme();
  const [error,setError]=useState(""),[search,setSearch]=useState(""),[attempt,setAttempt]=useState(0);
  const [from,setFrom]=useState(""),[to,setTo]=useState(""),[kind,setKind]=useState("All"),[exporting,setExporting]=useState(false);
@@ -23,6 +24,8 @@ export function CanonicalReportsScreen({session,activity=false,header}:{session:
  const [failedKey,setFailedKey]=useState("");
  const [selected,setSelected]=useState<ReportSale|null>(null),[details,setDetails]=useState<ReportLine[]|null>(null),[detailError,setDetailError]=useState("");
  const exportLock=useRef(false);
+ const [overview,setOverview]=useState(false),[summary,setSummary]=useState<HistorySummary|null>(null),[summaryError,setSummaryError]=useState("");
+ useEffect(()=>{if(!overview||activity)return;let active=true;setSummary(null);setSummaryError("");session.dashboard().then(v=>{if(active)setSummary(v);}).catch(e=>{if(active)setSummaryError(String(e));});return()=>{active=false;};},[session,overview,activity,attempt]);
  const valid=validPeriod(from,to),filter:HistoryFilter={search,from,to,kind};
  const filterKey=JSON.stringify([from,to,kind,search,activity,size]),requested=selection.key===filterKey?selection.page:0;
  const requestKey=JSON.stringify([filterKey,requested,attempt]);
@@ -54,7 +57,7 @@ export function CanonicalReportsScreen({session,activity=false,header}:{session:
 
  {header}
  {activity&&kinds.length?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{text("All activity · "+kinds.reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Sales · "+kinds.filter(k=>k.kind.toLowerCase()==="sale").reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Stock updates · "+kinds.filter(k=>["stock_update","stock_adjust","restock","adjustment","damage","opening"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}</View>:null}
- <TablePanel style={{flex:1,minHeight:0}} title={activity?"Activity history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/>}>
+ <TablePanel style={{flex:1,minHeight:0}} title={activity?"Activity history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity?<Button compact secondary label="Overview" onPress={()=>setOverview(true)}/>:null}{!activity&&onViewActivity?<Button compact secondary label="Activity" onPress={onViewActivity}/>:null}<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/></View>}>
  <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Action" value={kind} options={["All",...kinds.map(k=>k.kind)].map(v=>({label:v,value:v}))} onSelect={setKind}/>:null}</View>
  {!valid?text("Enter valid dates in chronological order.",C.red):null}{error?text(error,C.red):null}{kindError?text(kindError,C.red):null}
  {loading?text("Preparing records…",C.muted):current?text(count.toLocaleString()+" records"+(activity?"":" · Total "+money(current.totalCentavos)),C.muted):null}
@@ -62,7 +65,7 @@ export function CanonicalReportsScreen({session,activity=false,header}:{session:
  {activity?<DataTable fillHeight paginate={false} resetKey={resetKey} rows={movements} minWidth={760} keyExtractor={m=>m.key} columns={[
  {key:"time",label:"DATE / TIME (UTC)",width:180,render:m=>text(m.created_at,C.muted)},
  {key:"name",label:"PRODUCT",width:180,render:m=>text(m.name)},
- {key:"kind",label:"MOVEMENT",width:110,render:m=>text(m.kind)},
+ {key:"kind",label:"ACTIVITY",width:110,render:m=>text(m.kind)},
  {key:"delta",label:"CHANGE",width:100,render:m=>text(m.change||"—")},
  {key:"balance",label:"BALANCE / VALUE",width:140,render:m=>text(m.balance||"—")},
  {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:240,render:m=>text(m.details||"—")},{key:"source",label:"SOURCE",width:100,render:m=>text(m.source)}]}/>:<DataTable fillHeight paginate={false} resetKey={resetKey} rows={sales} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
@@ -74,6 +77,7 @@ export function CanonicalReportsScreen({session,activity=false,header}:{session:
  {key:"change",label:"CHANGE",width:120,render:s=>text(money(s.change_centavos))},{key:"detail",label:"DETAILS",width:100,render:s=><Button compact secondary label="View" onPress={()=>setSelected(s)}/>} ]}/>}
  <HistoryPager count={count} page={current?.page??requested} size={size} busy={loading||!valid||!current} onPage={page=>setSelection({key:filterKey,page})} onSize={next=>{setSize(next);setSelection({key:"",page:0});}}/>
  </TablePanel>
+ {overview&&!activity?<Modal visible transparent animationType="fade" onRequestClose={()=>setOverview(false)}><View style={{flex:1,justifyContent:"center",padding:12,backgroundColor:"#0009"}}><DialogBackdrop onClose={()=>setOverview(false)}/><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:14,gap:12}}><Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Sales overview</Text>{summary?<>{text("Average order today: "+money(summary.todayCount?Math.round(summary.todayCentavos/summary.todayCount):0))}{text("Monthly revenue: "+money(summary.monthCentavos))}{catalogCount!==undefined?text("Catalog items: "+catalogCount):null}<CategorySalesPanel categorySales={summary.categorySales} money={money}/></>:text(summaryError||"Preparing overview…",summaryError?C.red:C.muted)}{summaryError?<Button compact secondary label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}<Button secondary label="Close" onPress={()=>setOverview(false)}/></ScrollView></View></Modal>:null}
  {selected?<Modal visible transparent animationType="fade" onRequestClose={()=>setSelected(null)}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={()=>setSelected(null)}/><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:14,gap:8}}><Text style={{fontSize:18,fontWeight:"900",color:C.text}}>{selected.invoice_no}</Text>{text(selected.created_at+" UTC",C.muted)}
  {detailError?text(detailError,C.red):!details?text("Preparing transaction…",C.muted):details.map(l=><View key={l.lineNo} style={{gap:4,borderBottomWidth:1,borderColor:C.border,paddingVertical:8}}><Text style={{color:C.text,fontWeight:"800"}}>{l.productName} · {l.optionLabel}</Text>{text((l.category??"Unclassified (historical)")+" · "+l.stockLabel,C.muted)}{text("Recorded option price "+money(l.priceCentavos)+" · Line total "+money(l.totalCentavos))}</View>)}
  {text("Total "+money(selected.total_centavos))}{text("Tender "+money(selected.tender_centavos))}{text("Change "+money(selected.change_centavos))}<Button compact secondary label="Close" onPress={()=>setSelected(null)}/></ScrollView></View></Modal>:null}</View>;

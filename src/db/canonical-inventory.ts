@@ -50,6 +50,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
  }
  return {
   importAgriVet(businessId:string,input:readonly CatalogDraft[],mode:"add"|"update"){
+   if(mode!=="add"&&mode!=="update")throw Error("Invalid CSV import mode.");
    const rows=input.map(p=>({...p,options:p.options.map(o=>({...o}))}));
    if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();
@@ -78,6 +79,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    });
   },
   importRetail(businessId:string,input:readonly RetailProductInput[],mode:"add"|"update"){
+   if(mode!=="add"&&mode!=="update")throw Error("Invalid CSV import mode.");
    const rows=input.map(p=>({...p}));if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();
    for(const p of rows){validateRetailProduct(p);buildRetailOptions(p.unitPriceCentavos,[]);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
