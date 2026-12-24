@@ -1,3 +1,4 @@
+import {parseCanonicalAgriVetCsv,agrivetInventoryRows} from "../../templates/canonical-agrivet-csv";
 import * as FS from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as Picker from "expo-document-picker";
@@ -19,3 +20,11 @@ export async function shareCsv(filename:string,rows:readonly (readonly (string|n
 export async function exportRetailInventory(items:readonly OperationalProduct[]){
  await shareCsv("unipos-retail-inventory.csv",[RETAIL_CSV_HEADERS,...items.map(p=>{const o=p.options.find(o=>o.id==="piece");if(!o)throw Error("Missing piece price: "+p.sku);return [p.sku,p.name,p.category,p.subcategory,(o.priceCentavos/100).toFixed(2),p.stockQuantity,p.lowStockQuantity];})]);
 }
+
+export async function pickAgriVetInventory(mode:"add"|"update"){
+ const result=await Picker.getDocumentAsync({type:["text/csv","text/comma-separated-values","application/vnd.ms-excel"],copyToCacheDirectory:true});
+ if(result.canceled)return null;
+ if((result.assets[0].size??0)>5_000_000)throw Error("CSV is too large.");
+ return {name:result.assets[0].name,mode,products:parseCanonicalAgriVetCsv(await FS.readAsStringAsync(result.assets[0].uri),mode)};
+}
+export async function exportAgriVetInventory(items:readonly OperationalProduct[]){await shareCsv("unipos-agrivet-inventory.csv",agrivetInventoryRows(items));}

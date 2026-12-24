@@ -4,7 +4,8 @@ import {readEngine} from "./engine-selection";
 import {sumCentavos,type StockUnit} from "../domain/selling";
 export type ReportSale={id:number;invoice_no:string;created_at:string;total_centavos:number;tender_centavos:number;change_centavos:number;source:"legacy"|"universal"};
 export type ReportMovement={id:number;name:string;stock_unit:StockUnit;kind:string;delta:number;balance_after:number;reference:string;created_at:string};
-export type CanonicalReports={sales:ReportSale[];movements:ReportMovement[];todayCentavos:number;monthCentavos:number;todayCount:number;yesterdayCentavos:number;previousMonthCentavos:number;categorySales:{category:string;total:number}[]};
+export type ReportActivity={key:string;created_at:string;name:string;kind:string;change:string;balance:string;reference:string;details:string;source:"legacy"|"universal"};
+export type CanonicalReports={activity:ReportActivity[];sales:ReportSale[];movements:ReportMovement[];todayCentavos:number;monthCentavos:number;todayCount:number;yesterdayCentavos:number;previousMonthCentavos:number;categorySales:{category:string;total:number}[]};
 const cents=(n:number)=>{const v=Math.round(n*100);if(!Number.isSafeInteger(v)||v<0)throw Error("Historical amount outside reporting range.");return v;};
 export async function readCanonicalReports(db:CheckoutDatabase,businessId:string,now=new Date()):Promise<CanonicalReports>{
  if(await readEngine(db,businessId)!=="universal")throw Error("Universal reports are not active.");
@@ -22,7 +23,11 @@ export async function readCanonicalReports(db:CheckoutDatabase,businessId:string
  for(const row of [...historic.map(v=>({...v,amount:cents(v.amount)})),...snapshots]){if(localDay(row.created_at)!==today)continue;const key=row.category?.trim()||"Unclassified (historical)";const amounts=grouped.get(key)??[];amounts.push(row.amount);grouped.set(key,amounts);}
  const categorySales=[...grouped].map(([category,amounts])=>({category,total:sumCentavos(amounts)})).sort((a,b)=>b.total-a.total);
  const movements=await db.getAllAsync<ReportMovement>("SELECT m.id,p.name,m.stock_unit,m.kind,m.delta,m.balance_after,m.reference,m.created_at FROM stock_movements m JOIN universal_products p ON p.business_id=m.business_id AND p.id=m.product_id WHERE m.business_id=? ORDER BY m.id DESC",[businessId]);
- return {sales,movements,categorySales,yesterdayCentavos,previousMonthCentavos,todayCentavos:sumCentavos(daily.map(s=>s.total_centavos)),monthCentavos:sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(month)).map(s=>s.total_centavos)),todayCount:daily.length};
+ const legacyActivity=await db.getAllAsync<{id:number;timestamp:string;action_type:string;product_name:string;reference_no:string|null;old_value:string|null;new_value:string|null;delta_display:string|null;details:string}>("SELECT id,timestamp,action_type,product_name,reference_no,old_value,new_value,delta_display,details FROM audit_logs WHERE business_id=?",[businessId]);
+ const display=(n:number,unit:StockUnit)=>(unit==="gram"?n/1000+" kg":n+" pcs");
+ const activity:ReportActivity[]=[...legacyActivity.map(m=>({key:"legacy:"+m.id,created_at:m.timestamp??"",name:m.product_name,kind:m.action_type,change:m.delta_display??"",balance:m.new_value??"",reference:m.reference_no??"",details:[m.old_value?"Before: "+m.old_value:"",m.details].filter(Boolean).join(" · "),source:"legacy" as const})),...movements.map(m=>({key:"universal:"+m.id,created_at:m.created_at,name:m.name,kind:m.kind,change:(m.delta>0?"+":"")+display(m.delta,m.stock_unit),balance:display(m.balance_after,m.stock_unit),reference:m.reference,details:"",source:"universal" as const}))];
+ activity.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.key.localeCompare(a.key));
+ return {sales,movements,activity,categorySales,yesterdayCentavos,previousMonthCentavos,todayCentavos:sumCentavos(daily.map(s=>s.total_centavos)),monthCentavos:sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(month)).map(s=>s.total_centavos)),todayCount:daily.length};
 }
 
 export type ReportLine={lineNo:number;productName:string;category:string|null;optionLabel:string;stockLabel:string;priceCentavos:number;totalCentavos:number};

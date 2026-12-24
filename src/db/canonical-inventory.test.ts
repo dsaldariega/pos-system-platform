@@ -1,3 +1,5 @@
+import {parseCanonicalAgriVetCsv,agrivetInventoryRows} from "../templates/canonical-agrivet-csv";
+import {readCanonicalReports} from "./canonical-reports";
 import {buildAgriVetOptions} from "../templates/agrivet-options";
 import {readCanonicalCatalog} from "./operational-catalog";
 import test from "node:test";
@@ -34,5 +36,26 @@ test("AgriVet editor metadata persists without rewriting stock",async()=>{
  try{await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','agrivet','PHP','universal')");
  const writer=createCanonicalInventory(db);const draft:CatalogDraft={sku:"F",name:"Feed",category:"Feed",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:12500,lowStock:2500,allowValueSale:true,options:buildAgriVetOptions(13000,25000,300000,true),batchNumber:"B1",expiryDate:"2027-02-28"};
  const id=await writer.create("b",draft);await writer.edit("b",id,{...draft,openingStock:0,batchNumber:"B2"});const [p]=await readCanonicalCatalog(db,"b");assert.equal(p.stockQuantity,12500);assert.equal(p.batchNumber,"B2");assert.equal(p.expiryDate,"2027-02-28");assert.throws(()=>writer.create("b",{...draft,expiryDate:"2027-02-30"}));
+ }finally{sqlite.close();}
+});
+
+test("AgriVet CSV requires explicit updates and exact gram/centavo precision",()=>{
+ const header="sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,stock_qty,low_stock_threshold,allow_peso_sale,batch_number,expiry_date";
+ const row="A,Feed,Feeds,,130,25,3000,12.5,2,1,B1,2027-02-28";
+ const [p]=parseCanonicalAgriVetCsv(header+"\n"+row,"update");assert.equal(p.openingStock,12500);assert.equal(p.options[1].stockPerOption,25000);
+ assert.throws(()=>parseCanonicalAgriVetCsv(header+"\n"+row.replace("12.5","12.34567"),"update"));
+ assert.throws(()=>parseCanonicalAgriVetCsv(header+"\n"+row.replace("12.5",""),"update"));
+});
+test("AgriVet bulk import rolls back unknown SKU, reconciles stock and retains legacy activity",async()=>{
+ const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
+ const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
+ try{await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('b','Store','agrivet','PHP'); INSERT INTO audit_logs(business_id,action_type,product_name,details,delta_display) VALUES('b','EDIT','Feed','Historical edit','old'); UPDATE business_profiles SET operational_engine='universal'");
+ const writer=createCanonicalInventory(db),draft:CatalogDraft={sku:"A",name:"Feed",category:"Feed",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:12500,lowStock:2500,allowValueSale:true,options:buildAgriVetOptions(13000,25000,300000,true),batchNumber:"B1",expiryDate:"2027-02-28"};
+ await writer.importAgriVet("b",[draft],"add");
+ await assert.rejects(writer.importAgriVet("b",[{...draft,openingStock:1000},{...draft,sku:"UNKNOWN"}],"update"),/not found/);
+ assert.equal((await readCanonicalCatalog(db,"b"))[0].stockQuantity,12500);
+ await writer.importAgriVet("b",[{...draft,openingStock:15000}],"update");
+ const products=await readCanonicalCatalog(db,"b");assert.equal(products[0].stockQuantity,15000);assert.equal(agrivetInventoryRows(products)[1][7],"15");
+ const report=await readCanonicalReports(db,"b");assert.ok(report.activity.some(a=>a.source==="legacy"&&a.details.includes("Historical edit")));assert.ok(report.activity.some(a=>a.source==="universal"&&a.change==="+2.5 kg"));
  }finally{sqlite.close();}
 });

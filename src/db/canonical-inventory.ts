@@ -48,6 +48,34 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[businessId,p.id,p.stock_unit,kind,delta,next,reference]);return next;
  }
  return {
+  importAgriVet(businessId:string,input:readonly CatalogDraft[],mode:"add"|"update"){
+   const rows=input.map(p=>({...p,options:p.options.map(o=>({...o}))}));
+   if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
+   const seen=new Set<string>();
+   for(const p of rows){validateCatalogDraft(p);assertAvailableStockUnit("agrivet",p.stockUnit);assertAgriVetOptions(p.options,p.allowValueSale);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
+   return transaction(businessId,async()=>{
+    if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id='agrivet'",[businessId])))throw Error("AgriVet import requires an AgriVet business.");
+    let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
+    for(const p of rows){
+     const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
+     if(mode==="add"&&old)throw Error("SKU already exists: "+p.sku);
+     if(mode==="update"&&(!old||old.archived||old.stock_unit!=="gram"))throw Error("Active SKU not found: "+p.sku);
+     const cat=await category(businessId,p.category);
+     if(old){
+      await db.runAsync("UPDATE universal_products SET name=?,category=?,subcategory=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.name.trim(),cat,p.subcategory.trim(),p.lowStock,p.allowValueSale?1:0,p.batchNumber??null,p.expiryDate??null,businessId,old.id]);
+      await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,old.id]);await options(businessId,old.id,p.options);
+      const delta=p.openingStock-old.stock_units;if(delta)await movement(businessId,old,"adjustment",delta,"CSV stock count");
+     }else{
+      if(!Number.isSafeInteger(next)||next<=0)throw Error("Product ID exhausted.");
+      const id=next++;
+      await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,'gram',0,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.lowStock,p.allowValueSale?1:0,p.batchNumber??null,p.expiryDate??null]);
+      await options(businessId,id,p.options);
+      if(p.openingStock)await movement(businessId,{id,stock_unit:"gram",stock_units:0,archived:0},"opening",p.openingStock,"CSV opening stock");
+     }
+    }
+    return rows.length;
+   });
+  },
   importRetail(businessId:string,input:readonly RetailProductInput[],mode:"add"|"update"){
    const rows=input.map(p=>({...p}));if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();

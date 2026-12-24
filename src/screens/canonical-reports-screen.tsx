@@ -22,27 +22,27 @@ export function CanonicalReportsScreen({session,activity=false}:{session:Canonic
  if(!data)return <View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><Text style={{color:error?C.red:C.muted}}>{error||"Preparing records…"}</Text>{error?<Button compact label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}</View>;
  const query=search.trim().toLowerCase(),valid=validPeriod(from,to);
  const sales=valid?data.sales.filter(s=>inReportPeriod(s.created_at,from,to)&&(s.invoice_no+" "+s.created_at+" "+money(s.total_centavos)).toLowerCase().includes(query)):[];
- const movements=valid?data.movements.filter(m=>inReportPeriod(m.created_at,from,to)&&(kind==="All"||kind===m.kind)&&(m.name+" "+m.kind+" "+m.reference).toLowerCase().includes(query)):[];
+ const movements=valid?data.activity.filter(m=>inReportPeriod(m.created_at,from,to)&&(kind==="All"||kind===m.kind)&&(m.name+" "+m.kind+" "+m.reference+" "+m.details).toLowerCase().includes(query)):[];
  const count=activity?movements.length:sales.length,lastPage=Math.max(0,Math.ceil(count/100)-1),current=Math.min(page,lastPage);
  function preset(value:"all"|"today"|"month"){const now=new Date(),today=localDateKey(now);setFrom(value==="all"?"":value==="today"?today:localDateKey(new Date(now.getFullYear(),now.getMonth(),1)));setTo(value==="all"?"":today);}
  async function exportRows(){if(exportLock.current||!valid)return;exportLock.current=true;setExporting(true);setError("");try{
- if(activity)await shareCsv("unipos-activity.csv",[["date_utc","product","movement","unit","delta","balance","reference"],...movements.map(m=>[m.created_at,m.name,m.kind,m.stock_unit,m.delta,m.balance_after,m.reference])]);
+ if(activity)await shareCsv("unipos-activity.csv",[["date_utc","product","action","change","recorded_balance_or_value","reference","details","source"],...movements.map(m=>[m.created_at,m.name,m.kind,m.change,m.balance,m.reference,m.details,m.source])]);
  else await shareCsv("unipos-sales.csv",[["invoice","date_utc","total_php","tender_php","change_php","source"],...sales.map(s=>[s.invoice_no,s.created_at,(s.total_centavos/100).toFixed(2),(s.tender_centavos/100).toFixed(2),(s.change_centavos/100).toFixed(2),s.source])]);
  }catch(e){setError(String(e));}finally{exportLock.current=false;setExporting(false);}}
 
  return <View style={{flex:1,minHeight:0,gap:8}}>
 
- <TablePanel style={{flex:1,minHeight:0}} title={activity?"Stock movement history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!count||exporting} onPress={()=>void exportRows()}/>}>
- <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Movement" value={kind} options={["All","opening","restock","sale","adjustment","return","damage"].map(v=>({label:v,value:v}))} onSelect={setKind}/>:null}</View>
+ <TablePanel style={{flex:1,minHeight:0}} title={activity?"Activity history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!count||exporting} onPress={()=>void exportRows()}/>}>
+ <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Action" value={kind} options={["All",...Array.from(new Set(data.activity.map(m=>m.kind))).sort()].map(v=>({label:v,value:v}))} onSelect={setKind}/>:null}</View>
  {!valid?text("Enter valid dates in chronological order.",C.red):null}{error?text(error,C.red):null}
  {text(count+" records"+(activity?"":" · Total "+money(sumCentavos(sales.map(s=>s.total_centavos)))),C.muted)}
- {activity?<DataTable fillHeight rows={movements.slice(current*100,(current+1)*100)} minWidth={760} keyExtractor={m=>String(m.id)} columns={[
+ {activity?<DataTable fillHeight rows={movements.slice(current*100,(current+1)*100)} minWidth={760} keyExtractor={m=>m.key} columns={[
  {key:"time",label:"DATE / TIME (UTC)",width:150,render:m=>text(m.created_at,C.muted)},
  {key:"name",label:"PRODUCT",width:180,render:m=>text(m.name)},
  {key:"kind",label:"MOVEMENT",width:110,render:m=>text(m.kind)},
- {key:"delta",label:"CHANGE",width:100,render:m=>text((m.delta>0?"+":"")+(m.stock_unit==="gram"?m.delta/1000+" kg":m.delta+" pcs"),m.delta>0?C.success:C.red)},
- {key:"balance",label:"BALANCE",width:100,render:m=>text(m.stock_unit==="gram"?m.balance_after/1000+" kg":m.balance_after+" pcs")},
- {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)}]}/>:<DataTable fillHeight rows={sales.slice(current*100,(current+1)*100)} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
+ {key:"delta",label:"CHANGE",width:100,render:m=>text(m.change||"—")},
+ {key:"balance",label:"BALANCE / VALUE",width:100,render:m=>text(m.balance||"—")},
+ {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:240,render:m=>text(m.details||"—")},{key:"source",label:"SOURCE",width:100,render:m=>text(m.source)}]}/>:<DataTable fillHeight rows={sales.slice(current*100,(current+1)*100)} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
  {key:"invoice",label:"INVOICE",width:155,render:s=>text(s.invoice_no)},
  {key:"date",label:"DATE / TIME (UTC)",width:155,render:s=>text(s.created_at,C.muted)},
  {key:"total",label:"TOTAL",width:120,render:s=>text(money(s.total_centavos))},
