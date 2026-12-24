@@ -3,6 +3,8 @@ import type { CartLine, Product, SaleMode } from "../../types";
 import { completeSale } from "../../db/repository";
 import { addCartLine, adjustCartQuantity, calculateProductSale, cartTotal, remainingStock, removeCartLine, type CartDirection } from "./cart";
 import { createCheckoutCoordinator } from "./checkout";
+import {useCartRemovalUndo} from "./use-cart-removal-undo";
+import {matchesCartLine} from "./cart";
 
 type Notify = (message: string, type?: "success" | "warning" | "error" | "info") => void;
 
@@ -17,7 +19,10 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   const checkoutLock = useRef(false);
   const refreshBlocked=useRef(false);
   const cartRef = useRef<CartLine[]>([]);
-  function replaceCart(next: CartLine[]) {
+  const removal=useCartRemovalUndo<CartLine>();
+  function replaceCart(next: CartLine[],removedName?:string) {
+    if(removedName)removal.remember(cartRef.current,next,removedName);
+    else removal.discard();
     cartRef.current = next;
     setCart(next);
   }
@@ -46,15 +51,29 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   }
   function adjustCartLine(line: CartLine, direction: CartDirection) {
     if (checkoutLock.current) return;
-    try { replaceCart(adjustCartQuantity(cartRef.current, line, direction)); }
+    try {
+      const before=cartRef.current;
+      const current=before.find(v=>matchesCartLine(v,line));if(!current)return;
+      const next=adjustCartQuantity(before,current,direction);
+      replaceCart(next,next.length===before.length-1?current.product.name:undefined);
+    }
     catch (error) { notify(String(error), "warning"); }
   }
   function clearCart() { if (!checkoutLock.current) replaceCart([]); }
   function removeLine(line: CartLine) {
-    if (!checkoutLock.current) replaceCart(removeCartLine(cartRef.current, line));
+    if(checkoutLock.current||checkoutOpen||refreshBlocked.current)return;
+    const before=cartRef.current,current=before.find(v=>matchesCartLine(v,line));
+    if(!current)return;
+    replaceCart(removeCartLine(before,current),current.product.name);
+  }
+  function undoRemoved(){
+    if(checkoutLock.current||checkoutOpen||refreshBlocked.current)return;
+    const next=removal.take(cartRef.current);
+    if(next)replaceCart(next);
   }
   function openCheckout() {
     if (!cartRef.current.length || checkoutLock.current) return;
+    removal.discard();
     setTender(cartTotal(cartRef.current).toFixed(2)); setCheckoutOpen(true);
   }
   function closeCheckout() {
@@ -88,5 +107,6 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
     calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
     openCheckout, closeCheckout, submitCheckout,
+    undoName:removal.label,undoRemoved,discardUndo:removal.discard,
   };
 }

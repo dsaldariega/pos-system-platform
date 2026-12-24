@@ -1,3 +1,4 @@
+import {CartUndoNotice} from "@/features/pos/cart-undo-notice";
 import {catalogColumnCount} from "@/theme/ui-metrics";
 import React, { useState } from "react";
 import { Alert, FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
@@ -46,6 +47,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   const tileWidth=catalogWidth>0?Math.max(1,Math.floor((catalogWidth-(columns-1)*(isCompact?8:10))/columns)):0;
   const layoutToggle=<View style={{flexDirection:"row",gap:4}}>{(["product-grid","compact-list"] as const).map(v=><Button key={v} label={v==="product-grid"?"Grid":"List"} compact secondary={p.layout!==v} disabled={p.layoutBusy} onPress={()=>void p.changeLayout(v)}/>)}</View>;
   const renderProduct=(item:(typeof filtered)[number])=>{const presentation=presentLegacyProduct({...item,stock_qty:Math.max(0,remainingStock(cart,item))});return list?<CatalogListRow p={presentation} onPress={()=>selectProduct(item)}/>:<View style={{minWidth:0,...(tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}><CatalogCard p={presentation} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;};
+  const undoNotice=<CartUndoNotice name={p.undoName} onUndo={p.undoRemoved}/>;
   const confirmClear=()=>{if(cart.length)Alert.alert("Clear order?","Remove all items from the current order?",[{text:"Keep order",style:"cancel"},{text:"Clear order",style:"destructive",onPress:clearCart}]);};
   const emptyCatalog=<View style={{padding:20,alignItems:"center",gap:8}}><Text style={{color:C.text,fontWeight:"800",fontSize:15}}>{p.items.length?"No products found":"Your catalog is empty"}</Text><Text style={{color:C.muted,textAlign:"center"}}>{p.items.length?"Try a different search or category.":"Add your first product or import a CSV catalog in Inventory."}</Text>{!p.items.length?<Button label="Open inventory" compact onPress={()=>p.setTab("Inventory")}/>:null}</View>;
   const categories = [{ label: "All products", value: "All" }, ...p.categories.map(name => ({ label: name, value: name }))];
@@ -95,6 +97,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           ListEmptyComponent={emptyCatalog}
           renderItem={({item})=>renderProduct(item)} />
         <Panel style={{ padding: 10, gap: 8, flexShrink: 0 }}>
+          {undoNotice}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 13, fontWeight: "800", color: C.muted }}>CURRENT ORDER · {cart.length} {cart.length === 1 ? "ITEM" : "ITEMS"}</Text>
@@ -114,6 +117,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                 <View style={{ flexDirection: "row", gap: 7, alignItems: "center" }}><Button label="Clear" compact secondary disabled={!cart.length} onPress={confirmClear} /><Button label="Done" compact secondary onPress={() => setCartSheetOpen(false)} /></View>
               </View>
               <View style={{ height: 1, backgroundColor: C.border }} />
+              {undoNotice}
               <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
                 {cart.length === 0 ? <View style={{ padding: 30, alignItems: "center", gap: 7 }}><Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>Your order is empty</Text><Text style={{ fontSize: 14, color: C.muted }}>Select a product to add it to this sale.</Text></View> : cart.map((line) => (
                   <View key={line.product.id + "-" + line.saleMode} style={{ padding: 12, gap: 10, borderWidth: 1, borderColor: C.border, borderRadius: C.radiusCard, backgroundColor: C.surfaceAlt }}>
@@ -349,6 +353,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
             )}
           </View>
         </View>
+        {undoNotice}
         {(!isCompact || cartExpanded) && (
           <View style={{ height: 1, backgroundColor: C.border }} />
         )}

@@ -24,6 +24,8 @@ export interface ScreenViewModel {
   cart: CartLine[];
   clearCart: () => void;
   removeLine: (line: CartLine) => void;
+  undoName:string|null;
+  undoRemoved:()=>void;
   selectProduct: (product: Product) => void;
   adjustCartLine: (line: CartLine, direction: "increase" | "decrease") => void;
   openCheckout: () => void;

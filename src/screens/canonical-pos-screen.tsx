@@ -1,3 +1,4 @@
+import {useCartRemovalUndo} from "../features/pos/use-cart-removal-undo";
 import {catalogColumnCount,SIDE_NAV_WIDTH} from "../theme/ui-metrics";
 import {CurrentOrder} from "../features/pos/current-order";
 import {quoteOperationalOption} from "../domain/agrivet-selling";
@@ -31,6 +32,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [items,setItems]=useState<OperationalProduct[]>([]),[cart,setCart]=useState<CanonicalCartLine[]>([]),[selected,setSelected]=useState<OperationalProduct|null>(null),[edit,setEdit]=useState<OperationalProduct|"new"|null>(null),[search,setSearch]=useState(""),[list,setList]=useState(business.configuration.layoutId==="compact-list"),[tab,setTab]=useState<OperationalTab>("POS"),[tender,setTender]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[blocked,setBlocked]=useState(false);
  const lock=useRef(false),pending=useRef<{id:string;tender:number;lines:ReturnType<typeof checkoutLines>}|null>(null);
  const cartRef=useRef<CanonicalCartLine[]>([]);
+ const removal=useCartRemovalUndo<CanonicalCartLine>();
  const [initializing,setInitializing]=useState(true);
  const [settings,setSettings]=useState(false),[appearance,setAppearanceOpen]=useState(false);
  const [csvOpen,setCsvOpen]=useState(false),[category,setCategory]=useState("All"),[sort,setSort]=useState("A–Z"),[status,setStatus]=useState("All");
@@ -40,21 +42,26 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [catalogWidth,setCatalogWidth]=useState(0);
  const total=canonicalTotal(cart),columns=list?1:catalogColumnCount(catalogWidth>0?catalogWidth:width-(wide?SIDE_NAV_WIDTH+panelWidth+44:24));
  const tileWidth=catalogWidth>0?Math.max(1,Math.floor((catalogWidth-(columns-1)*8)/columns)):0;
+ useEffect(()=>{removal.discard();},[session,items,tab,settings,removal.discard]);
  async function reload(){setItems(await session.catalog());}
  useEffect(()=>{let active=true;setInitializing(true);Promise.all([session.catalog(),session.pending()]).then(([v,p])=>{if(active){setItems(v);pending.current=p?{id:p.requestId,tender:p.tenderCentavos,lines:[...p.lines]}:null;if(p)setMessage("Unconfirmed checkout recovered. Retry to retrieve or complete the sale.");}}).catch(e=>{if(active){setBlocked(true);setError(String(e));}}).finally(()=>{if(active)setInitializing(false);});return()=>{active=false;};},[session]);
- function changeCart(next:CanonicalCartLine[]){if(!lock.current&&!pending.current&&!blocked&&!initializing){cartRef.current=next;setCart(next);setError("");setMessage("");}}
+ function changeCart(next:CanonicalCartLine[],removedName?:string){if(!lock.current&&!pending.current&&!blocked&&!initializing){if(removedName)removal.remember(cartRef.current,next,removedName);else removal.discard();cartRef.current=next;setCart(next);setError("");setMessage("");}}
  function selectProduct(product:OperationalProduct){
   if(frozen||lock.current)return;
   try{const option=directSellingOption(product);if(option){changeCart(addCanonicalPieces(cartRef.current,product,option.id,1));}else{setSelected(product);}}catch(e){setError(String(e));}
  }
  function adjustLine(index:number,delta:-1|1){
   if(frozen||lock.current)return;
-  try{const line=cartRef.current[index];if(!line)return;const product=items.find(p=>p.id===line.product.id);if(!product)throw Error("Product unavailable.");changeCart(stepCanonicalLine(cartRef.current,index,delta,product));}catch(e){setError(String(e));}
+  try{const line=cartRef.current[index];if(!line)return;const product=items.find(p=>p.id===line.product.id);if(!product)throw Error("Product unavailable.");const before=cartRef.current,next=stepCanonicalLine(before,index,delta,product);changeCart(next,next.length===before.length-1?line.product.name:undefined);}catch(e){setError(String(e));}
  }
- function removeLine(index:number){changeCart(cartRef.current.filter((_,i)=>i!==index));}
+ function removeLine(index:number,expected:CanonicalCartLine){
+  if(frozen||lock.current||cartRef.current[index]!==expected)return;
+  changeCart(cartRef.current.filter((_,i)=>i!==index),expected.product.name);
+ }
+ function undoRemoved(){if(frozen||lock.current)return;const next=removal.take(cartRef.current);if(next)changeCart(next);}
  function availablePresentation(product:OperationalProduct){return presentCanonicalProduct({...product,stockQuantity:Math.max(0,remainingCanonicalStock(cart,product))});}
 
- async function submit(){if(lock.current||blocked||initializing||(!cartRef.current.length&&!pending.current))return;lock.current=true;setBusy(true);setError("");try{
+ async function submit(){if(lock.current||blocked||initializing||(!cartRef.current.length&&!pending.current))return;removal.discard();lock.current=true;setBusy(true);setError("");try{
   if(!pending.current){const amount=parseScaledInput(tender,100);if(amount<canonicalTotal(cartRef.current))throw Error("Insufficient payment.");pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cartRef.current)};}
   const p=pending.current;const request={requestId:p.id,tenderCentavos:p.tender,lines:p.lines};await session.prepare(request);const receipt=await session.checkout(request);await session.resolve(p.id);pending.current=null;cartRef.current=[];setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));
   try{await reload();}catch{setBlocked(true);setError("Sale saved. Reopen POS to refresh inventory.");}
@@ -92,7 +99,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  {key:"price",label:"PRICE",width:110,render:p=><Text style={{color:C.text}}>{presentCanonicalProduct(p).priceLabel}</Text>},
  ...(business.profile.templateId==="agrivet"?[{key:"batch",label:"BATCH",width:110,render:(p:OperationalProduct)=><Text style={{color:C.muted}}>{p.batchNumber||"—"}</Text>},{key:"expiry",label:"EXPIRY",width:115,render:(p:OperationalProduct)=><Text style={{color:C.text}}>{p.expiryDate||"—"}</Text>}]:[]),
  {key:"actions",label:"ACTIONS",width:240,render:p=><View style={{flexDirection:"row",gap:6}}><Button compact secondary label="Edit" disabled={frozen} onPress={()=>setEdit(p)}/><Button compact secondary label="Stock" disabled={frozen} onPress={()=>setAdjust(p)}/></View>} ]}/></TablePanel>:<FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{flex:1}} key={String(columns)} numColumns={columns} data={filtered} keyExtractor={p=>String(p.id)} columnWrapperStyle={columns>1?{gap:8}:undefined} contentContainerStyle={{gap:8}} ListEmptyComponent={<Text style={{color:C.muted,padding:12}}>No products found.</Text>} renderItem={({item})=><View style={{minWidth:0,...(list?{flex:1}:tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}>{list?<CatalogListRow p={{...availablePresentation(item),selectable:!frozen&&availablePresentation(item).selectable}} onPress={()=>selectProduct(item)}/>:<CatalogCard p={{...availablePresentation(item),selectable:!frozen&&availablePresentation(item).selectable}} compact={!wide} onPress={()=>selectProduct(item)}/>}</View>}/>}
- {tab==="POS"?<CurrentOrder cart={cart} compact={!wide} panelWidth={panelWidth} frozen={frozen} busy={busy} blocked={blocked} initializing={initializing} pendingTender={pending.current?.tender??null} pendingTotal={pendingTotal} tender={tender} onTender={v=>{if(!lock.current&&!pending.current)setTender(v);}} onStep={adjustLine} onRemove={removeLine} onClear={()=>changeCart([])} onSubmit={()=>void submit()} onCancelPending={()=>Alert.alert("Cancel checkout?","Only an order that has not been saved can be cancelled.",[{text:"Keep order",style:"cancel"},{text:"Cancel order",style:"destructive",onPress:()=>void cancelPending()}])} error={error}/>:null}
+ {tab==="POS"?<CurrentOrder cart={cart} compact={!wide} panelWidth={panelWidth} frozen={frozen} busy={busy} blocked={blocked} initializing={initializing} pendingTender={pending.current?.tender??null} pendingTotal={pendingTotal} tender={tender} onTender={v=>{if(!lock.current&&!pending.current)setTender(v);}} onStep={adjustLine} onRemove={removeLine} undoName={removal.label} onUndo={undoRemoved} onPaymentOpen={removal.discard} onClear={()=>changeCart([])} onSubmit={()=>void submit()} onCancelPending={()=>Alert.alert("Cancel checkout?","Only an order that has not been saved can be cancelled.",[{text:"Keep order",style:"cancel"},{text:"Cancel order",style:"destructive",onPress:()=>void cancelPending()}])} error={error}/>:null}
  </View>}
  </View></View>
  {!wide?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide={false} disabled={navDisabled}/>:null}

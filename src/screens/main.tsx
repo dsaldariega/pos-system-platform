@@ -163,8 +163,9 @@ export function MainScreen() {
     cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
     checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
     calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
-    openCheckout, closeCheckout, submitCheckout,
+    openCheckout, closeCheckout, submitCheckout,undoName,undoRemoved,discardUndo,
   } = usePosController(businessId, reload, notify);
+  useEffect(()=>{discardUndo();},[tab,items,settingsOpen,businessId,discardUndo]);
   useEffect(() => {
     reload().catch((e) => notify(String(e), "error"));
   }, []);
@@ -391,6 +392,7 @@ export function MainScreen() {
     adjustCartLine,
     clearCart,
     removeLine,
+    undoName,undoRemoved,
     openCheckout,
     name,
     width,

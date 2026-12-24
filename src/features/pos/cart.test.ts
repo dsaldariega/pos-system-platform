@@ -1,3 +1,4 @@
+import {createRemovalUndo,restoreRemoval} from "./cart-removal-undo";
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Product } from "../../types";
@@ -59,4 +60,18 @@ test("checkout rejects concurrent submission and allows retry after failure", as
   assert.deepEqual(await pending, { status: "success", invoice: "AV-1" });
   assert.equal((await checkout("business-1", cart, 40)).status, "error");
   assert.deepEqual(await checkout("business-1", cart, 40), { status: "success", invoice: "AV-2" });
+});
+
+test("undo restores exact removed legacy line and order, including rounded values",()=>{
+ const before=addCartLine(addCartLine([],product,"PESO",100),product,"SACK",1);
+ const after=removeCartLine(before,before[0]);
+ const undo=createRemovalUndo(before,after,product.name);
+ assert.strictEqual(restoreRemoval(undo,after),before);
+ assert.equal(cartTotal(restoreRemoval(undo,after)!),850);
+ assert.equal(restoreRemoval(undo,[...after]),null);
+ assert.equal(restoreRemoval(undo,addCartLine(after,product,"KILO",1)),null);
+ const single=addCartLine([],product,"KILO",0.25);
+ const empty=adjustCartQuantity(single,single[0],"decrease");
+ assert.strictEqual(restoreRemoval(createRemovalUndo(single,empty,product.name),empty),single);
+ assert.equal(createRemovalUndo(before,[],product.name),null);
 });
