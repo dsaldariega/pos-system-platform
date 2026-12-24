@@ -1,3 +1,5 @@
+import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
+import {buildRetailOptions} from "../templates/retail-options";
 import {assertRetailOptions} from "../templates/retail-options";
 import {assertAvailableStockUnit} from "../templates/capabilities";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -43,6 +45,34 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[businessId,p.id,p.stock_unit,kind,delta,next,reference]);return next;
  }
  return {
+  importRetail(businessId:string,input:readonly RetailProductInput[],mode:"add"|"update"){
+   const rows=input.map(p=>({...p}));if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
+   const seen=new Set<string>();
+   for(const p of rows){validateRetailProduct(p);buildRetailOptions(p.unitPriceCentavos,[]);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
+   return transaction(businessId,async()=>{
+    if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id='general-retail'",[businessId])))throw Error("Retail import requires a Retail business.");
+    let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
+    for(const p of rows){
+     const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
+     if(mode==="add"&&old)throw Error("SKU already exists: "+p.sku);
+     if(mode==="update"&&(!old||old.archived||old.stock_unit!=="piece"))throw Error("Active SKU not found: "+p.sku);
+     const cat=await category(businessId,p.category);
+     if(old){
+      await db.runAsync("UPDATE universal_products SET name=?,category=?,subcategory=?,low_stock_units=? WHERE business_id=? AND id=?",[p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces,businessId,old.id]);
+      if(!(await db.getFirstAsync("SELECT id FROM selling_options WHERE business_id=? AND product_id=? AND id='piece' AND stock_per_option=1 AND stock_unit='piece' AND quantity_scale=1",[businessId,old.id])))throw Error("Missing piece option: "+p.sku);
+      await db.runAsync("UPDATE selling_options SET price_centavos=? WHERE business_id=? AND product_id=? AND id='piece'",[p.unitPriceCentavos,businessId,old.id]);
+      const delta=p.stockPieces-old.stock_units;if(delta)await movement(businessId,old,"adjustment",delta,"CSV stock count");
+     }else{
+      if(!Number.isSafeInteger(next)||next<=0)throw Error("Product ID exhausted.");
+      const id=next++;
+      await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,stock_unit,stock_units,low_stock_units) VALUES(?,?,?,?,?,?,'piece',0,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces]);
+      await options(businessId,id,buildRetailOptions(p.unitPriceCentavos,[]));
+      if(p.stockPieces)await movement(businessId,{id,stock_unit:"piece",stock_units:0,archived:0},"opening",p.stockPieces,"CSV opening stock");
+     }
+    }
+    return rows.length;
+   });
+  },
   create(businessId:string,draft:CatalogDraft){
    const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{

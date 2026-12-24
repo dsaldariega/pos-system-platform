@@ -15,10 +15,18 @@ export function parseRetailCatalog(text:string):RetailProductInput[]{
    if(row.length!==header.length)throw Error("Column count mismatch.");
    const get=(key:string)=>row[keys.indexOf(key)]?.trim()??"";
    const p:RetailProductInput={sku:get("sku"),name:get("name"),category:get("category"),subcategory:get("subcategory"),unitPriceCentavos:parseRetailPrice(get("unit_price")),stockPieces:integer(get("stock_pieces"),0),lowStockPieces:integer(get("low_stock_pieces"),5),imageUri:null};
-   validateRetailProduct(p);
+   validateRetailProduct(p);if(p.unitPriceCentavos<=0)throw Error("Price must be positive.");
    const sku=p.sku.toLowerCase(),name=p.name.toLowerCase();
    if(skus.has(sku)||names.has(name))throw Error("Duplicate SKU or name.");
    skus.add(sku);names.add(name);return p;
   }catch(e){throw Error("CSV data row "+(i+1)+": "+(e instanceof Error?e.message:String(e)));}
  });
+}
+
+/** Update imports require explicit stock and all editable CSV fields; no implicit zeroing. */
+export function parseRetailUpdate(text:string):RetailProductInput[]{
+ const header=parseCsv(text)[0]?.map(s=>s.trim().toLowerCase())??[];
+ for(const field of RETAIL_CSV_HEADERS)if(!header.includes(field))throw Error("Update requires column: "+field);
+ for(const row of parseCsv(text).slice(1))for(const field of ["stock_pieces","low_stock_pieces"])if(!row[header.indexOf(field)]?.trim())throw Error("Update requires an explicit "+field+" value.");
+ return parseRetailCatalog(text);
 }

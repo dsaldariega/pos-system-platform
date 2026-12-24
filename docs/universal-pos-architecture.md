@@ -65,3 +65,6 @@ Both engines now use OperationalNavigation for the landscape sidebar and compact
 
 ## Phase 9B.4 — smart selection and quantity controls
 Single-option whole-piece products add directly to the cart. Products with multiple options or weight/value requirements keep the selection dialog. Identical whole-piece quotes merge exactly, while weight/value rounding remains unchanged. Cart controls use a synchronous ref to avoid lost rapid taps, enforce shared inventory reservations, offer clear-order confirmation and exact cash, and preserve pending checkout guards. Product cards display available stock after cart reservations. Legacy AgriVet remains unchanged. Device and regression validation pending.
+
+## Phase 9B.5A — Retail catalog and reporting parity
+Retail gains category and sort controls, inventory stock status filtering, template download, atomic bulk add/update by SKU, preview and CSV export. Update stock counts must be explicit; pack options and image references are preserved. CSV is not a full backup. Dashboard adds yesterday and previous-month comparisons. Category sales snapshots, detailed reports/export parity and migration validation remain pending. Tests added, not run.
