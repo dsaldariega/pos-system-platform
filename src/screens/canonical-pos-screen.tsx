@@ -50,8 +50,8 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
   if(frozen||lock.current)return;
   try{const option=directSellingOption(product);if(option){changeCart(addCanonicalPieces(cartRef.current,product,option.id,1));}else{setSelected(product);}}catch(e){setError(String(e));}
  }
- function adjustLine(index:number,delta:-1|1){
-  if(frozen||lock.current)return;
+ function adjustLine(index:number,delta:-1|1,expected:CanonicalCartLine){
+  if(frozen||lock.current||cartRef.current[index]!==expected)return;
   try{const line=cartRef.current[index];if(!line)return;const product=items.find(p=>p.id===line.product.id);if(!product)throw Error("Product unavailable.");const before=cartRef.current,next=stepCanonicalLine(before,index,delta,product);changeCart(next,next.length===before.length-1?line.product.name:undefined);}catch(e){setError(String(e));}
  }
  function removeLine(index:number,expected:CanonicalCartLine){

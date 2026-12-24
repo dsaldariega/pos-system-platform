@@ -50,7 +50,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     } catch (error) { notify(String(error), "warning"); }
   }
   function adjustCartLine(line: CartLine, direction: CartDirection) {
-    if (checkoutLock.current) return;
+    if (checkoutLock.current||checkoutOpen||refreshBlocked.current) return;
     try {
       const before=cartRef.current;
       const current=before.find(v=>matchesCartLine(v,line));if(!current)return;
@@ -62,7 +62,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   function clearCart() { if (!checkoutLock.current) replaceCart([]); }
   function removeLine(line: CartLine) {
     if(checkoutLock.current||checkoutOpen||refreshBlocked.current)return;
-    const before=cartRef.current,current=before.find(v=>matchesCartLine(v,line));
+    const before=cartRef.current,current=before.find(v=>v===line);
     if(!current)return;
     replaceCart(removeCartLine(before,current),current.product.name);
   }
