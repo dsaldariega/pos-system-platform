@@ -12,6 +12,7 @@ export type Setter<T> = (value: T | ((current: T) => T)) => void;
 
 export interface ScreenViewModel {
   items: Product[];
+  businessId:string;
   C: ThemeColors;
   category: "All" | Category;
   setCategory: Setter<"All" | Category>;

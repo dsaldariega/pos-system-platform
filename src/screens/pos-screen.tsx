@@ -1,3 +1,6 @@
+import {useQuickAccess} from "@/features/pos/use-quick-access";
+import {filterQuickAccess} from "@/features/pos/quick-access";
+import {CatalogQuickAccess,QuickAccessEmpty} from "@/features/pos/catalog-quick-access";
 import {PosProductSearch} from "@/features/pos/pos-product-search";
 import {CartUndoNotice} from "@/features/pos/cart-undo-notice";
 import {catalogColumnCount} from "@/theme/ui-metrics";
@@ -55,6 +58,10 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
 
   const [cartExpanded, setCartExpanded] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
+  const quick=useQuickAccess(p.businessId,p.items);
+  const visible=filterQuickAccess(filtered,quick.mode,quick.data);
+  const quickControls=<CatalogQuickAccess items={p.items} quick={quick} disabled={p.scanDisabled||cartSheetOpen}/>;
+  const catalogEmpty=quick.mode==="all"?emptyCatalog:<QuickAccessEmpty quick={quick}/>;
 
   const lineQuantity = (line: (typeof cart)[number]) => {
     if (line.saleMode === "SACK") {
@@ -67,8 +74,9 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   if (isCompact) {
     return (
       <View style={{ flex: 1, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 8, gap: 8 }}>
-        <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1}}><PosProductSearch products={p.items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={p.scanDisabled||cartSheetOpen}/></View>{layoutToggle}</View>
+        <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1}}><PosProductSearch products={p.items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={p.scanDisabled||cartSheetOpen||quick.manageOpen}/></View>{layoutToggle}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: TOUCH_TARGET, maxHeight: TOUCH_TARGET }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
+          {quickControls}
           {categories.map((item) => {
             const active = category === item.value;
             return <Pressable key={item.value} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setCategory(item.value); setSubcategory("All"); }}
@@ -93,9 +101,9 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           </View>
           <FilterDropdown label="Sort" value={sorts.find((item) => item.value === sort)?.label || "A–Z"} options={sorts.map((item) => ({ label: item.label, value: item.value }))} onSelect={(value) => setSort(value as SortOption)} />
         </View>
-        <FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{ flex: 1 }} key={list?"phone-list":"phone-grid-"+columns} data={filtered} numColumns={columns} keyExtractor={(item) => String(item.id)}
+        <FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{ flex: 1 }} key={list?"phone-list":"phone-grid-"+columns} data={visible} numColumns={columns} keyExtractor={(item) => String(item.id)}
           columnWrapperStyle={columns===1?undefined:{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
-          ListEmptyComponent={emptyCatalog}
+          ListEmptyComponent={catalogEmpty}
           renderItem={({item})=>renderProduct(item)} />
         <Panel style={{ padding: 10, gap: 8, flexShrink: 0 }}>
           {undoNotice}
@@ -159,7 +167,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
       }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
-        <View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{flex:1}}><PosProductSearch products={p.items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={p.scanDisabled||cartSheetOpen}/></View>{layoutToggle}</View>
+        <View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{flex:1}}><PosProductSearch products={p.items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={p.scanDisabled||cartSheetOpen||quick.manageOpen}/></View>{layoutToggle}</View>
         <ScrollView
           horizontal
           style={{ flexGrow: 0, flexShrink: 0, maxHeight: TOUCH_TARGET+4 }}
@@ -170,6 +178,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
             paddingVertical: 2,
           }}
         >
+          {quickControls}
           {categories.map((item) => {
             const active = category === item.value;
             return (
@@ -281,7 +290,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)}
           style={{ flex: 1 }}
           key={p.layout+"-"+columns}
-          data={filtered}
+          data={visible}
           numColumns={columns}
           keyExtractor={(item) => String(item.id)}
           columnWrapperStyle={
@@ -290,7 +299,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
-          ListEmptyComponent={emptyCatalog}
+          ListEmptyComponent={catalogEmpty}
           renderItem={({item})=>renderProduct(item)}
         />
       </View>

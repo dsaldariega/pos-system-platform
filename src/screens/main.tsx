@@ -377,7 +377,7 @@ export function MainScreen() {
     try{const n=await importNewCatalog(businessId,pendingCatalog.products);setPendingCatalog(null);try{await reload();notify(n+" products created.","success");}catch{notify("Products saved; refresh failed.","warning");}}catch(e){notify(String(e),"error");}finally{catalogLock.current=false;setCatalogBusy(false);}
   }
   const screenProps: ScreenViewModel = {
-    items,
+    items,businessId,
     C,
     category,
     setCategory,

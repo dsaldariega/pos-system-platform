@@ -1,3 +1,5 @@
+import {readQuickAccess,setQuickFavorite} from "./quick-access-core";
+import type {CheckoutDatabase} from "./universal-checkout";
 import {UNIVERSAL_TABLES,assertUniversalTablesEmpty} from "./universal-schema";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
@@ -178,5 +180,30 @@ test("engine selection defaults to legacy and protects historical records after 
   assert.throws(()=>sqlite.exec("DELETE FROM sale_items WHERE id=17"),/read-only/);
   assert.throws(()=>sqlite.exec("INSERT INTO sales(invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('new',1,1,1,0)"),/read-only/);
   assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,10);
+ }finally{sqlite.close();}
+});
+
+test("schema 9 upgrade adds business-local favorites; recents use committed sales and active catalog",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE pos_favorites; PRAGMA user_version=9");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[7]});
+  assert.deepEqual(await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true),[7]);
+  assert.deepEqual(await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true),[7]);
+  await assert.rejects(setQuickFavorite(access,LEGACY_BUSINESS_ID,999,true),/unavailable/);
+  await assert.rejects(readQuickAccess(access,"wrong"),/changed/);
+  assert.deepEqual(await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,false),[]);
+  await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true);
+  sqlite.exec("INSERT INTO universal_products(business_id,id,sku,name,category,stock_unit,stock_units,low_stock_units) VALUES('legacy-agrivet',7,'A','Feed','Cat Food','gram',12500,1000); UPDATE business_profiles SET operational_engine='universal'");
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[]});
+  await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true);
+  sqlite.exec("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos) VALUES('legacy-agrivet',1,'req','INV',100,100,0); INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos) VALUES('legacy-agrivet',1,1,7,'Feed','Kilo','gram',1000,100,100)");
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[7],recent:[7]});
+  sqlite.exec("UPDATE universal_products SET archived=1 WHERE id=7");
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[]});
  }finally{sqlite.close();}
 });

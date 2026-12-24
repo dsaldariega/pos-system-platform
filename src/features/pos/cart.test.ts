@@ -1,3 +1,4 @@
+import {filterQuickAccess} from "./quick-access";
 import {findBarcodeProduct} from "./barcode-lookup";
 import {createRemovalUndo,restoreRemoval} from "./cart-removal-undo";
 import test from "node:test";
@@ -86,4 +87,13 @@ test("SKU scan matches exactly across the catalog without losing leading zeros",
  assert.deepEqual(findBarcodeProduct(rows,"FEED"),{status:"not-found"});
  assert.deepEqual(findBarcodeProduct(rows," "),{status:"empty"});
  assert.deepEqual(findBarcodeProduct([...rows,{sku:"feed-01",name:"Duplicate"}],"FEED-01"),{status:"ambiguous"});
+});
+
+test("quick access intersects category/search results and recent rank without changing original order",()=>{
+ const rows=[{id:3},{id:1},{id:2}],data={favorites:[1,3],recent:[2,3,99]};
+ assert.deepEqual(filterQuickAccess(rows,"all",data),rows);
+ assert.deepEqual(filterQuickAccess(rows,"favorites",data),[{id:3},{id:1}]);
+ assert.deepEqual(filterQuickAccess(rows,"recent",data),[{id:2},{id:3}]);
+ assert.deepEqual(filterQuickAccess(rows.slice(0,2),"recent",data),[{id:3}]);
+ assert.deepEqual(rows,[{id:3},{id:1},{id:2}]);
 });

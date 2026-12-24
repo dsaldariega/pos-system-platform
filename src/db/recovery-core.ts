@@ -23,6 +23,8 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?8:hasCanonical?4:2,...(engine==="universal"?{operationalEngine:"universal"}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
+ // Device-local shortcuts must not point at a restored or replaced catalog.
+ await db.runAsync("DELETE FROM pos_favorites WHERE business_id=?",[id]);
  await deleteUniversalTables(db,id);
  for(const table of operational)await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[id]);
 }
