@@ -30,6 +30,7 @@ async function clearOperational(db:CheckoutDatabase,id:string){
  await db.runAsync("DELETE FROM pos_favorites WHERE business_id=?",[id]);
  await db.runAsync("DELETE FROM checkout_feedback WHERE business_id=?",[id]);
  await db.runAsync("DELETE FROM catalog_activity WHERE business_id=?",[id]);
+ await db.runAsync("DELETE FROM legacy_checkout_receipts WHERE business_id=?",[id]);
  await deleteUniversalTables(db,id);
  for(const table of operational)await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[id]);
 }

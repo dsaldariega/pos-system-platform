@@ -161,7 +161,7 @@ export function MainScreen() {
     cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
     checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
     calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
-    openCheckout, closeCheckout, submitCheckout,undoName,undoRemoved,discardUndo,
+    openCheckout, closeCheckout, submitCheckout,hasPending,recovering,recoveryError,cancelPending,retryRecovery,undoName,undoRemoved,discardUndo,
   } = usePosController(businessId, reload, notify);
   useEffect(()=>{discardUndo();},[tab,items,settingsOpen,businessId,discardUndo]);
   useEffect(() => {
@@ -374,7 +374,7 @@ export function MainScreen() {
     if(!pendingCatalog||catalogLock.current)return;catalogLock.current=true;setCatalogBusy(true);
     try{const n=await importNewCatalog(businessId,pendingCatalog.products);setPendingCatalog(null);try{await reload();notify(n+" products created.","success");}catch{notify("Products saved; refresh failed.","warning");}}catch(e){notify(String(e),"error");}finally{catalogLock.current=false;setCatalogBusy(false);}
   }
-  const navigationBlocked=(t:OperationalTab)=>checkoutSubmitting||checkoutOpen||!!selected||catalogBusy||layoutBusy||(t!=="POS"&&cart.length>0);
+  const navigationBlocked=(t:OperationalTab)=>recovering||!!recoveryError||hasPending||checkoutSubmitting||checkoutOpen||!!selected||catalogBusy||layoutBusy||(t!=="POS"&&cart.length>0);
   const screenProps: ScreenViewModel = {
     items,businessId,
     C,
@@ -388,7 +388,7 @@ export function MainScreen() {
     setSort,
     cart,
     selectProduct,
-    scanDisabled:checkoutOpen||checkoutSubmitting||!!selected||settingsOpen||appearanceOpen||alertsOpen||catalogBusy||layoutBusy||!!manage||!!adjustProduct||createOpen||!!pendingCatalog,
+    scanDisabled:recovering||!!recoveryError||hasPending||checkoutOpen||checkoutSubmitting||!!selected||settingsOpen||appearanceOpen||alertsOpen||catalogBusy||layoutBusy||!!manage||!!adjustProduct||createOpen||!!pendingCatalog,
     adjustCartLine,
     clearCart,
     removeLine,
@@ -616,7 +616,7 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
-              <Button label="Settings" compact secondary disabled={checkoutSubmitting||checkoutOpen||cart.length>0||!!selected} onPress={()=>setSettingsOpen(true)}/>
+              <Button label="Settings" compact secondary disabled={recovering||!!recoveryError||hasPending||checkoutSubmitting||checkoutOpen||cart.length>0||!!selected} onPress={()=>setSettingsOpen(true)}/>
               <Button label={isCompact?"Theme":"Appearance"} compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               <Pressable
                 accessibilityRole="button"
@@ -1333,7 +1333,7 @@ export function MainScreen() {
       </Modal>
 
       <Modal
-        visible={checkoutOpen}
+        visible={checkoutOpen||recovering||!!recoveryError}
         transparent
         animationType="fade"
         onRequestClose={closeCheckout}
@@ -1365,7 +1365,7 @@ export function MainScreen() {
             showsVerticalScrollIndicator
           >
             <Text style={{ fontSize: 20, fontWeight: "900", color: C.text }}>
-              Checkout
+              {hasPending?"Recover checkout":"Checkout"}
             </Text>
             <View
               style={{
@@ -1417,10 +1417,11 @@ export function MainScreen() {
                 kg packed
               </Text>
             </View>
+            {recovering?<Text style={{color:C.muted}}>Checking pending checkout…</Text>:null}{recoveryError?<><Text style={{color:C.red}}>{recoveryError}</Text><Button label="Retry recovery" onPress={retryRecovery}/></>:null}{hasPending?<Text style={{color:C.muted}}>Retry the original payment or cancel only if it was not saved.</Text>:null}
             <Text style={{ color: C.text }}>Amount tendered (₱)</Text>
             <Input
               value={tender}
-              onChangeText={setTender}
+              onChangeText={v=>{if(!hasPending&&!checkoutSubmitting&&!recovering&&!recoveryError)setTender(v);}}
               keyboardType="decimal-pad"
             />
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
@@ -1438,6 +1439,7 @@ export function MainScreen() {
                     <Button
                       label={v === total ? "Exact" : money(v)}
                       secondary
+                      disabled={hasPending||checkoutSubmitting||recovering||!!recoveryError}
                       onPress={() => setTender(v.toFixed(2))}
                     />
                   </View>
@@ -1449,17 +1451,18 @@ export function MainScreen() {
             <View style={{ flexDirection: "row", gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Button
-                  label="Cancel"
+                  label={hasPending?"Cancel unsaved order":"Cancel"}
                   secondary
-                  onPress={closeCheckout}
+                  disabled={checkoutSubmitting||recovering||!!recoveryError}
+                  onPress={hasPending?()=>void cancelPending():closeCheckout}
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <Button
                   label={
-                    checkoutSubmitting ? "Processing sale…" : "Complete sale"
+                    checkoutSubmitting ? "Processing sale…" : hasPending?"Retry checkout":"Complete sale"
                   }
-                  disabled={checkoutSubmitting}
+                  disabled={checkoutSubmitting||recovering||!!recoveryError}
                   onPress={submitCheckout}
                 />
               </View>
@@ -1472,7 +1475,7 @@ export function MainScreen() {
         onCreateCategory={async (name) => { const value = await createCategory(businessId,name); setCategories(await getCategories(businessId)); return value; }}
         onSave={async (product) => { await createProduct(businessId,product); setCreateOpen(false); try { await reload(); notify("Product created.","success"); } catch { notify("Product saved; refresh failed. Reopen the app.","warning"); } }}
       />
-      <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!cart.length&&!checkoutSubmitting&&!checkoutOpen&&!selected&&!manage&&!adjustProduct&&!catalogBusy&&!layoutBusy&&!appearanceBusy} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
+      <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!recovering&&!recoveryError&&!hasPending&&!cart.length&&!checkoutSubmitting&&!checkoutOpen&&!selected&&!manage&&!adjustProduct&&!catalogBusy&&!layoutBusy&&!appearanceBusy} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
       <Modal visible={!!pendingCatalog} transparent animationType="fade" onRequestClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}>
         <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0009"}}><DialogBackdrop onClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}/><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:10}}>
           <Text style={{fontSize:18,fontWeight:"900",color:C.text}}>Review bulk product import</Text>

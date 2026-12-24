@@ -1,3 +1,4 @@
+import {assertLegacyEngine,readLegacyPending,prepareLegacyPending,resolveLegacyPending,type LegacyPending} from "./legacy-checkout-recovery";
 import { parseCsv } from "@/utils/csv";
 import { getDb } from "./database";
 import { assertActiveBusiness } from "./business-scope";
@@ -133,7 +134,11 @@ export async function saveProduct(businessId: string, p: Product) {
   }));
 }
 
-export async function completeSale(businessId: string, lines: CartLine[], tender: number) {
+export const loadLegacyPending=(id:string)=>serializeWrite(async()=>readLegacyPending(await getDb(),id));
+export const prepareLegacyCheckout=(id:string,p:LegacyPending)=>serializeWrite(async()=>prepareLegacyPending(await getDb(),id,p));
+export const resolveLegacyCheckout=(id:string,requestId:string,cancel=false)=>serializeWrite(async()=>resolveLegacyPending(await getDb(),id,requestId,cancel));
+export const newLegacyRequestId=()=>serializeWrite(async()=>{const d=await getDb();const row=await d.getFirstAsync<{id:string}>("SELECT lower(hex(randomblob(16))) id");if(!row)throw Error("Cannot create request.");return row.id;});
+export async function completeSale(businessId: string, lines: CartLine[], tender: number, requestId?:string) {
   if (!lines.length) throw Error("Order is empty.");
   const total = lines.reduce((a,l)=>a+Math.round(l.lineTotal*100),0)/100;
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(tender))
@@ -145,6 +150,14 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
   await assertActiveBusiness(d, businessId);
   let invoice = "";
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertLegacyEngine(d,businessId);
+    const pending=await readLegacyPending(d,businessId);
+    if(requestId){
+      const payload=JSON.stringify({requestId,lines,tender});
+      const saved=await d.getFirstAsync<{invoice:string;request_json:string}>("SELECT invoice,request_json FROM legacy_checkout_receipts WHERE business_id=? AND request_id=?",[businessId,requestId]);
+      if(saved){if(saved.request_json!==payload)throw Error("Checkout request changed.");invoice=saved.invoice;return;}
+      if(!pending||JSON.stringify(pending)!==payload)throw Error("Checkout must be prepared first.");
+    }else if(pending)throw Error("Resolve the existing checkout first.");
     let stamp=Date.now();
     while(await d.getFirstAsync("SELECT id FROM sales WHERE invoice_no=?",["AV-"+stamp]))stamp++;
     invoice="AV-"+stamp;
@@ -240,6 +253,7 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
         ],
       );
     }
+    if(requestId)await d.runAsync("INSERT INTO legacy_checkout_receipts(business_id,request_id,invoice,request_json) VALUES(?,?,?,?)",[businessId,requestId,invoice,JSON.stringify({requestId,lines,tender})]);
   }));
   return invoice;
 }
