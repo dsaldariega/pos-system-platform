@@ -25,8 +25,9 @@ export function parseRetailCatalog(text:string):RetailProductInput[]{
 
 /** Update imports require explicit stock and all editable CSV fields; no implicit zeroing. */
 export function parseRetailUpdate(text:string):RetailProductInput[]{
- const header=parseCsv(text)[0]?.map(s=>s.trim().toLowerCase())??[];
+ if(text.length>5_000_000)throw Error("CSV exceeds size limit.");
+ const rows=parseCsv(text),header=rows[0]?.map(s=>s.trim().toLowerCase())??[];
  for(const field of RETAIL_CSV_HEADERS)if(!header.includes(field))throw Error("Update requires column: "+field);
- for(const row of parseCsv(text).slice(1))for(const field of ["stock_pieces","low_stock_pieces"])if(!row[header.indexOf(field)]?.trim())throw Error("Update requires an explicit "+field+" value.");
+ for(const row of rows.slice(1))for(const field of ["stock_pieces","low_stock_pieces"])if(!row[header.indexOf(field)]?.trim())throw Error("Update requires an explicit "+field+" value.");
  return parseRetailCatalog(text);
 }

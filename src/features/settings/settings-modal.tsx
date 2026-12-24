@@ -69,7 +69,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  {!canRestore?<Text style={{color:C.warning}}>Clear the current order before restoring.</Text>:null}
  {backup?<View style={{padding:12,gap:8,borderWidth:1,borderColor:C.warning,borderRadius:C.radiusCard}}>
  <Text style={{color:C.text,fontWeight:"800"}}>{String(backup.tables.business_profiles[0].name)} · {backup.createdAt}</Text>
- <Text style={{color:C.muted}}>{backup.tables.products.length+(backup.universal?.universal_products.length??0)} products · {backup.tables.sales.length+(backup.universal?.universal_sales.length??0)} sales · {backup.tables.audit_logs.length+(backup.universal?.stock_movements.length??0)} activity records</Text>
+ <Text style={{color:C.muted}}>{(backup.universal?.universal_products.length??backup.tables.products.length)} products · {backup.tables.sales.length+(backup.universal?.universal_sales.length??0)} sales · {backup.tables.audit_logs.length+(backup.universal?.stock_movements.length??0)} activity records</Text>
  <Text style={{color:C.warning}}>This replaces the current business records. A local recovery copy is created first. Type RESTORE to confirm.</Text>
  <Input value={confirm} onChangeText={setConfirm} placeholder="RESTORE"/>
  <Button label="Restore backup" disabled={busy||!canRestore||confirm!=="RESTORE"} onPress={()=>void run(restore)}/>

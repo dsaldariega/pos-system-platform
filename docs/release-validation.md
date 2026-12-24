@@ -1,0 +1,24 @@
+# UniPOS 1.0.0 release gates
+
+Status: release candidate; APK not built, universal AgriVet activation disabled.
+
+## Local checks (Node 22.13+ or Node 24)
+Run from dev after npm install:
+- npm run typecheck
+- npm test
+- npm run doctor
+- npm run bundle:check
+
+## Device checks
+1. Install over an existing AgriVet test APK without uninstalling. Export a backup first. Verify business identity, historical invoices, stock, images and settings.
+2. Sell by kilo, sack and peso; confirm exact totals, change and stock.
+3. On a separate test installation or after backed-up reset, configure Retail. Test single-piece rapid taps, packs, stock reservations, exact cash and pending checkout recovery.
+4. Import and export CSV; reject duplicate or missing SKUs, invalid stock and partial imports.
+5. Check dashboard and report totals, transaction details, activity, dates and exports.
+6. Test backup and restore with images, same-business mismatch rejection, reset and fresh restore.
+7. Test landscape on tablet and smaller phone, light/dark, both layouts, modals, offline restart.
+8. Verify Settings > About UniPOS > What's new.
+9. Only after successful checks: eas build --platform android --profile preview. Validate installation and update behavior on the resulting APK.
+
+## Release scope
+Legacy AgriVet and universal Retail are the proposed initial release scope. Universal AgriVet activation is not enabled: remaining aggregate cart behavior, disabled sack metadata and new metadata audit logging are follow-up gates. Do not mark as released until checks pass. Sample business is not isolated; reset with backup is required before real setup.
