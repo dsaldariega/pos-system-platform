@@ -94,6 +94,8 @@ export function SalesHistoryTable({
     >
       <DataTable
         rows={rows}
+        paginate={limit===undefined}
+        resetKey={JSON.stringify([search,period,todayKey])}
         minWidth={620}
         keyExtractor={(s) => s.key??String(s.id)}
         columns={[

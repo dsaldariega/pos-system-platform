@@ -110,6 +110,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
         {!items.length?<View style={{padding:12,gap:6}}><Text style={{color:C.muted}}>Start by adding a product or downloading the CSV template from Import / Export.</Text></View>:null}
           <DataTable
             fillHeight
+            resetKey={JSON.stringify([invSearch,invStatus,sort])}
             rows={sortProducts(
               items.filter(
                 (p) =>

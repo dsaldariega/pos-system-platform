@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo, Animated, ScrollView, Text, View } from "react-native";
 import { useTheme } from "@/context/theme";
+import {Button,FilterDropdown} from "./ui";
+import {DEFAULT_TABLE_PAGE_SIZE,TABLE_PAGE_SIZES,tablePage,type TablePageSize} from "./table-pagination";
 export type DataTableColumn<T> = {
   key: string;
   label: string;
@@ -14,6 +16,8 @@ export function DataTable<T>({
   minWidth,
   keyExtractor,
   fillHeight = false,
+  paginate = true,
+  resetKey = "",
 }: {
   rows: T[];
   columns: DataTableColumn<T>[];
@@ -21,8 +25,18 @@ export function DataTable<T>({
   keyExtractor: (row: T) => string;
   /** Keep the header visible and scroll records inside bounded panels. */
   fillHeight?: boolean;
+  /** Disable only for deliberately bounded previews. */
+  paginate?: boolean;
+  /** Reset to page one when search, filters or sorting change. */
+  resetKey?: string;
 }) {
   const { colors: C } = useTheme();
+  const [size,setSize]=useState<TablePageSize>(DEFAULT_TABLE_PAGE_SIZE);
+  const [selection,setSelection]=useState({key:resetKey,page:0});
+  const page=tablePage(rows.length,size,selection.key===resetKey?selection.page:0);
+  const visibleRows=paginate?rows.slice(page.offset,page.end):rows;
+  function move(next:number){setSelection({key:resetKey,page:tablePage(rows.length,size,next).page});}
+  useEffect(()=>{if(selection.key!==resetKey||selection.page!==page.page)setSelection({key:resetKey,page:page.page});},[resetKey,selection.key,selection.page,page.page]);
   const [viewportWidth,setViewportWidth]=useState(0);
   const [readyWidth,setReadyWidth]=useState(0);
   const ready=viewportWidth>0&&readyWidth===viewportWidth;
@@ -54,7 +68,7 @@ export function DataTable<T>({
   // Only distribute surplus space; never shrink the minimum column widths.
   const columnWidth=(width:number)=>width+Math.max(0,tableWidth-24-baseWidth)*width/Math.max(1,baseWidth);
   const body=ready?(<>
-          {rows.map((row,index) => (
+          {visibleRows.map((row,index) => (
             <View
               key={keyExtractor(row)}
               style={{
@@ -83,13 +97,14 @@ export function DataTable<T>({
               ))}
             </View>
           ))}
-          {!rows.length && (
+          {!visibleRows.length && (
             <Text style={{ padding: 14, fontSize: 11, color: C.muted }}>
               No records found.
             </Text>
           )}
   </>):null;
   return (
+    <View style={{width:"100%",minWidth:0,gap:6,...(fillHeight?{flex:1,minHeight:0}:{})}}>
     <View
       onLayout={e=>{const next=Math.max(0,Math.round(e.nativeEvent.layout.width-2));setViewportWidth(next);}}
       style={{
@@ -110,7 +125,7 @@ export function DataTable<T>({
           <View style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,paddingVertical:10,backgroundColor:C.bg,borderBottomWidth:1,borderColor:C.border}}>
             {columns.map(c=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:13,width:"58%",borderRadius:4,backgroundColor:C.border}}/></View>)}
           </View>
-          {Array.from({length:fillHeight?5:Math.min(5,Math.max(1,rows.length))},(_,index)=><View key={index} style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,minHeight:48,backgroundColor:index%2?C.surfaceAlt:C.white,borderBottomWidth:1,borderColor:C.border}}>
+          {Array.from({length:fillHeight?5:Math.min(5,Math.max(1,visibleRows.length))},(_,index)=><View key={index} style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,minHeight:48,backgroundColor:index%2?C.surfaceAlt:C.white,borderBottomWidth:1,borderColor:C.border}}>
             {columns.map((c,i)=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:10,width:(index+i)%3===0?"70%":"48%",borderRadius:4,backgroundColor:C.border}}/></View>)}
           </View>)}
         </View>
@@ -148,12 +163,26 @@ export function DataTable<T>({
               </Text>
             ))}
           </View>
-          {fillHeight?<ScrollView style={{flex:1,minHeight:0}} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+          {fillHeight?<ScrollView key={paginate?resetKey+":"+size+":"+page.page:"preview"} style={{flex:1,minHeight:0}} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
             {body}
           </ScrollView>:<View>{body}</View>}
 
         </View>
       </ScrollView></Animated.View>}
+    </View>
+    {paginate?<View style={{flexShrink:0,flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6,paddingTop:2}}>
+      <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:8}}>
+        <Text style={{color:C.muted,fontSize:11,fontVariant:["tabular-nums"]}}>Showing {page.first}–{page.end} of {rows.length.toLocaleString()}</Text>
+        <FilterDropdown label="Rows" value={String(size)} options={TABLE_PAGE_SIZES.map(n=>({label:String(n),value:String(n)}))} onSelect={v=>{const next=TABLE_PAGE_SIZES.find(n=>String(n)===v);if(next!==undefined){setSize(next);setSelection({key:resetKey,page:0});}}}/>
+      </View>
+      <View style={{flexDirection:"row",alignItems:"center",gap:5}}>
+        <Button compact secondary label="First" disabled={page.page===0} onPress={()=>move(0)}/>
+        <Button compact secondary label="‹" disabled={page.page===0} onPress={()=>move(page.page-1)}/>
+        <Text accessibilityLiveRegion="polite" style={{color:C.text,fontSize:11,fontWeight:"700",fontVariant:["tabular-nums"]}}>{page.page+1} / {page.pageCount}</Text>
+        <Button compact secondary label="›" disabled={page.page===page.pageCount-1} onPress={()=>move(page.page+1)}/>
+        <Button compact secondary label="Last" disabled={page.page===page.pageCount-1} onPress={()=>move(page.pageCount-1)}/>
+      </View>
+    </View>:null}
     </View>
   );
 }
