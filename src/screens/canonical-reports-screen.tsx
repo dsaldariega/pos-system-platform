@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from "react";
 import {Text,View} from "react-native";
-import {Button,Input,SummaryCard,TablePanel} from "../components/ui";
+import {Button,Input,TablePanel} from "../components/ui";
 import {DataTable} from "../components/data-table";
 import {useTheme} from "../context/theme";
 import type {CanonicalSession} from "../db/canonical-session";
@@ -14,7 +14,7 @@ export function CanonicalReportsScreen({session,activity=false}:{session:Canonic
  if(!data)return <View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><Text style={{color:error?C.red:C.muted}}>{error||"Preparing records…"}</Text>{error?<Button compact label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}</View>;
  const query=search.trim().toLowerCase();
  return <View style={{flex:1,minHeight:0,gap:8}}>
- {!activity?<View style={{flexDirection:"row",gap:8}}>{[{label:"Sales today",value:money(data.todayCentavos)},{label:"Monthly revenue",value:money(data.monthCentavos)},{label:"Orders today",value:String(data.todayCount)}].map(v=><View key={v.label} style={{flex:1}}><SummaryCard><Text style={{color:C.muted,fontSize:12}}>{v.label}</Text><Text style={{color:C.text,fontWeight:"900",fontSize:18}}>{v.value}</Text></SummaryCard></View>)}</View>:null}
+
  <TablePanel style={{flex:1,minHeight:0}} title={activity?"Stock movement history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>}>
  {activity?<DataTable fillHeight rows={data.movements.filter(m=>(m.name+" "+m.kind+" "+m.reference).toLowerCase().includes(query))} minWidth={760} keyExtractor={m=>String(m.id)} columns={[
  {key:"time",label:"DATE / TIME",width:150,render:m=>text(m.created_at,C.muted)},

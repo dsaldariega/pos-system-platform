@@ -1,3 +1,4 @@
+import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
 import { getOperationalTemplate } from "@/templates/registry";
 import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-file";
 import { importNewCatalog } from "@/db/catalog-repository";
@@ -51,15 +52,7 @@ import { InventoryScreen } from "@/screens/inventory-screen";
 import { ReportsScreen } from "@/screens/reports-screen";
 import { AuditScreen } from "@/screens/audit-screen";
 import type { ScreenViewModel } from "@/screens/screen-props";
-type Tab = "POS" | "Dashboard" | "Inventory" | "Reports" | "Activity";
-const tabs: Tab[] = ["POS", "Dashboard", "Inventory", "Reports", "Activity"];
-const tabIcons: Record<Tab, string> = {
-  POS: "▣",
-  Dashboard: "▦",
-  Inventory: "⬡",
-  Reports: "▥",
-  Activity: "☷",
-};
+type Tab = OperationalTab;
 const sorts: { label: string; value: SortOption }[] = [
   { label: "A–Z", value: "name_asc" },
   { label: "Z–A", value: "name_desc" },
@@ -538,17 +531,7 @@ export function MainScreen() {
                 color: C.text,
               }}
             >
-              {
-                (
-                  {
-                    POS: "Point of sale",
-                    Dashboard: "Dashboard",
-                    Inventory: "Inventory",
-                    Reports: "Reports",
-                    Activity: "Activity history",
-                  } as Record<Tab, string>
-                )[tab]
-              }
+              {OPERATIONAL_TITLES[tab]}
             </Text>
           </View>
           <View
@@ -764,86 +747,7 @@ export function MainScreen() {
       </Modal>
 
       <View style={{ flex: 1, flexDirection: isWide ? "row" : "column" }}>
-        {isWide && (
-          <View
-            style={{
-              width: 76,
-              backgroundColor: C.sidebar,
-              borderRightWidth: 0,
-              borderRightColor: C.sidebar,
-              paddingVertical: 12,
-              paddingHorizontal: 4,
-              gap: 6,
-            }}
-          >
-            <View
-              style={{
-                alignItems: "center",
-                paddingVertical: 6,
-                borderBottomWidth: 1,
-                borderBottomColor: "rgba(255,255,255,0.18)",
-                marginBottom: 4,
-                width: "100%",
-              }}
-            >
-              {business.profile.logoUri?<Image source={{uri:business.profile.logoUri}} resizeMode="contain" style={{width:42,height:42,marginBottom:4}}/>:null}
-              <Text numberOfLines={2}
-                style={{
-                  fontSize: 13,
-                  fontWeight: "800",
-                  letterSpacing: 0.4,
-                  color: "#FFFFFF",
-                  textAlign: "center",
-                }}
-              >
-                {business.profile.name}
-              </Text>
-            </View>
-            {tabs.map((t) => (
-              <Pressable
-                key={t}
-                accessibilityRole="button"
-                accessibilityState={{ selected: tab === t }}
-                onPress={() => setTab(t)}
-                style={{
-                  width: "100%",
-                  minHeight: 58,
-                  paddingVertical: 9,
-                  paddingHorizontal: 2,
-                  borderRadius: 8,
-                  backgroundColor: tab === t ? C.navActive : "transparent",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 3,
-                }}
-              >
-                <Text
-                  accessibilityElementsHidden
-                  style={{
-                    fontSize: 19,
-                    lineHeight: 22,
-                    fontWeight: "600",
-                    color: tab === t ? "#FFFFFF" : "rgba(255,255,255,0.75)",
-                    textAlign: "center",
-                  }}
-                >
-                  {tabIcons[t]}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 10,
-                    fontWeight: "600",
-                    color: tab === t ? "#FFFFFF" : "rgba(255,255,255,0.75)",
-                    textAlign: "center",
-                  }}
-                >
-                  {t}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
+        {isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={setTab} wide/>:null}
 
         <View style={{ flex: 1, minWidth: 0 }}>
           {tab === "POS" && <PosScreen screenProps={screenProps} />}
@@ -858,42 +762,7 @@ export function MainScreen() {
         </View>
       </View>
 
-      {!isWide && (
-        <View
-          style={{
-            flexDirection: "row",
-            backgroundColor: C.white,
-            borderTopWidth: 1,
-            borderTopColor: C.border,
-          }}
-        >
-          {tabs.map((t) => (
-            <Pressable
-              key={t}
-              accessibilityRole="button"
-              accessibilityState={{ selected: tab === t }}
-              onPress={() => setTab(t)}
-              style={{
-                flex: 1,
-                alignItems: "center",
-                paddingVertical: 11,
-                borderBottomWidth: tab === t ? 3 : 0,
-                borderBottomColor: C.border,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: width < 390 ? 9 : 11,
-                  fontWeight: "800",
-                  color: tab === t ? C.greenMid : C.muted,
-                }}
-              >
-                {t}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
+      {!isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={setTab} wide={false}/>:null}
 
       <Modal
         visible={!!selected}

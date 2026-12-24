@@ -59,3 +59,6 @@ Capability profiles now distinguish available features, planned features and the
 
 ## Phase 9B.2 — Retail selling options
 Retail products now expose piece price, optional pack/box options (up to ten), subcategory and image selection. Pack size and independent price use the existing selling-options schema and shared stock in pieces. Retail writers validate supported units and options; pending checkout blocks inventory writes. New checkout requests can snapshot the option conversion as well as price while old request payloads remain compatible. AgriVet remains unchanged. Retail CSV still imports piece prices only; pack CSV and cross-template product editor remain future work.
+
+## Phase 9B.3 — shared navigation and screen layout
+Both engines now use OperationalNavigation for the landscape sidebar and compact bottom navigation, including common tab labels and business identity. Retail gains a Dashboard with actual sales totals, low stock and recent sales, a shared inventory TablePanel, and a header mode toggle. Retail's pending-checkout navigation guard remains intact. Legacy operational screens and calculations stay unchanged. Full reporting parity, category analytics, and unified checkout workflow remain subsequent phases. Device testing remains pending.
