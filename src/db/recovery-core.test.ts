@@ -78,6 +78,9 @@ for(const template of ["general-retail","milk-tea-coffee","restaurant-quick-serv
    const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,18);assert.equal((await restored.checkout(p)).replayed,true);
    assert.equal((await restored.salesPage({...filter,search:""},0,20)).count,1);
    assert.equal((await restored.activityPage({...filter,search:""},0,20)).count,template==="general-retail"?4:3);
+   const event=await restored.activityPage({...filter,kind:"PRODUCT_CREATE"},0,20);assert.equal(event.count,1);assert.match(event.rows[0].balance,/001234/);
+   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,old,"b",new Map());await b.db.execAsync("COMMIT");
+   assert.equal((await restored.activityPage({...filter,search:""},0,20)).count,2);assert.equal((await restored.catalog())[0].stockQuantity,18);assert.equal((await restored.salesPage({...filter,search:""},0,20)).count,1);
   }finally{a.sqlite.close();b.sqlite.close();}
  });
 }
