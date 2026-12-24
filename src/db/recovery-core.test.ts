@@ -20,7 +20,7 @@ test("universal backup preserves engine, stock, receipt, and supports empty reco
  const p={requestId:"order",tenderCentavos:2000,lines:[{productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:1500,mode:"quantity" as const}]};
  await s.prepare(p);await assert.rejects(snapshotBackup(a.db,async()=>""),/unconfirmed/);
  await s.checkout(p);await s.resolve(p.requestId);
- const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,8);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,13);
  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,9);assert.equal((await restored.checkout(p)).replayed,true);
  await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
@@ -51,3 +51,36 @@ test("same-business restore rejects cross-engine replacement before deleting rec
  assert.equal(a.sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"universal");
  }finally{a.sqlite.close();}
 });
+
+for(const template of ["general-retail","milk-tea-coffee","restaurant-quick-service"] as const){
+ test(template+" parity: checkout, history, stock, backup, restore and option restrictions",async()=>{
+  const a=await fixture(),b=await fixture();try{
+   a.sqlite.prepare("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store',?,'PHP','universal')").run(template);
+   a.sqlite.exec("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+   const session=createCanonicalSession(a.db,"b");
+   const draft={sku:"001234",name:"Sample item",category:"Menu",subcategory:"Large",imageUri:null,stockUnit:"piece" as const,openingStock:20,lowStock:3,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece" as const,stockPerOption:1,priceCentavos:12345,quantityScale:1}]};
+   const id=await session.inventory.create("b",draft);
+   const pack={id:"pack",label:"Pack",stockUnit:"piece" as const,stockPerOption:2,priceCentavos:20000,quantityScale:1};
+   if(template==="general-retail")await session.inventory.edit("b",id,{...draft,options:[...draft.options,pack]});
+   else await assert.rejects(session.inventory.edit("b",id,{...draft,options:[...draft.options,pack]}),/one price/);
+   const p={requestId:"parity",tenderCentavos:30000,lines:[{productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:12345,mode:"quantity" as const}]};
+   await session.prepare(p);const receipt=await session.checkout(p);await session.resolve(p.requestId);
+   assert.equal(receipt.totalCentavos,24690);assert.equal(receipt.changeCentavos,5310);
+   const filter={search:"001234",from:"",to:"",kind:"All"};
+   const history=await session.salesPage({...filter,search:"Sample item"},0,20);assert.equal(history.count,1);assert.equal(history.totalCentavos,24690);
+   assert.equal((await session.activityPage({...filter,search:""},0,20)).count,template==="general-retail"?4:3);
+   assert.equal((await session.catalog())[0].stockQuantity,18);
+   const backup=await snapshotBackup(a.db,async()=> "");
+   assert.equal(backup.catalogActivity?.length,template==="general-retail"?2:1);
+   const bad=JSON.parse(JSON.stringify(backup));bad.catalogActivity[0].product_id=999;assert.throws(()=>validateBackup(bad),/relationship/);
+   const old=JSON.parse(JSON.stringify(backup));old.schemaVersion=8;delete old.catalogActivity;assert.doesNotThrow(()=>validateBackup(old));
+   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+   const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,18);assert.equal((await restored.checkout(p)).replayed,true);
+   assert.equal((await restored.salesPage({...filter,search:""},0,20)).count,1);
+   assert.equal((await restored.activityPage({...filter,search:""},0,20)).count,template==="general-retail"?4:3);
+   const event=await restored.activityPage({...filter,kind:"PRODUCT_CREATE"},0,20);assert.equal(event.count,1);assert.match(event.rows[0].balance,/001234/);
+   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,old,"b",new Map());await b.db.execAsync("COMMIT");
+   assert.equal((await restored.activityPage({...filter,search:""},0,20)).count,2);assert.equal((await restored.catalog())[0].stockQuantity,18);assert.equal((await restored.salesPage({...filter,search:""},0,20)).count,1);
+  }finally{a.sqlite.close();b.sqlite.close();}
+ });
+}

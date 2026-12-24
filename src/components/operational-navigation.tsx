@@ -1,24 +1,25 @@
 import React from "react";
-import {Image,Pressable,ScrollView,Text,View} from "react-native";
+import {Image,Pressable,ScrollView,Text,View,useWindowDimensions} from "react-native";
 import {useTheme} from "../context/theme";
+import {SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
 import type {BusinessProfile} from "../business/types";
 export const OPERATIONAL_TABS=["POS","Dashboard","Inventory","Reports","Activity"] as const;
 export type OperationalTab=(typeof OPERATIONAL_TABS)[number];
 export const OPERATIONAL_TITLES:Record<OperationalTab,string>={POS:"Point of sale",Dashboard:"Dashboard",Inventory:"Inventory",Reports:"Reports",Activity:"Activity history"};
 const icons:Record<OperationalTab,string>={POS:"▣",Dashboard:"▦",Inventory:"⬡",Reports:"▥",Activity:"☷"};
 export function OperationalNavigation({profile,tab,onChange,wide,disabled}:{profile:BusinessProfile;tab:OperationalTab;onChange:(tab:OperationalTab)=>void;wide:boolean;disabled?:(tab:OperationalTab)=>boolean}){
- const {colors:C}=useTheme();
+ const {colors:C}=useTheme(),{fontScale}=useWindowDimensions();
  const buttons=OPERATIONAL_TABS.map(t=>{
  const inactive=disabled?.(t)??false,selected=tab===t;
- return <Pressable key={t} accessibilityRole="button" accessibilityState={{selected,disabled:inactive}} disabled={inactive} onPress={()=>onChange(t)} style={wide?{width:"100%",minHeight:58,paddingVertical:9,paddingHorizontal:2,borderRadius:C.radiusControl,backgroundColor:selected?C.navActive:"transparent",alignItems:"center",justifyContent:"center",gap:3,opacity:inactive&&!selected?0.45:1}:{flex:1,minHeight:44,alignItems:"center",justifyContent:"center",paddingVertical:8,borderBottomWidth:3,borderBottomColor:selected?C.greenMid:"transparent",opacity:inactive&&!selected?0.45:1}}>
- {wide?<Text accessibilityElementsHidden style={{fontSize:19,lineHeight:22,fontWeight:"600",color:"#FFFFFF",textAlign:"center"}}>{icons[t]}</Text>:null}
- <Text numberOfLines={1} style={{fontSize:10,fontWeight:"800",color:wide?(selected?"#FFFFFF":"rgba(255,255,255,0.75)"):(selected?C.greenMid:C.muted),textAlign:"center"}}>{t}</Text>
+ return <Pressable key={t} accessibilityRole="button" accessibilityLabel={OPERATIONAL_TITLES[t]} accessibilityState={{selected,disabled:inactive}} disabled={inactive} onPress={()=>{if(!selected)onChange(t);}} style={({pressed})=>({...(wide?{width:"100%" as const,minHeight:62,paddingVertical:8,paddingHorizontal:3,borderRadius:C.radiusControl,backgroundColor:selected?C.navActive:pressed?"rgba(255,255,255,0.14)":"transparent",borderWidth:1,borderColor:selected?"rgba(255,255,255,0.70)":"transparent"}:{flex:1,minHeight:TOUCH_TARGET+4,paddingVertical:6,borderTopWidth:3,borderTopColor:selected?C.greenMid:"transparent",backgroundColor:selected?C.pale:pressed?C.surfaceAlt:C.white}),alignItems:"center",justifyContent:"center",gap:3,opacity:inactive&&!selected?0.48:1})}>
+ {wide?<Text accessibilityElementsHidden importantForAccessibility="no" style={{fontSize:22,lineHeight:25,fontWeight:"700",color:"#FFFFFF",textAlign:"center"}}>{icons[t]}</Text>:null}
+ <Text style={{fontSize:wide?13:12,fontWeight:selected?"900":"700",color:wide?"#FFFFFF":selected?C.green:C.text,textAlign:"center"}}>{t}</Text>
  </Pressable>;
  });
  if(!wide)return <View style={{flexDirection:"row",backgroundColor:C.white,borderTopWidth:1,borderTopColor:C.border}}>{buttons}</View>;
- return <View style={{width:76,backgroundColor:C.sidebar,paddingHorizontal:4,paddingVertical:8}}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap:6}}>
- <View style={{alignItems:"center",paddingVertical:6,borderBottomWidth:1,borderBottomColor:"rgba(255,255,255,0.18)",marginBottom:4}}>
- {profile.logoUri?<Image source={{uri:profile.logoUri}} resizeMode="contain" style={{width:42,height:42,marginBottom:4}}/>:null}
- <Text numberOfLines={2} style={{fontSize:13,fontWeight:"800",color:"#FFFFFF",textAlign:"center"}}>{profile.name}</Text>
+ return <View style={{width:SIDE_NAV_WIDTH,backgroundColor:C.sidebar,paddingHorizontal:5,paddingVertical:7}}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap:5}}>
+ <View style={{alignItems:"center",paddingVertical:6,borderBottomWidth:1,borderBottomColor:"rgba(255,255,255,0.22)",marginBottom:3}}>
+ {profile.logoUri?<Image source={{uri:profile.logoUri}} resizeMode="contain" style={{width:40,height:40,marginBottom:4,borderRadius:C.radiusImage}}/>:null}
+ <Text numberOfLines={fontScale>1.2?3:2} style={{fontSize:14,fontWeight:"800",color:"#FFFFFF",textAlign:"center"}}>{profile.name}</Text>
  </View>{buttons}</ScrollView></View>;
 }

@@ -1,3 +1,4 @@
+import {catalogColumnCount,SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
 import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
 import { getOperationalTemplate } from "@/templates/registry";
@@ -114,7 +115,7 @@ export function MainScreen() {
     [stats, setStats] = useState<any>({}),
     [sales, setSales] = useState<any[]>([]),
     [categorySales, setCategorySales] = useState<any[]>([]),
-    [audit, setAudit] = useState<any[]>([]),
+    [audit] = useState<any[]>([]),
     [auditSearch, setAuditSearch] = useState(""),
     [auditType, setAuditType] = useState("ALL"),
     [invSearch, setInvSearch] = useState(""),
@@ -141,19 +142,18 @@ export function MainScreen() {
   const isCompact = width <= 900;
   const isWide = width > 900;
   const modalCentered = true;
-  const cols = isCompact ? 2 : width > 1240 ? 5 : width > 960 ? 4 : 3;
+  const orderWidth=Math.max(300,Math.min(360,width*0.27));
+  const cols=catalogColumnCount(width-(isWide?SIDE_NAV_WIDTH+orderWidth+42:24));
   const reload = async () => {
     await refresh();
-    const [s, sl, a, cs, cats] = await Promise.all([
+    const [s, sl, cs, cats] = await Promise.all([
       getStats(businessId),
-      getSales(businessId),
-      getAudits(businessId),
+      getSales(businessId,8),
       getCategorySales(businessId),
       getCategories(businessId),
     ]);
     setStats(s);
     setSales(sl);
-    setAudit(a);
     setCategorySales(cs);
     setCategories(cats);
   };
@@ -161,8 +161,9 @@ export function MainScreen() {
     cart, selected, setSelected, qty, setQty, mode, setSaleMode, tender, setTender,
     checkoutOpen, checkoutSubmitting, total, remaining, calculatorPreview, calculatorPresets,
     calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
-    openCheckout, closeCheckout, submitCheckout,
+    openCheckout, closeCheckout, submitCheckout,hasPending,recovering,recoveryError,cancelPending,retryRecovery,undoName,undoRemoved,discardUndo,
   } = usePosController(businessId, reload, notify);
+  useEffect(()=>{discardUndo();},[tab,items,settingsOpen,businessId,discardUndo]);
   useEffect(() => {
     reload().catch((e) => notify(String(e), "error"));
   }, []);
@@ -373,8 +374,9 @@ export function MainScreen() {
     if(!pendingCatalog||catalogLock.current)return;catalogLock.current=true;setCatalogBusy(true);
     try{const n=await importNewCatalog(businessId,pendingCatalog.products);setPendingCatalog(null);try{await reload();notify(n+" products created.","success");}catch{notify("Products saved; refresh failed.","warning");}}catch(e){notify(String(e),"error");}finally{catalogLock.current=false;setCatalogBusy(false);}
   }
+  const navigationBlocked=(t:OperationalTab)=>recovering||!!recoveryError||hasPending||checkoutSubmitting||checkoutOpen||!!selected||catalogBusy||layoutBusy||(t!=="POS"&&cart.length>0);
   const screenProps: ScreenViewModel = {
-    items,
+    items,businessId,
     C,
     category,
     setCategory,
@@ -386,9 +388,11 @@ export function MainScreen() {
     setSort,
     cart,
     selectProduct,
+    scanDisabled:recovering||!!recoveryError||hasPending||checkoutOpen||checkoutSubmitting||!!selected||settingsOpen||appearanceOpen||alertsOpen||catalogBusy||layoutBusy||!!manage||!!adjustProduct||createOpen||!!pendingCatalog,
     adjustCartLine,
     clearCart,
     removeLine,
+    undoName,undoRemoved,
     openCheckout,
     name,
     width,
@@ -524,10 +528,10 @@ export function MainScreen() {
         >
           <View style={{ flex: 1, gap: 2 }}>
             {businessId.startsWith("demo-")?<Text style={{color:C.warning,fontSize:12,fontWeight:"900"}}>DEMO — sample data only</Text>:null}
-            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize:11,fontWeight:"700"}}>{business.profile.name}</Text>:null}
+            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize: 13,fontWeight:"700"}}>{business.profile.name}</Text>:null}
             <Text numberOfLines={1}
               style={{
-                fontSize: isCompact ? 14 : width > 700 ? 18 : 16,
+                fontSize: isCompact ? 16 : 20,
                 fontWeight: "900",
                 color: C.text,
               }}
@@ -566,7 +570,7 @@ export function MainScreen() {
             >
               <Text
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: "900",
                   color:
                     salesDelta === null
@@ -592,7 +596,7 @@ export function MainScreen() {
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 7,
-                minHeight:44,justifyContent:"center",
+                minHeight:TOUCH_TARGET,justifyContent:"center",
                 borderRadius: C.radiusControl,
                 backgroundColor: stockAlerts.length ? C.warningBg : C.bg,
                 borderWidth: 1,
@@ -601,7 +605,7 @@ export function MainScreen() {
             >
               <Text
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: "900",
                   color: stockAlerts.length ? C.warning : C.muted,
                 }}
@@ -612,8 +616,8 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
-              <Button label="Settings" compact secondary onPress={()=>setSettingsOpen(true)}/>
-              <Button label="Appearance" compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
+              <Button label="Settings" compact secondary disabled={recovering||!!recoveryError||hasPending||checkoutSubmitting||checkoutOpen||cart.length>0||!!selected} onPress={()=>setSettingsOpen(true)}/>
+              <Button label={isCompact?"Theme":"Appearance"} compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -628,7 +632,7 @@ export function MainScreen() {
                 style={{
                   paddingHorizontal: 10,
                   paddingVertical: 7,
-                  minHeight:44,
+                  minHeight:TOUCH_TARGET,
                   borderRadius: C.radiusControl,
                   backgroundColor: C.pale,
                   borderWidth: 1,
@@ -638,13 +642,13 @@ export function MainScreen() {
                   gap: 6,
                 }}
               >
-                <Text style={{ fontSize: 11, color: C.green }}>
+                <Text style={{ fontSize: 13, color: C.green }}>
                   {themeMode === "dark" ? "☀" : "☾"}
                 </Text>
                 <Text
-                  style={{ fontSize: 10, fontWeight: "900", color: C.green }}
+                  style={{ fontSize: 13, fontWeight: "900", color: C.green }}
                 >
-                  {themeMode === "dark" ? "Light Mode" : "Dark Mode"}
+                  {themeMode === "dark" ? (isCompact?"Light":"Light Mode") : (isCompact?"Dark":"Dark Mode")}
                 </Text>
               </Pressable>
             </View>
@@ -690,7 +694,7 @@ export function MainScreen() {
               <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
                 Inventory alerts · {stockAlerts.length}
               </Text>
-              <Pressable onPress={() => setAlertsOpen(false)} hitSlop={10}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close stock alerts" onPress={() => setAlertsOpen(false)} style={{width:TOUCH_TARGET,height:TOUCH_TARGET,alignItems:"center",justifyContent:"center",borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}>
                 <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
               </Pressable>
             </View>
@@ -723,7 +727,7 @@ export function MainScreen() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 10,
+                        fontSize: 13,
                         fontWeight: "900",
                         color: p.stock_qty <= 0 ? C.red : C.warning,
                       }}
@@ -748,7 +752,7 @@ export function MainScreen() {
       </Modal>
 
       <View style={{ flex: 1, flexDirection: isWide ? "row" : "column" }}>
-        {isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={setTab} wide/>:null}
+        {isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide/>:null}
 
         <View style={{ flex: 1, minWidth: 0 }}>
           {tab === "POS" && <PosScreen screenProps={screenProps} />}
@@ -763,7 +767,7 @@ export function MainScreen() {
         </View>
       </View>
 
-      {!isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={setTab} wide={false}/>:null}
+      {!isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide={false}/>:null}
 
       <Modal
         visible={!!selected}
@@ -817,16 +821,16 @@ export function MainScreen() {
                 >
                   {selected?.name}
                 </Text>
-                <Pressable onPress={() => setSelected(null)} hitSlop={10}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close selling dialog" onPress={() => setSelected(null)} style={{width:TOUCH_TARGET,height:TOUCH_TARGET,alignItems:"center",justifyContent:"center",borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}>
                   <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
                 </Pressable>
               </View>
-              <Text style={{ fontSize: 11, color: C.muted }}>
+              <Text style={{ fontSize: 13, color: C.muted }}>
                 Price per Kilo: {money(selected?.price_per_kg || 0)}/kg | Sack (
                 {selected?.sack_kg || 0}kg): {money(selected?.sack_price || 0)}
               </Text>
               <Text
-                style={{ fontSize: 11, fontWeight: "700", color: C.greenMid }}
+                style={{ fontSize: 13, fontWeight: "700", color: C.greenMid }}
               >
                 Available Stock:{" "}
                 {selected ? remaining(selected).toFixed(2) : "0"} kg
@@ -854,7 +858,7 @@ export function MainScreen() {
               </View>
               <View style={{ gap: 4 }}>
                 <Text
-                  style={{ fontSize: 11, fontWeight: "700", color: C.muted }}
+                  style={{ fontSize: 13, fontWeight: "700", color: C.muted }}
                 >
                   {mode === "KILO"
                     ? "Type Quantity Directly (kg):"
@@ -911,7 +915,7 @@ export function MainScreen() {
                     borderRadius: C.radiusControl,
                     backgroundColor: C.redBg,
                     color: C.red,
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: "800",
                     textAlign: "center",
                   }}
@@ -1055,7 +1059,7 @@ export function MainScreen() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Product name
                 </Text>
@@ -1063,7 +1067,7 @@ export function MainScreen() {
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Price per kilo (₱)
                 </Text>
@@ -1075,7 +1079,7 @@ export function MainScreen() {
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Price per sack (₱)
                 </Text>
@@ -1087,7 +1091,7 @@ export function MainScreen() {
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Stock quantity (kg)
                 </Text>
@@ -1238,7 +1242,7 @@ export function MainScreen() {
                 </View>
               ))}
             </View>
-            <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>
+            <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>
               {adjustMode === "SET"
                 ? "Set New Exact Stock Quantity (kg)"
                 : adjustMode === "ADD"
@@ -1292,7 +1296,7 @@ export function MainScreen() {
                 gap: 3,
               }}
             >
-              <Text style={{ fontSize: 10, color: C.muted, fontWeight: "700" }}>
+              <Text style={{ fontSize: 13, color: C.muted, fontWeight: "700" }}>
                 BEFORE → AFTER STOCK
               </Text>
               <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
@@ -1329,7 +1333,7 @@ export function MainScreen() {
       </Modal>
 
       <Modal
-        visible={checkoutOpen}
+        visible={checkoutOpen||recovering||!!recoveryError}
         transparent
         animationType="fade"
         onRequestClose={closeCheckout}
@@ -1361,7 +1365,7 @@ export function MainScreen() {
             showsVerticalScrollIndicator
           >
             <Text style={{ fontSize: 20, fontWeight: "900", color: C.text }}>
-              Checkout
+              {hasPending?"Recover checkout":"Checkout"}
             </Text>
             <View
               style={{
@@ -1373,7 +1377,7 @@ export function MainScreen() {
                 gap: 5,
               }}
             >
-              <Text style={{ fontSize: 10, fontWeight: "900", color: C.muted }}>
+              <Text style={{ fontSize: 13, fontWeight: "900", color: C.muted }}>
                 TOTAL AMOUNT
               </Text>
               <Text style={{ fontSize: 27, fontWeight: "900", color: C.text }}>
@@ -1388,14 +1392,14 @@ export function MainScreen() {
                 gap: 4,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "800", color: C.text }}>
+              <Text style={{ fontSize: 13, fontWeight: "800", color: C.text }}>
                 {new Set(cart.map((line) => line.product.id)).size} kinds ·{" "}
                 {cart
                   .reduce((sum, line) => sum + line.quantityKg, 0)
                   .toFixed(2)}{" "}
                 kg total stock deduction
               </Text>
-              <Text style={{ fontSize: 10, color: C.muted }}>
+              <Text style={{ fontSize: 13, color: C.muted }}>
                 Sack packaging:{" "}
                 {cart
                   .filter((line) => line.saleMode === "SACK")
@@ -1413,10 +1417,11 @@ export function MainScreen() {
                 kg packed
               </Text>
             </View>
+            {recovering?<Text style={{color:C.muted}}>Checking pending checkout…</Text>:null}{recoveryError?<><Text style={{color:C.red}}>{recoveryError}</Text><Button label="Retry recovery" onPress={retryRecovery}/></>:null}{hasPending?<Text style={{color:C.muted}}>Retry the original payment or cancel only if it was not saved.</Text>:null}
             <Text style={{ color: C.text }}>Amount tendered (₱)</Text>
             <Input
               value={tender}
-              onChangeText={setTender}
+              onChangeText={v=>{if(!hasPending&&!checkoutSubmitting&&!recovering&&!recoveryError)setTender(v);}}
               keyboardType="decimal-pad"
             />
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
@@ -1434,6 +1439,7 @@ export function MainScreen() {
                     <Button
                       label={v === total ? "Exact" : money(v)}
                       secondary
+                      disabled={hasPending||checkoutSubmitting||recovering||!!recoveryError}
                       onPress={() => setTender(v.toFixed(2))}
                     />
                   </View>
@@ -1445,17 +1451,18 @@ export function MainScreen() {
             <View style={{ flexDirection: "row", gap: 8 }}>
               <View style={{ flex: 1 }}>
                 <Button
-                  label="Cancel"
+                  label={hasPending?"Cancel unsaved order":"Cancel"}
                   secondary
-                  onPress={closeCheckout}
+                  disabled={checkoutSubmitting||recovering||!!recoveryError}
+                  onPress={hasPending?()=>void cancelPending():closeCheckout}
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <Button
                   label={
-                    checkoutSubmitting ? "Processing sale…" : "Complete sale"
+                    checkoutSubmitting ? "Processing sale…" : hasPending?"Retry checkout":"Complete sale"
                   }
-                  disabled={checkoutSubmitting}
+                  disabled={checkoutSubmitting||recovering||!!recoveryError}
                   onPress={submitCheckout}
                 />
               </View>
@@ -1468,7 +1475,7 @@ export function MainScreen() {
         onCreateCategory={async (name) => { const value = await createCategory(businessId,name); setCategories(await getCategories(businessId)); return value; }}
         onSave={async (product) => { await createProduct(businessId,product); setCreateOpen(false); try { await reload(); notify("Product created.","success"); } catch { notify("Product saved; refresh failed. Reopen the app.","warning"); } }}
       />
-      <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!cart.length&&!checkoutSubmitting&&!checkoutOpen&&!selected&&!manage&&!adjustProduct&&!catalogBusy&&!layoutBusy&&!appearanceBusy} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
+      <SettingsModal visible={settingsOpen} profile={business.profile} canRestore={!recovering&&!recoveryError&&!hasPending&&!cart.length&&!checkoutSubmitting&&!checkoutOpen&&!selected&&!manage&&!adjustProduct&&!catalogBusy&&!layoutBusy&&!appearanceBusy} onClose={()=>setSettingsOpen(false)} onProfileSaved={refreshProfile} onRestored={restart}/>
       <Modal visible={!!pendingCatalog} transparent animationType="fade" onRequestClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}>
         <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0009"}}><DialogBackdrop onClose={()=>{if(!catalogBusy)setPendingCatalog(null);}}/><ScrollView style={{width:"100%",maxWidth:650,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:10}}>
           <Text style={{fontSize:18,fontWeight:"900",color:C.text}}>Review bulk product import</Text>

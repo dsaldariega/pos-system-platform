@@ -1,7 +1,7 @@
 import {isPieceTemplate} from "../templates/types";
 import type {SQLiteDatabase} from "expo-sqlite";
 import type {RetailProductInput} from "../templates/retail-product";
-import {DEMO_DAYS} from "../templates/demo-history";
+import {DEMO_DAYS,demoCalendarDay,demoTimestamp} from "../templates/demo-history";
 /** Fresh sample setup only; caller owns the transaction. No real data is modified. */
 export async function insertDemoRetailHistory(db:SQLiteDatabase,businessId:string,products:readonly RetailProductInput[]){
  const profiles=await db.getAllAsync<{id:string;name:string;template_id:string}>("SELECT id,name,template_id FROM business_profiles");
@@ -9,12 +9,13 @@ export async function insertDemoRetailHistory(db:SQLiteDatabase,businessId:strin
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM universal_sales WHERE business_id=?",[businessId]))?.n)throw Error("Sample history already exists.");
  const rows=await db.getAllAsync<{id:number;sku:string;stock_units:number}>("SELECT id,sku,stock_units FROM universal_products WHERE business_id=?",[businessId]);
  const bySku=new Map(rows.map(p=>[p.sku,p]));if(!products.length||rows.length!==products.length||products.some(p=>!bySku.has(p.sku)))throw Error("Sample catalog mismatch.");
- const now=new Date(),start=new Date(now.getTime()-(DEMO_DAYS-1)*86400000);start.setHours(0,0,0,0);
- const stamp=(d:Date)=>d.toISOString().slice(0,19).replace("T"," ");
+ const now=new Date(),start=demoCalendarDay(now,DEMO_DAYS-1);
+ const stamp=demoTimestamp;
  await db.runAsync("UPDATE stock_movements SET created_at=? WHERE business_id=?",[stamp(start),businessId]);
+ await db.runAsync("UPDATE catalog_activity SET created_at=? WHERE business_id=? AND reference='Business setup'",[stamp(start),businessId]);
  let seed=20261224,id=0;const random=(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
  for(let day=DEMO_DAYS-1;day>=0;day--){
-  const date=new Date(now.getTime()-day*86400000),count=3+random(5);
+  const date=demoCalendarDay(now,day),count=3+random(5);
   for(let j=0;j<count;j++){
    date.setHours(8+j,random(60),0,0);if(date>now)continue;
    const time=stamp(date),invoice="DEMO-R-"+String(++id).padStart(6,"0"),requestId="sample-retail-"+id;

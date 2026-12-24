@@ -48,16 +48,16 @@ export function SalesHistoryTable({
   const rows = limit ? filtered.slice(0, limit) : filtered;
   return (
     <TablePanel
-      title="Sales History"
-      description="Review recorded transactions and find sales by invoice, item, or amount."
-      search={
+      title={limit?"Recent sales":"Sales History"}
+      description={limit?"Latest transactions. Open Reports to search the complete history.":"Review recorded transactions and find sales by invoice, item, or amount."}
+      search={limit?undefined:
         <Input
           value={search}
           onChangeText={setSearch}
           placeholder="Search sales…"
         />
       }
-      filters={
+      filters={limit?undefined:
         <FilterDropdown
           label="Period"
           value={
@@ -102,11 +102,11 @@ export function SalesHistoryTable({
           {
             key: "invoice",
             label: "INVOICE",
-            width: 145,
+            width: 170,
             render: (s) => (
               <Text
                 numberOfLines={1}
-                style={{ fontSize: 10, fontWeight: "800", color: C.text }}
+                style={{ fontSize: 14, fontWeight: "800", color: C.text }}
               >
                 {s.invoice_no}
               </Text>
@@ -115,9 +115,9 @@ export function SalesHistoryTable({
           {
             key: "date",
             label: "DATE",
-            width: 100,
+            width: 116,
             render: (s) => (
-              <Text style={{ fontSize: 10, color: C.text }}>
+              <Text style={{ fontSize: 14, color: C.text }}>
                 {reportDate(String(s.created_at || "")) || "—"}
               </Text>
             ),
@@ -125,9 +125,9 @@ export function SalesHistoryTable({
           {
             key: "time",
             label: "TIME",
-            width: 76,
+            width: 88,
             render: (s) => (
-              <Text style={{ fontSize: 10, color: C.muted }}>
+              <Text style={{ fontSize: 14, color: C.muted }}>
                 {reportTimestamp(String(s.created_at || "")) || "—"}
               </Text>
             ),
@@ -135,9 +135,9 @@ export function SalesHistoryTable({
           {
             key: "items",
             label: "ITEMS",
-            width: 205,
+            width: 220,
             render: (s) => (
-              <Text numberOfLines={1} style={{ fontSize: 10, color: C.text }}>
+              <Text numberOfLines={2} style={{ fontSize: 14, color: C.text }}>
                 {s.items_summary || (s.item_count || 0) + " items"}
               </Text>
             ),
@@ -145,9 +145,9 @@ export function SalesHistoryTable({
           {
             key: "total",
             label: "TOTAL",
-            width: 94,
+            width: 125,
             render: (s) => (
-              <Text style={{ fontSize: 10, fontWeight: "900", color: C.text }}>
+              <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
                 {money(s.total_amount)}
               </Text>
             ),

@@ -1,3 +1,6 @@
+import {assertNoPending} from "./recovery-core";
+import {assertLegacyLineQuote} from "../features/pos/legacy-line-validation";
+import {assertLegacyEngine,readLegacyPending,prepareLegacyPending,resolveLegacyPending,type LegacyPending} from "./legacy-checkout-recovery";
 import { parseCsv } from "@/utils/csv";
 import { getDb } from "./database";
 import { assertActiveBusiness } from "./business-scope";
@@ -25,12 +28,14 @@ export async function getAudits(businessId: string) {
     [businessId],
   );
 }
-export async function getSales(businessId: string) {
+export async function getSales(businessId: string,limit?:number) {
+  if(limit!==undefined&&(!Number.isSafeInteger(limit)||limit<1||limit>30))throw Error("Invalid sales preview limit.");
   const d = await getDb();
-  await assertActiveBusiness(d, businessId);
+  await assertActiveBusiness(d,businessId);
+  const source=limit===undefined?"SELECT * FROM sales WHERE business_id=?":"SELECT * FROM sales WHERE business_id=? ORDER BY created_at DESC,id DESC LIMIT ?";
   return d.getAllAsync<Sale>(
-    "SELECT s.*,COUNT(i.id) item_count,GROUP_CONCAT(i.product_name, ', ') items_summary FROM sales s LEFT JOIN sale_items i ON i.sale_id=s.id AND i.business_id=s.business_id WHERE s.business_id=? GROUP BY s.id ORDER BY s.created_at DESC",
-    [businessId],
+    "SELECT s.*,COUNT(i.id) item_count,GROUP_CONCAT(i.product_name, ', ') items_summary FROM ("+source+") s LEFT JOIN sale_items i ON i.sale_id=s.id AND i.business_id=s.business_id GROUP BY s.id ORDER BY s.created_at DESC,s.id DESC",
+    limit===undefined?[businessId]:[businessId,limit],
   );
 }
 
@@ -51,6 +56,7 @@ export async function saveProduct(businessId: string, p: Product) {
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const old = await d.getFirstAsync<Product>(
       "SELECT * FROM products WHERE id=? AND business_id=?",
       [p.id, businessId],
@@ -131,10 +137,15 @@ export async function saveProduct(businessId: string, p: Product) {
   }));
 }
 
-export async function completeSale(businessId: string, lines: CartLine[], tender: number) {
+export const loadLegacyPending=(id:string)=>serializeWrite(async()=>readLegacyPending(await getDb(),id));
+export const prepareLegacyCheckout=(id:string,p:LegacyPending)=>serializeWrite(async()=>prepareLegacyPending(await getDb(),id,p));
+export const resolveLegacyCheckout=(id:string,requestId:string,cancel=false)=>serializeWrite(async()=>resolveLegacyPending(await getDb(),id,requestId,cancel));
+export const newLegacyRequestId=()=>serializeWrite(async()=>{const d=await getDb();const row=await d.getFirstAsync<{id:string}>("SELECT lower(hex(randomblob(16))) id");if(!row)throw Error("Cannot create request.");return row.id;});
+export async function completeSale(businessId: string, lines: CartLine[], tender: number, requestId?:string) {
   if (!lines.length) throw Error("Order is empty.");
-  const total = lines.reduce((a,l)=>a+Math.round(l.lineTotal*100),0)/100;
-  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(tender))
+  const totalCents = lines.reduce((a,l)=>a+Math.round(l.lineTotal*100),0);
+  const total=totalCents/100;
+  if (!Number.isSafeInteger(totalCents) || total <= 0 || !Number.isFinite(tender) || !Number.isSafeInteger(Math.round(tender*100)))
     throw Error("Order total and tender must be valid amounts.");
   const amountTendered = Number(tender.toFixed(2));
   if (amountTendered < total)
@@ -143,41 +154,20 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
   await assertActiveBusiness(d, businessId);
   let invoice = "";
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertLegacyEngine(d,businessId);
+    const pending=await readLegacyPending(d,businessId);
+    if(requestId){
+      const payload=JSON.stringify({requestId,lines,tender});
+      const saved=await d.getFirstAsync<{invoice:string;request_json:string}>("SELECT invoice,request_json FROM legacy_checkout_receipts WHERE business_id=? AND request_id=?",[businessId,requestId]);
+      if(saved){if(saved.request_json!==payload)throw Error("Checkout request changed.");invoice=saved.invoice;return;}
+      if(!pending||JSON.stringify(pending)!==payload)throw Error("Checkout must be prepared first.");
+    }else if(pending)throw Error("Resolve the existing checkout first.");
     let stamp=Date.now();
     while(await d.getFirstAsync("SELECT id FROM sales WHERE invoice_no=?",["AV-"+stamp]))stamp++;
     invoice="AV-"+stamp;
     const requestedByProduct = new Map<number, number>();
     for (const l of lines) {
-      if (
-        !Number.isFinite(l.quantityKg) ||
-        l.quantityKg <= 0 ||
-        !Number.isFinite(l.unitPrice) ||
-        l.unitPrice <= 0 ||
-        !Number.isFinite(l.lineTotal) ||
-        l.lineTotal <= 0 ||
-        !["KILO", "SACK", "PESO"].includes(l.saleMode)
-      )
-        throw Error("Invalid sale line for " + l.product.name);
-      if (
-        l.saleMode === "KILO" &&
-        Math.abs(l.quantityKg * l.unitPrice - l.lineTotal) > 0.02
-      )
-        throw Error("Invalid kilo sale total for " + l.product.name);
-      if (
-        l.saleMode === "PESO" &&
-        Math.abs(l.quantityKg * l.unitPrice - l.lineTotal) >
-          Math.max(0.02, l.product.price_per_kg * 0.0005 + 0.01)
-      )
-        throw Error("Invalid peso sale total for " + l.product.name);
-      if (
-        l.saleMode === "SACK" &&
-        (!Number.isFinite(l.product.sack_kg) ||
-          l.product.sack_kg <= 0 ||
-          Math.abs(
-            (l.quantityKg / l.product.sack_kg) * l.unitPrice - l.lineTotal,
-          ) > 0.02)
-      )
-        throw Error("Invalid sack sale total for " + l.product.name);
+      assertLegacyLineQuote(l);
       requestedByProduct.set(
         l.product.id,
         (requestedByProduct.get(l.product.id) || 0) + l.quantityKg,
@@ -238,6 +228,7 @@ export async function completeSale(businessId: string, lines: CartLine[], tender
         ],
       );
     }
+    if(requestId)await d.runAsync("INSERT INTO legacy_checkout_receipts(business_id,request_id,invoice,request_json) VALUES(?,?,?,?)",[businessId,requestId,invoice,JSON.stringify({requestId,lines,tender})]);
   }));
   return invoice;
 }
@@ -322,6 +313,7 @@ export async function importInventoryCsv(businessId: string, text: string) {
   let updated = 0,
     skipped = 0;
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     for (const [rowIndex, r] of rows.slice(1).entries()) {
       const sku = skuI >= 0 ? r[skuI]?.trim() : "";
       const name = nameI >= 0 ? r[nameI]?.trim() : "";
@@ -532,6 +524,7 @@ export async function adjustStock(
   await assertActiveBusiness(d, businessId);
   let resultingStock = 0;
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const p = await d.getFirstAsync<Product>(
       "SELECT * FROM products WHERE id=? AND business_id=?",
       [productId, businessId],
@@ -582,6 +575,7 @@ export async function createCategory(businessId: string, name: string): Promise<
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const existing = await d.getFirstAsync<{name: string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId,value]);
     if (existing) throw Error("Category already exists.");
     await d.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)", [businessId,value]);
@@ -596,6 +590,7 @@ export async function createProduct(businessId: string, product: NewProduct): Pr
   await assertActiveBusiness(d, businessId);
   let id = 0;
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const category = await d.getFirstAsync<{name:string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId,product.category.trim()]);
     if (!category) throw Error("Select an existing category.");
     const duplicate = await d.getFirstAsync<{id:number}>("SELECT id FROM products WHERE business_id=? AND (sku=? COLLATE NOCASE OR name=? COLLATE NOCASE)", [businessId,product.sku.trim(),product.name.trim()]);

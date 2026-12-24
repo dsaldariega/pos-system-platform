@@ -12,6 +12,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { useTheme } from "@/context/theme";
+import {TOUCH_TARGET,UI_TYPE} from "../theme/ui-metrics";
 
 export function Button({
   label,
@@ -20,6 +21,7 @@ export function Button({
   disabled = false,
   compact = false,
   tone = "default",
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
@@ -27,6 +29,7 @@ export function Button({
   disabled?: boolean;
   compact?: boolean;
   tone?: "default" | "import" | "export";
+  accessibilityLabel?: string;
 }) {
   const { colors: C } = useTheme();
   const actionBg =
@@ -48,13 +51,15 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel??label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: compact ? 44 : 48,
-        paddingHorizontal: compact ? 13 : 18,
-        paddingVertical: compact ? 8 : 13,
+        minHeight: TOUCH_TARGET,
+        minWidth: TOUCH_TARGET,
+        paddingHorizontal: compact ? 10 : 16,
+        paddingVertical: compact ? 7 : 10,
         borderRadius: C.radiusControl,
         backgroundColor: actionBg,
         borderWidth: secondary || tone !== "default" ? 1 : 0,
@@ -67,7 +72,7 @@ export function Button({
     >
       <Text
         style={{
-          fontSize: compact ? 12 : 14,
+          fontSize: compact ? UI_TYPE.body : UI_TYPE.emphasis,
           fontWeight: "900",
           color: actionText,
         }}
@@ -113,7 +118,7 @@ export function Input({
         borderColor: C.border,
         backgroundColor: C.surfaceAlt,
         color: C.text,
-        fontSize: 15,
+        fontSize: UI_TYPE.emphasis,
       }}
     />
   );
@@ -135,23 +140,23 @@ export function FilterDropdown({
   const [anchor,setAnchor]=useState({x:0,y:0,width:0,height:0});
   const trigger=useRef<View>(null);
   const {width,height}=useWindowDimensions();
-  const menuWidth=Math.min(Math.max(anchor.width,180),width-16);
-  const menuHeight=Math.min(Math.max(options.length*44+8,52),260,Math.max(52,height-24));
+  const menuWidth=Math.min(Math.max(anchor.width,200),width-16);
+  const menuHeight=Math.min(Math.max(options.length*TOUCH_TARGET+8,52),260,Math.max(52,height-24));
   const below=height-anchor.y-anchor.height-8,above=anchor.y-8;
   const top=below>=menuHeight||below>=above?Math.min(anchor.y+anchor.height+4,height-menuHeight-8):Math.max(8,anchor.y-menuHeight-4);
   const left=Math.max(8,Math.min(anchor.x,width-menuWidth-8));
   useEffect(()=>{setOpen(false);},[width,height]);
   function show(){trigger.current?.measureInWindow((x,y,w,h)=>{if(w>0&&h>0){setAnchor({x,y,width:w,height:h});setOpen(true);}});}
   return <View ref={trigger} collapsable={false}>
-    <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={show} style={({pressed})=>({minHeight:44,minWidth:116,maxWidth:200,paddingHorizontal:12,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:10,opacity:pressed?0.8:1})}>
-      <Text numberOfLines={1} style={{flex:1,fontSize:12,fontWeight:"800",color:C.text}}>{label}: {options.find(o=>o.value===value)?.label??value}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label+": "+(options.find(o=>o.value===value)?.label??value)} accessibilityState={{expanded:open}} onPress={show} style={({pressed})=>({minHeight:TOUCH_TARGET,minWidth:116,maxWidth:220,paddingHorizontal:12,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:10,opacity:pressed?0.8:1})}>
+      <Text numberOfLines={1} style={{flex:1,fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{label}: {options.find(o=>o.value===value)?.label??value}</Text>
       <View style={{width:14,height:14,alignItems:"center",justifyContent:"center"}}><View style={{width:8,height:8,borderRightWidth:2,borderBottomWidth:2,borderColor:C.muted,transform:[{rotate:open?"225deg":"45deg"},{translateY:-1}]}}/></View>
     </Pressable>
     <Modal visible={open} transparent animationType="none" onRequestClose={()=>setOpen(false)}>
       <View style={{flex:1}}>
         <Pressable accessibilityLabel="Dismiss menu" onPress={()=>setOpen(false)} style={StyleSheet.absoluteFill}/>
         <View style={{position:"absolute",left,top,width:menuWidth,maxHeight:menuHeight,padding:4,borderRadius:C.radiusControl,borderWidth:1,borderColor:C.border,backgroundColor:C.white,elevation:8,shadowColor:"#000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
-          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:o.value===value}} onPress={()=>{setOpen(false);onSelect(o.value);}} style={({pressed})=>({minHeight:44,paddingHorizontal:10,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontWeight:o.value===value?"800":"500"}}>{o.label}</Text>{o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:o.value===value}} onPress={()=>{setOpen(false);onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"500"}}>{o.label}</Text>{o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
         </View>
       </View>
     </Modal>
@@ -177,7 +182,7 @@ export function ScreenHeader({
         {title}
       </Text>
       {description ? (
-        <Text style={{ fontSize: 12, color: C.muted }}>{description}</Text>
+        <Text style={{ fontSize: UI_TYPE.body, color: C.muted }}>{description}</Text>
       ) : null}
     </View>
   );
@@ -195,11 +200,11 @@ export function SummaryCard({
     <View
       style={[
         {
-          minHeight: 126,
+          minHeight: 108,
           width: "100%",
           flex: 1,
           alignSelf: "stretch",
-          padding: 13,
+          padding: 12,
           borderRadius: C.radiusCard,
           borderWidth: 1,
           borderColor: C.border,
@@ -280,11 +285,11 @@ export function TablePanel({
       ]}
     >
       <View style={{ gap: 3 }}>
-        <Text style={{ fontSize: 15, fontWeight: "900", color: C.text }}>
+        <Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>
           {title}
         </Text>
         {description ? (
-          <Text style={{ fontSize: 12, color: C.muted }}>{description}</Text>
+          <Text style={{ fontSize: UI_TYPE.body, color: C.muted }}>{description}</Text>
         ) : null}
       </View>
       {search || filters || actions ? (
@@ -390,7 +395,7 @@ export function ToastNotification({
         ],
       }}
     >
-      <Text style={{ fontSize: 13, fontWeight: "800", color: fg }}>
+      <Text style={{ fontSize: UI_TYPE.body, fontWeight: "800", color: fg }}>
         {message}
       </Text>
     </Animated.View>

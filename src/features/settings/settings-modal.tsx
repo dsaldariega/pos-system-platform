@@ -1,3 +1,4 @@
+import {CheckoutFeedbackSettings} from "./checkout-feedback-settings";
 import {getOperationalTemplate} from "../../templates/registry";
 import {DialogBackdrop} from "@/components/ui";
 import {APP_VERSION,RELEASE_STATUS,RELEASE_NOTES} from "../../platform/release";
@@ -62,6 +63,8 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <View style={{flexDirection:"row",alignItems:"center",gap:8}}>{logo?<Image source={{uri:logo}} style={{width:48,height:48}} resizeMode="contain"/>:null}<Button label="Choose logo" secondary disabled={busy} onPress={()=>void run(chooseLogo)}/><Button label="Remove logo" secondary disabled={busy||!logo} onPress={()=>setLogo(null)}/></View>
  <Button label="Save business details" disabled={busy||!name.trim()} onPress={()=>void run(async()=>{await updateBusinessProfile(profile.id,{name,address:address.trim()||null,contact:contact.trim()||null,logoUri:logo});await onProfileSaved();setMessage("Business details saved.");})}/>
  <View style={{height:1,backgroundColor:C.border}}/>
+ {visible?<CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>:null}
+ <View style={{height:1,backgroundColor:C.border}}/>
  <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
  <Text style={{color:C.muted}}>Export a complete JSON backup with products, sales, activity, settings and images. Save it locally or choose a cloud storage app from your device's share sheet. Direct cloud synchronization is not connected.</Text>
  <Button label="Export / share backup" disabled={busy} onPress={()=>void run(async()=>{const b=await exportBackup();const uri=await saveFile(b);if(await Sharing.isAvailableAsync())await Sharing.shareAsync(uri,{mimeType:"application/json"});setMessage("Backup saved: "+uri+(b.omittedImages?.length?" · "+b.omittedImages.length+" unreadable image reference(s) omitted; business records retained.":""));})}/>
@@ -71,14 +74,14 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  {!canRestore?<Text style={{color:C.warning}}>Clear the current order before restoring.</Text>:null}
  {backup?<View style={{padding:12,gap:8,borderWidth:1,borderColor:C.warning,borderRadius:C.radiusCard}}>
  <Text style={{color:C.text,fontWeight:"800"}}>{String(backup.tables.business_profiles[0].name)} · {backup.createdAt}</Text>
- <Text style={{color:C.muted}}>{(backup.universal?.universal_products.length??backup.tables.products.length)} products · {backup.tables.sales.length+(backup.universal?.universal_sales.length??0)} sales · {backup.tables.audit_logs.length+(backup.universal?.stock_movements.length??0)} activity records</Text>
+ <Text style={{color:C.muted}}>{(backup.universal?.universal_products.length??backup.tables.products.length)} products · {backup.tables.sales.length+(backup.universal?.universal_sales.length??0)} sales · {backup.tables.audit_logs.length+(backup.universal?.stock_movements.length??0)+(backup.catalogActivity?.length??0)} activity records</Text>
  <Text style={{color:C.warning}}>This replaces the current business records. A local recovery copy is created first. Type RESTORE to confirm.</Text>
  <Input value={confirm} onChangeText={setConfirm} placeholder="RESTORE"/>
  <Button label="Restore backup" disabled={busy||!canRestore||confirm!=="RESTORE"} onPress={()=>void run(restore)}/>
  <Button label="Cancel restore" secondary disabled={busy} onPress={()=>setBackup(null)}/>
  </View>:null}
  <View style={{height:1,backgroundColor:C.border}}/><Text style={{color:C.red,fontWeight:"800"}}>Reset POS</Text><Text style={{color:C.muted}}>Delete this business and all its operational records, then return to setup. A recovery backup is required first. Export a copy outside the app before resetting.</Text><Button label="Reset POS…" secondary disabled={busy||!canRestore} onPress={()=>setResetOpen(true)}/>{resetOpen?<View style={{gap:8,borderWidth:1,borderColor:C.red,borderRadius:C.radiusCard,padding:12}}><Text style={{color:C.red}}>Type RESET POS to permanently remove the current business.</Text><Input value={resetConfirm} onChangeText={setResetConfirm} placeholder="RESET POS"/><Button label="Delete business and reset" disabled={busy||!canRestore||resetConfirm!=="RESET POS"} onPress={()=>void run(async()=>{await resetBusiness(profile.id,resetConfirm,allowMissingImages);onRestored();})}/><Button label="Cancel reset" secondary disabled={busy} onPress={()=>setResetOpen(false)}/></View>:null}
- <View style={{height:1,backgroundColor:C.border}}/><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>About UniPOS</Text><Text style={{color:C.muted}}>Version {APP_VERSION} · {RELEASE_STATUS}</Text><Button secondary label={showChanges?"Hide changelog":"What’s new / Changelog"} onPress={()=>setShowChanges(v=>!v)}/>{showChanges?<View style={{gap:8,padding:12,borderWidth:1,borderColor:C.border,borderRadius:C.radiusCard}}><Text style={{color:C.text,fontWeight:"800"}}>Version {APP_VERSION}</Text>{RELEASE_NOTES.map(note=><Text key={note} style={{color:C.text,fontSize:13}}>• {note}</Text>)}</View>:null}
+ <View style={{height:1,backgroundColor:C.border}}/><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>About UniPOS</Text><Text style={{color:C.muted}}>Version {APP_VERSION} · {RELEASE_STATUS}</Text><Button secondary label={showChanges?"Hide changelog":"What’s new / Changelog"} onPress={()=>setShowChanges(v=>!v)}/>{showChanges?<View style={{gap:8,padding:12,borderWidth:1,borderColor:C.border,borderRadius:C.radiusCard}}><Text style={{color:C.text,fontWeight:"800"}}>Version {APP_VERSION}</Text>{RELEASE_NOTES.map(note=><Text key={note} style={{color:C.text,fontSize:14}}>• {note}</Text>)}</View>:null}
  {message?<Text accessibilityLiveRegion="polite" style={{color:C.text}}>{message}</Text>:null}
  <Button label={busy?"Working…":"Close"} secondary disabled={busy} onPress={close}/>
  </ScrollView></View></Modal>;

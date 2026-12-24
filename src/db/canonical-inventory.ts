@@ -1,3 +1,4 @@
+import {catalogSnapshot,recordCatalogChange} from "./catalog-activity";
 import {isPieceTemplate} from "../templates/types";
 import {assertAgriVetOptions} from "../templates/agrivet-options";
 import {validDateKey} from "../features/pos/report-period";
@@ -50,6 +51,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
  }
  return {
   importAgriVet(businessId:string,input:readonly CatalogDraft[],mode:"add"|"update"){
+   if(mode!=="add"&&mode!=="update")throw Error("Invalid CSV import mode.");
    const rows=input.map(p=>({...p,options:p.options.map(o=>({...o}))}));
    if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();
@@ -63,21 +65,25 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
      if(mode==="update"&&(!old||old.archived||old.stock_unit!=="gram"))throw Error("Active SKU not found: "+p.sku);
      const cat=await category(businessId,p.category);
      if(old){
+      const before=await catalogSnapshot(db,businessId,old.id);
       await db.runAsync("UPDATE universal_products SET name=?,category=?,subcategory=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.name.trim(),cat,p.subcategory.trim(),p.lowStock,p.allowValueSale?1:0,p.batchNumber??null,p.expiryDate??null,businessId,old.id]);
       await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,old.id]);await options(businessId,old.id,p.options);
       const delta=p.openingStock-old.stock_units;if(delta)await movement(businessId,old,"adjustment",delta,"CSV stock count");
+      await recordCatalogChange(db,businessId,old.id,before,"CSV update");
      }else{
       if(!Number.isSafeInteger(next)||next<=0)throw Error("Product ID exhausted.");
       const id=next++;
       await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,'gram',0,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.lowStock,p.allowValueSale?1:0,p.batchNumber??null,p.expiryDate??null]);
       await options(businessId,id,p.options);
       if(p.openingStock)await movement(businessId,{id,stock_unit:"gram",stock_units:0,archived:0},"opening",p.openingStock,"CSV opening stock");
+      await recordCatalogChange(db,businessId,id,null,"CSV add");
      }
     }
     return rows.length;
    });
   },
   importRetail(businessId:string,input:readonly RetailProductInput[],mode:"add"|"update"){
+   if(mode!=="add"&&mode!=="update")throw Error("Invalid CSV import mode.");
    const rows=input.map(p=>({...p}));if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();
    for(const p of rows){validateRetailProduct(p);buildRetailOptions(p.unitPriceCentavos,[]);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
@@ -90,16 +96,19 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
      if(mode==="update"&&(!old||old.archived||old.stock_unit!=="piece"))throw Error("Active SKU not found: "+p.sku);
      const cat=await category(businessId,p.category);
      if(old){
+      const before=await catalogSnapshot(db,businessId,old.id);
       await db.runAsync("UPDATE universal_products SET name=?,category=?,subcategory=?,low_stock_units=? WHERE business_id=? AND id=?",[p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces,businessId,old.id]);
       if(!(await db.getFirstAsync("SELECT id FROM selling_options WHERE business_id=? AND product_id=? AND id='piece' AND stock_per_option=1 AND stock_unit='piece' AND quantity_scale=1",[businessId,old.id])))throw Error("Missing piece option: "+p.sku);
       await db.runAsync("UPDATE selling_options SET price_centavos=? WHERE business_id=? AND product_id=? AND id='piece'",[p.unitPriceCentavos,businessId,old.id]);
       const delta=p.stockPieces-old.stock_units;if(delta)await movement(businessId,old,"adjustment",delta,"CSV stock count");
+      await recordCatalogChange(db,businessId,old.id,before,"CSV update");
      }else{
       if(!Number.isSafeInteger(next)||next<=0)throw Error("Product ID exhausted.");
       const id=next++;
       await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,stock_unit,stock_units,low_stock_units) VALUES(?,?,?,?,?,?,'piece',0,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces]);
       await options(businessId,id,buildRetailOptions(p.unitPriceCentavos,[]));
       if(p.stockPieces)await movement(businessId,{id,stock_unit:"piece",stock_units:0,archived:0},"opening",p.stockPieces,"CSV opening stock");
+      await recordCatalogChange(db,businessId,id,null,"CSV add");
      }
     }
     return rows.length;
@@ -119,6 +128,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
     await options(businessId,id,p.options);
     if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
+    await recordCatalogChange(db,businessId,id,null,"Manual creation");
     return id;
    });
   },
@@ -126,6 +136,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
+    const before=await catalogSnapshot(db,businessId,id);
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(profile&&isPieceTemplate(profile.template_id)){assertAvailableStockUnit(profile.template_id,p.stockUnit);assertPieceTemplateOptions(profile.template_id,p.options);}
     if(profile?.template_id==="agrivet"){assertAvailableStockUnit("agrivet",p.stockUnit);assertAgriVetOptions(p.options,p.allowValueSale);}
@@ -134,13 +145,14 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const cat=await category(businessId,p.category);
     await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,p.batchNumber===undefined?old.batch_number??null:p.batchNumber?.trim()||null,p.expiryDate===undefined?old.expiry_date??null:p.expiryDate,businessId,id]);
     await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);await options(businessId,id,p.options);
+    await recordCatalogChange(db,businessId,id,before,"Manual edit");
    });
   },
   adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string){
    return transaction(businessId,async()=>{if(!["restock","adjustment","damage"].includes(kind))throw Error("Invalid adjustment type.");return movement(businessId,await getProduct(businessId,id),kind,delta,reference);});
   },
   archive(businessId:string,id:number){
-   return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(p.stock_units!==0)throw Error("Reconcile remaining stock before archiving.");await db.runAsync("UPDATE universal_products SET archived=1 WHERE business_id=? AND id=?",[businessId,id]);});
+   return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(p.stock_units!==0)throw Error("Reconcile remaining stock before archiving.");const before=await catalogSnapshot(db,businessId,id);await db.runAsync("UPDATE universal_products SET archived=1 WHERE business_id=? AND id=?",[businessId,id]);await recordCatalogChange(db,businessId,id,before,"Manual archive");});
   }
  };
 }

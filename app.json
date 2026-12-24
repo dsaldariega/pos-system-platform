@@ -11,7 +11,8 @@
       "bundleIdentifier": "com.dsaldariega.agrivetpos"
     },
     "android": {
-      "package": "com.dsaldariega.agrivetpos"
+      "package": "com.dsaldariega.agrivetpos",
+      "permissions": ["android.permission.VIBRATE"]
     },
     "plugins": [
       "expo-router",
@@ -22,8 +23,15 @@
           "photosPermission": "Allow UniPOS to select product photos."
         }
       ],
-      "expo-sharing",
-      "expo-splash-screen"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ]
   }
 }

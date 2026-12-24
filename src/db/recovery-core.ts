@@ -1,3 +1,4 @@
+import {CATALOG_ACTIVITY_COLUMNS} from "./catalog-activity";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {BACKUP_TABLES,type Backup,type Row,type TableName,validateBackup} from "./backup-format";
 import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables} from "./universal-backup";
@@ -18,11 +19,18 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  const tables={} as Backup["tables"],universal=emptyUniversalTables();
  for(const table of names)tables[table]=await db.getAllAsync<Row>("SELECT "+BACKUP_TABLES[table].join(",")+" FROM "+table);
  for(const table of universalNames)universal[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table);
+ const catalogActivity=await db.getAllAsync<Row>("SELECT "+CATALOG_ACTIVITY_COLUMNS.join(",")+" FROM catalog_activity");
+ if(engine==="legacy"&&catalogActivity.length)throw Error("Unexpected catalog activity in legacy backup.");
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?8:hasCanonical?4:2,...(engine==="universal"?{operationalEngine:"universal"}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?13:hasCanonical?4:2,...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
+ // Device-local shortcuts must not point at a restored or replaced catalog.
+ await db.runAsync("DELETE FROM pos_favorites WHERE business_id=?",[id]);
+ await db.runAsync("DELETE FROM checkout_feedback WHERE business_id=?",[id]);
+ await db.runAsync("DELETE FROM catalog_activity WHERE business_id=?",[id]);
+ await db.runAsync("DELETE FROM legacy_checkout_receipts WHERE business_id=?",[id]);
  await deleteUniversalTables(db,id);
  for(const table of operational)await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[id]);
 }
@@ -31,7 +39,7 @@ async function integrity(db:CheckoutDatabase){
  if(checks.length!==1||checks[0].integrity_check!=="ok")throw Error("Recovery integrity validation failed.");
  if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");
 }
-export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8?"universal":"legacy";}
+export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13?"universal":"legacy";}
 export function assertRestoreIdentity(b:Backup,current:Row[],businessId:string|null){
  const p=b.tables.business_profiles[0],engine=backupEngine(b);
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
@@ -50,7 +58,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  for(const uri of Object.keys(b.images))image(uri);
  if(businessId===null){
   if(current.length)throw Error("Fresh restore requires an unconfigured business.");
-  for(const table of [...names,...universalNames])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
+  for(const table of [...names,...universalNames,"catalog_activity"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
   await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,created_at) VALUES(?,?,?,?,?,?,?,?)",[target,p.name,image(p.logo_uri),p.address,p.contact,p.template_id,p.currency,p.created_at]);
   await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[target,s.template_version,s.layout_id,s.appearance_json]);
  }else{
@@ -66,11 +74,13 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
   for(const row of b.tables[table])await db.runAsync("INSERT INTO "+table+"("+cols.join(",")+") VALUES("+cols.map(()=>"?").join(",")+")",cols.map(c=>c==="image_uri"?image(row[c]):row[c]));
  }
  if(engine==="universal"&&b.universal)await insertUniversalTables(db,target,{...b.universal,universal_products:b.universal.universal_products.map(row=>({...row,image_uri:image(row.image_uri)}))});
+ for(const row of b.catalogActivity??[])await db.runAsync("INSERT INTO catalog_activity("+CATALOG_ACTIVITY_COLUMNS.join(",")+") VALUES("+CATALOG_ACTIVITY_COLUMNS.map(()=>"?").join(",")+")",CATALOG_ACTIVITY_COLUMNS.map(c=>row[c]));
  await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
  await integrity(db);
  // Verify row counts before committing; both legacy history and canonical records must survive.
  for(const table of names){const where=table==="business_profiles"?"id":"business_id";const n=(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE "+where+"=?",[target]))?.n;if(n!==b.tables[table].length)throw Error("Recovery row count mismatch: "+table);}
  for(const table of universalNames){const n=(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[target]))?.n;if(n!==(b.universal?.[table].length??0))throw Error("Recovery row count mismatch: "+table);}
+ if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM catalog_activity WHERE business_id=?",[target]))?.n!==(b.catalogActivity?.length??0))throw Error("Recovery catalog activity row count mismatch.");
  if(engine==="universal")await readUniversalTables(db,target);
 }
 export async function deleteBusinessRecords(db:CheckoutDatabase,id:string){

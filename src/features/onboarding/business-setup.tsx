@@ -85,7 +85,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   return <SafeAreaView style={{flex:1,backgroundColor:C.bg}}>
     <View style={{paddingHorizontal:16,paddingTop:compact?10:16,paddingBottom:12,gap:8}}>
       <Text style={{fontSize:22,fontWeight:"900",color:C.text}}>UniPOS System Platform</Text>
-      <Text style={{color:C.muted,fontSize:12}}>{steps[step]} · {step+1} of {steps.length}</Text>
+      <Text style={{color:C.muted,fontSize:14}}>{steps[step]} · {step+1} of {steps.length}</Text>
       <View style={{flexDirection:"row",gap:5}}>{steps.map((label,i)=><View key={label} style={{flex:1,height:5,borderRadius:4,backgroundColor:i<=step?C.greenMid:C.border}}/>)}</View>
     </View>
     <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingTop:8,paddingBottom:bottomSpace,gap:16}}>
@@ -108,9 +108,9 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
             {heading("Business template")}
             {TEMPLATE_REGISTRY.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(isAvailableTemplate(t.id)){setTemplate(t.id);setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?"Available":"Coming soon"}</Text>
-              <Text style={{color:C.muted,fontSize:12}}>{t.description}</Text>
+              <Text style={{color:C.muted,fontSize:14}}>{t.description}</Text>
             </Pressable>)}
-            <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{paddingVertical:10}}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{minHeight:48,paddingVertical:12,paddingHorizontal:10,justifyContent:"center",borderWidth:1,borderColor:confirmed?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:confirmed?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text}}>{confirmed?"☑":"☐"} I understand that changing the template requires setting up a different business.</Text>
             </Pressable>
           </View>:null}

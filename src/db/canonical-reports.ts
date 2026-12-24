@@ -31,13 +31,16 @@ export async function readCanonicalReports(db:CheckoutDatabase,businessId:string
  const legacyActivity=await db.getAllAsync<{id:number;timestamp:string;action_type:string;product_name:string;reference_no:string|null;old_value:string|null;new_value:string|null;delta_display:string|null;details:string}>("SELECT id,timestamp,action_type,product_name,reference_no,old_value,new_value,delta_display,details FROM audit_logs WHERE business_id=?",[businessId]);
  const display=(n:number,unit:StockUnit)=>(unit==="gram"?n/1000+" kg":n+" pcs");
  const activity:ReportActivity[]=[...legacyActivity.map(m=>({key:"legacy:"+m.id,created_at:m.timestamp??"",name:m.product_name,kind:m.action_type,change:m.delta_display??"",balance:m.new_value??"",reference:m.reference_no??"",details:[m.old_value?"Before: "+m.old_value:"",m.details].filter(Boolean).join(" · "),source:"legacy" as const})),...movements.map(m=>({key:"universal:"+m.id,created_at:m.created_at,name:m.name,kind:m.kind,change:(m.delta>0?"+":"")+display(m.delta,m.stock_unit),balance:display(m.balance_after,m.stock_unit),reference:m.reference,details:"",source:"universal" as const}))];
+ const events=await db.getAllAsync<ReportActivity>("SELECT 'catalog:'||id key,created_at,product_name name,kind,details change,new_value balance,reference,CASE WHEN old_value<>'' THEN 'Before: '||old_value||' · '||details ELSE details END details,'universal' source FROM catalog_activity WHERE business_id=?",[businessId]);
+ activity.push(...events);
  activity.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.key.localeCompare(a.key));
  return {sales,movements,activity,categorySales,yesterdayCentavos,previousMonthCentavos,todayCentavos:sumCentavos(daily.map(s=>s.total_centavos)),monthCentavos:sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(month)).map(s=>s.total_centavos)),todayCount:daily.length};
 }
 
 export type ReportLine={lineNo:number;productName:string;category:string|null;optionLabel:string;stockLabel:string;priceCentavos:number;totalCentavos:number};
 export async function readSaleDetails(db:CheckoutDatabase,businessId:string,source:ReportSale["source"],id:number):Promise<ReportLine[]>{
- if(await readEngine(db,businessId)!=="universal")throw Error("Universal reports are not active.");
+ const active=await readEngine(db,businessId);
+ if(source==="universal"&&active!=="universal")throw Error("Universal reports are not active.");
  if(!Number.isSafeInteger(id)||id<=0)throw Error("Invalid sale ID.");
  if(source==="legacy"){
  const rows=await db.getAllAsync<{id:number;product_name:string;category:string;sale_mode:string;quantity_kg:number;unit_price:number;line_total:number}>("SELECT id,product_name,category,sale_mode,quantity_kg,unit_price,line_total FROM sale_items WHERE business_id=? AND sale_id=? ORDER BY id",[businessId,id]);

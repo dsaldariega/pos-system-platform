@@ -1,6 +1,6 @@
 import type {SQLiteDatabase} from "expo-sqlite";
 import type {NewProduct} from "../templates/agrivet-product";
-import {generateDemoHistory,DEMO_DAYS} from "../templates/demo-history";
+import {generateDemoHistory,DEMO_DAYS,demoCalendarDay,demoTimestamp} from "../templates/demo-history";
 /** Only called within the fresh sample-business creation transaction. */
 export async function insertDemoHistory(db:SQLiteDatabase,businessId:string,products:readonly NewProduct[]){
  if(!businessId.startsWith("demo-"))throw Error("Sample history requires a sample business.");
@@ -10,7 +10,7 @@ export async function insertDemoHistory(db:SQLiteDatabase,businessId:string,prod
  const rows=await db.getAllAsync<{id:number;sku:string}>("SELECT id,sku FROM products WHERE business_id=?",[businessId]);
  const ids=new Map(rows.map(p=>[p.sku,p.id]));
  if(rows.length!==products.length||products.some(p=>!ids.has(p.sku)))throw Error("Sample catalog mismatch.");
- const now=new Date(),start=new Date(now.getTime()-(DEMO_DAYS-1)*86400000).toISOString().slice(0,19).replace("T"," ");
+ const now=new Date(),start=demoTimestamp(demoCalendarDay(now,DEMO_DAYS-1));
  await db.runAsync("UPDATE products SET created_at=?,updated_at=? WHERE business_id=?",[start,start,businessId]);
  await db.runAsync("UPDATE audit_logs SET timestamp=? WHERE business_id=?",[start,businessId]);
  const sales=generateDemoHistory(products,now);

@@ -167,19 +167,19 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                         justifyContent: "center",
                       }}
                     >
-                      <Text style={{ fontSize: 9, color: C.muted }}>N/A</Text>
+                      <Text style={{ fontSize: 12, color: C.muted }}>N/A</Text>
                     </View>
                   ),
               },
               {
                 key: "sku",
                 label: "SKU",
-                width: 110,
+                width: 132,
                 render: (item) => (
                   <Text
                     numberOfLines={1}
                     style={{
-                      fontSize: 10,
+                      fontSize: 14,
                       fontWeight: "700",
                       color: C.text,
                     }}
@@ -196,7 +196,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                   <Text
                     numberOfLines={2}
                     style={{
-                      fontSize: 11,
+                      fontSize: 14,
                       fontWeight: "800",
                       color: C.text,
                     }}
@@ -208,13 +208,13 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
               {
                 key: "category",
                 label: "CATEGORY",
-                width: 130,
+                width: 152,
                 render: (item) => (
                   <View>
-                    <Text style={{ fontSize: 10, color: C.text }}>
+                    <Text style={{ fontSize: 14, color: C.text }}>
                       {item.category}
                     </Text>
-                    <Text style={{ fontSize: 9, color: C.muted }}>
+                    <Text style={{ fontSize: 12, color: C.muted }}>
                       {item.subcategory}
                     </Text>
                   </View>
@@ -228,7 +228,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                   <View>
                     <Text
                       style={{
-                        fontSize: 12,
+                        fontSize: 16,
                         fontWeight: "900",
                         color:
                           item.stock_qty <= 0
@@ -240,7 +240,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                     >
                       {item.stock_qty.toFixed(2)} kg
                     </Text>
-                    <Text style={{ fontSize: 9, color: C.muted }}>
+                    <Text style={{ fontSize: 12, color: C.muted }}>
                       {item.stock_qty <= 0
                         ? "OUT OF STOCK"
                         : item.stock_qty <= item.low_stock_threshold
@@ -258,14 +258,14 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
                   <View>
                     <Text
                       style={{
-                        fontSize: 11,
+                        fontSize: 14,
                         fontWeight: "800",
                         color: C.text,
                       }}
                     >
                       {money(item.price_per_kg)}/kg
                     </Text>
-                    <Text style={{ fontSize: 10, color: C.muted }}>
+                    <Text style={{ fontSize: 14, color: C.muted }}>
                       {money(item.sack_price)}/sack
                     </Text>
                   </View>
@@ -274,13 +274,13 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
               {
                 key: "batch",
                 label: "BATCH / EXPIRY",
-                width: 150,
+                width: 175,
                 render: (item) => (
                   <View>
-                    <Text style={{ fontSize: 10, color: C.text }}>
+                    <Text style={{ fontSize: 14, color: C.text }}>
                       Batch: {item.batch_number || "—"}
                     </Text>
-                    <Text style={{ fontSize: 10, color: C.muted }}>
+                    <Text style={{ fontSize: 14, color: C.muted }}>
                       Expiry: {item.expiry_date || "—"}
                     </Text>
                   </View>

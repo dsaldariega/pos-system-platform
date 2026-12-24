@@ -34,11 +34,11 @@ export function CategorySalesPanel({
                 gap: 8,
               }}
             >
-              <Text style={{ color: C.text, fontSize: 12, flex: 1 }}>
+              <Text style={{ color: C.text, fontSize: 14, flex: 1 }}>
                 {item.category}
               </Text>
               <Text
-                style={{ color: C.text, fontWeight: "800", fontSize: 12 }}
+                style={{ color: C.text, fontWeight: "800", fontSize: 14 }}
               >
                 {money(item.total)}
               </Text>

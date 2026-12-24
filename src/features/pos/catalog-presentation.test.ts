@@ -1,3 +1,5 @@
+import {createRemovalUndo,restoreRemoval} from "./cart-removal-undo";
+import {catalogColumnCount,TOUCH_TARGET} from "../../theme/ui-metrics";
 import {tablePage,DEFAULT_TABLE_PAGE_SIZE} from "../../components/table-pagination";
 import {salesPercentage,stockHealth} from "./dashboard-metrics";
 import {stepCanonicalLine,canIncreaseCanonicalLine} from "./canonical-cart";
@@ -28,3 +30,14 @@ test("order step controls use piece, kilo, sack and peso steps with shared stock
 test("shared dashboard compares sales consistently in pesos or centavos",()=>{assert.equal(salesPercentage(125,100),25);assert.equal(salesPercentage(12500,10000),25);assert.equal(salesPercentage(75,100),-25);assert.equal(salesPercentage(0,100),-100);assert.equal(salesPercentage(100,100),0);assert.equal(salesPercentage(100,0),null);assert.equal(salesPercentage(0,0),null);assert.equal(salesPercentage(NaN,100),null);assert.equal(stockHealth(1,2,10),"restock");assert.equal(stockHealth(4,2,10),"critical");assert.equal(stockHealth(0,0,0),"healthy");});
 
 test("shared table pagination bounds rendering for large datasets",()=>{assert.equal(DEFAULT_TABLE_PAGE_SIZE,20);assert.deepEqual(tablePage(7001,20,0),{page:0,pageCount:351,offset:0,end:20,first:1});assert.deepEqual(tablePage(7001,20,999),{page:350,pageCount:351,offset:7000,end:7001,first:7001});assert.deepEqual(tablePage(0,30,10),{page:0,pageCount:1,offset:0,end:0,first:0});assert.equal(tablePage(15,10,-1).end,10);assert.equal(tablePage(7000,30,2).offset,60);});
+
+test("catalog columns use available space and preserve readable tile widths",()=>{assert.equal(TOUCH_TARGET,48);assert.equal(catalogColumnCount(150),1);assert.equal(catalogColumnCount(335),1);assert.equal(catalogColumnCount(432),2);assert.equal(catalogColumnCount(515),2);assert.equal(catalogColumnCount(652),3);assert.equal(catalogColumnCount(652,5,10),2);assert.equal(catalogColumnCount(1200),5);});
+
+test("undo preserves canonical quote and never overwrites a later edit",()=>{
+ const before=addCanonicalPieces([],product,"piece",1);
+ const after=stepCanonicalLine(before,0,-1,product);
+ const undo=createRemovalUndo(before,after,product.name);
+ assert.strictEqual(restoreRemoval(undo,after),before);
+ assert.equal(canonicalTotal(restoreRemoval(undo,after)!),1500);
+ assert.equal(restoreRemoval(undo,addCanonicalPieces(after,product,"piece",2)),null);
+});

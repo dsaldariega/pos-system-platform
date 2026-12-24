@@ -1,3 +1,4 @@
+import {recordCatalogChange} from "./catalog-activity";
 import {isPieceTemplate} from "../templates/types";
 import {insertDemoRetailHistory} from "./demo-retail-history";
 import {insertDemoHistory} from "./demo-history-repository";
@@ -87,7 +88,7 @@ export async function updateBusinessProfile(id:string,fields:{name:string;addres
 
 export async function createRetailBusiness(definition:BusinessDefinition,products:readonly RetailProductInput[]=[]){
  const {profile,configuration}=definition;assertNewBusinessProfile(profile);
- if(!isPieceTemplate(profile.templateId)||configuration.templateVersion!==1)throw Error("Invalid Retail configuration.");
+ if(!isPieceTemplate(profile.templateId)||configuration.templateVersion!==1||configuration.layoutId!=="product-grid")throw Error("Invalid Retail configuration.");
  validateAppearance(configuration.appearance);
  for(const p of products){validateRetailProduct(p);if(p.unitPriceCentavos<=0)throw Error("Retail prices must be positive.");}
  const db=await getDb();await serializeWrite(()=>db.withTransactionAsync(async()=>{
@@ -100,6 +101,7 @@ export async function createRetailBusiness(definition:BusinessDefinition,product
  await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units) VALUES(?,?,?,?,?,?,?,'piece',?,?)",[profile.id,id,p.sku.trim(),p.name.trim(),p.category.trim(),p.subcategory,p.imageUri,p.stockPieces,p.lowStockPieces]);
  await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,'piece','Piece','piece',1,?,1)",[profile.id,id,p.unitPriceCentavos]);
  if(p.stockPieces)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,'piece','opening',?,?,'setup')",[profile.id,id,p.stockPieces,p.stockPieces]);
+ await recordCatalogChange(db,profile.id,id,null,"Business setup");
  }
  if(profile.id.startsWith("demo-"))await insertDemoRetailHistory(db,profile.id,products);
  }));

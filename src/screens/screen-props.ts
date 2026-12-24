@@ -12,6 +12,7 @@ export type Setter<T> = (value: T | ((current: T) => T)) => void;
 
 export interface ScreenViewModel {
   items: Product[];
+  businessId:string;
   C: ThemeColors;
   category: "All" | Category;
   setCategory: Setter<"All" | Category>;
@@ -24,7 +25,10 @@ export interface ScreenViewModel {
   cart: CartLine[];
   clearCart: () => void;
   removeLine: (line: CartLine) => void;
-  selectProduct: (product: Product) => void;
+  undoName:string|null;
+  undoRemoved:()=>void;
+  selectProduct: (product: Product) => import("@/features/pos/barcode-lookup").ProductSelectionResult;
+  scanDisabled:boolean;
   adjustCartLine: (line: CartLine, direction: "increase" | "decrease") => void;
   openCheckout: () => void;
   name: string;

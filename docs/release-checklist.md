@@ -1,26 +1,37 @@
-# UniPOS release gates
+# UniPOS v1.0.0 release gates
 
-Do not merge or distribute an APK until the following checks pass. Phase 8 is a source-level hardening pass, not a verified release.
+Release candidate; source reviewed, not certified. Keep dev separate from main. Distribution is a signed standalone Android APK through GitHub Releases, not Play Store.
 
-## Developer checks
+## Local developer checks
 
-- [ ] Pull dev, install locked dependencies, run npm run typecheck.
-- [ ] Run npm test (includes migration, cart, theme, catalog and backup format tests).
-- [ ] Run npm run doctor and npm run bundle:check when ready for packaging.
+- [ ] Install dependencies with npm install; commit any valid lockfile refresh to dev.
+- [ ] npm run typecheck
+- [ ] npm test (Node with node:sqlite support)
+- [ ] npm run doctor
+- [ ] npm run bundle:check
 
-## Physical device checks (use disposable test data)
+## Physical-device regression (disposable sample business)
 
-- [ ] Fresh install: empty business setup; optional CSV creates products and correct stock; restart retains configuration.
-- [ ] Upgrade existing AgriVet installation without uninstalling; compare original IDs, sales, stock, images, and reports; verify recovery snapshot exists.
-- [ ] Complete kilo, sack and peso-value sales; verify independent sack price, change, stock deduction, receipt totals and activity.
-- [ ] Test insufficient stock, repeated checkout taps, stale price edits, cancelled checkout, and failure rollback.
-- [ ] Switch Grid/List mid-order and after restart; verify cart, search, filters, sort and layout persistence.
-- [ ] Test duplicate/malformed CSV, cancel import, create-only vs update-only, zero initial stock, custom category.
-- [ ] Export backup with images, restore same business after confirmation, compare all record IDs and values, verify recovery copy.
-- [ ] Restore backup into a fresh unconfigured installation; verify original identity, settings, pictures and sales; reject a different-business backup in configured installation.
-- [ ] Test corrupted and oversized backups, insufficient storage, denied file permissions, and offline behavior.
-- [ ] Check landscape phones/tablets, keyboard, cart sheet, modal scroll, accessibility and all appearance modes.
+- [ ] Fresh setup and two-year sample generation for General, AgriVet, Milk Tea & Coffee and Restaurant.
+- [ ] Existing AgriVet upgrade without uninstall: compare IDs, stock, sales, photos and recovery snapshot (schema 14).
+- [ ] Cash checkout: price/quantity, change, stock, invoice, Activity; repeated fractional kilo/sack/peso additions; piece/pack/menu options.
+- [ ] Rapid taps, insufficient stock/payment, stale prices, last-item undo, clear and navigation guards.
+- [ ] Interrupt before/after checkout commit; reopen, retry exact request, reject cancellation after commit; exactly one sale and stock deduction.
+- [ ] Search, scanner (HID + Enter), favorites, recently sold, optional sound/vibration on actual hardware.
+- [ ] Product edit, stock adjustment and CSV add/update, malformed CSV rollback and price-change activity.
+- [ ] Sales and Activity 10/20/30 pagination on 7k+ records, local date filters, totals, transaction/activity detail and full filtered export.
+- [ ] Same-business backup restore with images and schema 2/8/13 compatibility as applicable; fresh restore; reject wrong business, corrupted/oversized files and pending checkout.
+- [ ] Recovery snapshot before reset, failed snapshot/restore leaves original business intact; sample reset returns default theme.
+- [ ] Light/dark/custom themes, touch targets, long names, landscape tablet/phone, keyboard and modal dismissal.
 
-## Outstanding release risks
+## Release scope and limits
 
-Durable transaction idempotency, cumulative rounding reconciliation, direct cloud provider authentication, full transaction isolation, safe archival, category maintenance, and performance at large data volumes require follow-up. Do not represent manual cloud sharing as automatic synchronization. No production deployment or merge to main is approved by this checklist.
+AgriVet stays on legacy engine; universal AgriVet activation remains disabled. Food-service sizes are individual finished-item SKUs; recipes, modifiers, kitchen, refunds, discounts and digital payments are deferred. Favorites and checkout feedback are device-local and reset on restore. Sample business is not isolated Demo Space. Inventory catalog and explicit export/backup can allocate full datasets. Native audio and physical performance must be verified. Cloud sharing is manual, not automatic sync.
+
+## Packaging (only after gates pass and approval)
+
+- [ ] Confirm app version 1.0.0, package identity, signing credentials and changelog.
+- [ ] Build preview standalone APK using EAS profile preview; install on test device and verify offline.
+- [ ] Approve merge to main and create GitHub release tag v1.0.0 with signed UniPOS-v1.0.0.apk.
+
+No APK built or main merged in this stabilization pass.

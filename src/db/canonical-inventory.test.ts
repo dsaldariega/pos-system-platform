@@ -35,7 +35,7 @@ test("AgriVet editor metadata persists without rewriting stock",async()=>{
  const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
  try{await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','agrivet','PHP','universal')");
  const writer=createCanonicalInventory(db);const draft:CatalogDraft={sku:"F",name:"Feed",category:"Feed",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:12500,lowStock:2500,allowValueSale:true,options:buildAgriVetOptions(13000,25000,300000,true),batchNumber:"B1",expiryDate:"2027-02-28"};
- const id=await writer.create("b",draft);await writer.edit("b",id,{...draft,openingStock:0,batchNumber:"B2"});const [p]=await readCanonicalCatalog(db,"b");assert.equal(p.stockQuantity,12500);assert.equal(p.batchNumber,"B2");assert.equal(p.expiryDate,"2027-02-28");assert.throws(()=>writer.create("b",{...draft,expiryDate:"2027-02-30"}));
+ const id=await writer.create("b",draft);await writer.edit("b",id,{...draft,openingStock:0,batchNumber:"B2"});const [p]=await readCanonicalCatalog(db,"b");assert.equal(p.stockQuantity,12500);assert.equal(p.batchNumber,"B2");assert.equal(p.expiryDate,"2027-02-28");await assert.rejects(writer.create("b",{...draft,expiryDate:"2027-02-30"}));
  }finally{sqlite.close();}
 });
 
@@ -57,5 +57,27 @@ test("AgriVet bulk import rolls back unknown SKU, reconciles stock and retains l
  await writer.importAgriVet("b",[{...draft,openingStock:15000}],"update");
  const products=await readCanonicalCatalog(db,"b");assert.equal(products[0].stockQuantity,15000);assert.equal(agrivetInventoryRows(products)[1][7],"15");
  const report=await readCanonicalReports(db,"b");assert.ok(report.activity.some(a=>a.source==="legacy"&&a.details.includes("Historical edit")));assert.ok(report.activity.some(a=>a.source==="universal"&&a.change==="+2.5 kg"));
+ }finally{sqlite.close();}
+});
+
+test("catalog events retain before/after prices and metadata, skip no-ops, and roll back with failed import",async()=>{
+ const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
+ const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
+ try{
+  await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','milk-tea-coffee','PHP','universal')");
+  const writer=createCanonicalInventory(db),draft:CatalogDraft={sku:"001",name:"Latte",category:"Coffee",subcategory:"Large",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:10000,quantityScale:1}]};
+  const id=await writer.create("b",draft);await writer.edit("b",id,draft);
+  await writer.edit("b",id,{...draft,name:"Spanish Latte",options:[{...draft.options[0],priceCentavos:12500}]});
+  const rows=sqlite.prepare("SELECT kind,product_name,old_value,new_value FROM catalog_activity ORDER BY id").all();
+  assert.deepEqual(rows.map(v=>v.kind),["PRODUCT_CREATE","PRODUCT_EDIT","PRICE_UPDATE"]);
+  assert.equal(rows[0].product_name,"Latte");assert.match(String(rows[1].old_value),/Latte/);assert.match(String(rows[2].old_value),/100.00/);assert.match(String(rows[2].new_value),/125.00/);
+  const input={sku:"001",name:"Changed",category:"Coffee",subcategory:"",imageUri:null,stockPieces:4,lowStockPieces:2,unitPriceCentavos:13000};
+  await assert.rejects(writer.importRetail("b",[input,{...input,sku:"missing"}],"update"),/not found/);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM catalog_activity").get()?.n,3);
+  assert.equal((await readCanonicalCatalog(db,"b"))[0].stockQuantity,10);
+  await writer.importRetail("b",[input],"update");assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM catalog_activity").get()?.n,5);
+  await writer.adjust("b",id,"adjustment",-4,"count");await writer.archive("b",id);
+  assert.equal(sqlite.prepare("SELECT kind FROM catalog_activity ORDER BY id DESC LIMIT 1").get()?.kind,"PRODUCT_ARCHIVE");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM stock_movements").get()?.n,3);
  }finally{sqlite.close();}
 });

@@ -1,3 +1,9 @@
+import {prepareLegacyPending,readLegacyPending,resolveLegacyPending} from "./legacy-checkout-recovery";
+import type {Product} from "../types";
+import {readSalesPage,readActivityPage,readHistoryDashboard,exportSalesRows,readActivityKinds,EMPTY_HISTORY_FILTER} from "./history-query";
+import {readCheckoutFeedback,writeCheckoutFeedback} from "./checkout-feedback-core";
+import {readQuickAccess,setQuickFavorite} from "./quick-access-core";
+import type {CheckoutDatabase} from "./universal-checkout";
 import {UNIVERSAL_TABLES,assertUniversalTablesEmpty} from "./universal-schema";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
@@ -131,6 +137,7 @@ test("version 1 upgrade adds categories without rewriting existing products",asy
  const {sqlite,db}=fixture();
  try{
   legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE catalog_activity; DROP TABLE legacy_checkout_receipts; DROP TABLE checkout_feedback; DROP TABLE pos_favorites; DROP TABLE pending_checkouts");
   for(const table of [...UNIVERSAL_TABLES].reverse())sqlite.exec("DROP TABLE "+table);
   sqlite.exec("DROP TABLE business_categories; PRAGMA user_version=1; UPDATE products SET category='Custom feed' WHERE id=7");
   let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
@@ -145,6 +152,7 @@ test("version 2 upgrade preserves high precision legacy values and creates empty
  const {sqlite,db}=fixture();
  try{
   legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE catalog_activity; DROP TABLE legacy_checkout_receipts; DROP TABLE checkout_feedback; DROP TABLE pos_favorites; DROP TABLE pending_checkouts");
   for(const table of [...UNIVERSAL_TABLES].reverse())sqlite.exec("DROP TABLE "+table);
   sqlite.exec("PRAGMA user_version=2; UPDATE products SET stock_qty=12.34567,price_per_kg=130.1234 WHERE id=7");
   let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
@@ -178,5 +186,105 @@ test("engine selection defaults to legacy and protects historical records after 
   assert.throws(()=>sqlite.exec("DELETE FROM sale_items WHERE id=17"),/read-only/);
   assert.throws(()=>sqlite.exec("INSERT INTO sales(invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES('new',1,1,1,0)"),/read-only/);
   assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,10);
+ }finally{sqlite.close();}
+});
+
+test("schema 9 upgrade adds business-local favorites; recents use committed sales and active catalog",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE pos_favorites; PRAGMA user_version=9");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[7]});
+  assert.deepEqual(await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true),[7]);
+  assert.deepEqual(await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true),[7]);
+  await assert.rejects(setQuickFavorite(access,LEGACY_BUSINESS_ID,999,true),/unavailable/);
+  await assert.rejects(readQuickAccess(access,"wrong"),/changed/);
+  assert.deepEqual(await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,false),[]);
+  await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true);
+  sqlite.exec("INSERT INTO universal_products(business_id,id,sku,name,category,stock_unit,stock_units,low_stock_units) VALUES('legacy-agrivet',7,'A','Feed','Cat Food','gram',12500,1000); UPDATE business_profiles SET operational_engine='universal'");
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[]});
+  await setQuickFavorite(access,LEGACY_BUSINESS_ID,7,true);
+  sqlite.exec("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos) VALUES('legacy-agrivet',1,'req','INV',100,100,0); INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos) VALUES('legacy-agrivet',1,1,7,'Feed','Kilo','gram',1000,100,100)");
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[7],recent:[7]});
+  sqlite.exec("UPDATE universal_products SET archived=1 WHERE id=7");
+  assert.deepEqual(await readQuickAccess(access,LEGACY_BUSINESS_ID),{favorites:[],recent:[]});
+ }finally{sqlite.close();}
+});
+
+test("feedback settings upgrade from schema 10 and persist only within the active business",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE checkout_feedback; PRAGMA user_version=10");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:false,vibration:false});
+  await writeCheckoutFeedback(access,LEGACY_BUSINESS_ID,{sound:true,vibration:false});
+  assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:true,vibration:false});
+  await assert.rejects(writeCheckoutFeedback(access,"wrong",{sound:true,vibration:true}),/changed/);
+  await writeCheckoutFeedback(access,LEGACY_BUSINESS_ID,{sound:false,vibration:true});
+  assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:false,vibration:true});
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
+ }finally{sqlite.close();}
+});
+
+test("history pagination queries all matches but returns bounded rows, totals and complete exports",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP INDEX idx_sales_business_date; PRAGMA user_version=11");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  const insert=sqlite.prepare("INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount,created_at) VALUES(?,?,?,?,?,?,?)");
+  const line=sqlite.prepare("INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES(?,?,?,?,?,?,?,?,?)");
+  for(let n=0;n<45;n++){
+   const result=insert.run(LEGACY_BUSINESS_ID,"PAGE-"+n,10,10,10,0,"2026-06-01 12:00:00");
+   line.run(LEGACY_BUSINESS_ID,result.lastInsertRowid,7,"Feed","Cat Food","KILO",1,10,10);
+  }
+  const filter={...EMPTY_HISTORY_FILTER,search:"PAGE-"};
+  const first=await readSalesPage(access,LEGACY_BUSINESS_ID,filter,0,20),last=await readSalesPage(access,LEGACY_BUSINESS_ID,filter,99,20);
+  assert.equal(first.count,45);assert.equal(first.rows.length,20);assert.equal(first.totalCentavos,45000);assert.equal(last.page,2);assert.equal(last.rows.length,5);assert.equal(first.rows[0].invoice_no,"PAGE-44");assert.equal(first.rows[0].items_summary,"Feed");
+  assert.equal((await exportSalesRows(access,LEGACY_BUSINESS_ID,filter)).rows.length,45);
+  assert.equal((await readSalesPage(access,LEGACY_BUSINESS_ID,{...filter,search:"Feed"},0,10)).count,46);
+  assert.equal((await readSalesPage(access,LEGACY_BUSINESS_ID,{...filter,from:"2026-06-02"},0,20)).count,0);
+  assert.equal((await readActivityPage(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER,0,20)).count,1);
+  assert.deepEqual(await readActivityKinds(access,LEGACY_BUSINESS_ID),[{kind:"SALE",count:1}]);
+  assert.equal((await readHistoryDashboard(access,LEGACY_BUSINESS_ID)).sales.length,8);
+  await assert.rejects(readSalesPage(access,"wrong",filter,0,20),/changed/);
+  sqlite.exec("UPDATE business_profiles SET operational_engine='universal'");
+  sqlite.exec("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at) VALUES('legacy-agrivet',11,'req-paged','CANONICAL-11',100,100,0,'2026-06-01 12:00:00')");
+  const mixed=await readSalesPage(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER,0,30);assert.equal(mixed.count,47);
+  assert.equal((await exportSalesRows(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER)).rows.filter(s=>s.id===11).length,2);
+ }finally{sqlite.close();}
+});
+
+test("schema 12 adds catalog activity without inventing historical changes",async()=>{
+ const {sqlite,db}=fixture();try{legacy(sqlite);await migrateDatabase(db,async()=>{});sqlite.exec("DROP TABLE catalog_activity; PRAGMA user_version=12");let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM catalog_activity").get()?.n,0);assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);}finally{sqlite.close();}
+});
+
+test("legacy pending recovery survives migration and rejects cancellation after a receipt is saved",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE legacy_checkout_receipts; PRAGMA user_version=13");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  const product=sqlite.prepare("SELECT * FROM products WHERE id=7").get() as unknown as Product;
+  const p={requestId:"legacy-test",tender:150,lines:[{product,saleMode:"KILO" as const,quantityKg:1,unitPrice:130,lineTotal:130}]};
+  await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
+  assert.deepEqual(await readLegacyPending(access,LEGACY_BUSINESS_ID),p);
+  await assert.rejects(prepareLegacyPending(access,LEGACY_BUSINESS_ID,{...p,tender:200}),/existing checkout/);
+  await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,true);
+  assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
+  await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
+  sqlite.prepare("INSERT INTO legacy_checkout_receipts(business_id,request_id,invoice,request_json) VALUES(?,?,?,?)").run(LEGACY_BUSINESS_ID,p.requestId,"AV-1",JSON.stringify(p));
+  await assert.rejects(resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,true),/already saved/);
+  await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,false);
+  assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
+  await assert.rejects(prepareLegacyPending(access,LEGACY_BUSINESS_ID,p),/already saved/);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,12.5);
  }finally{sqlite.close();}
 });
