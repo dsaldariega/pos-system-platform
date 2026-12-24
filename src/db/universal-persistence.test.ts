@@ -1,3 +1,4 @@
+import {inspectAgriVetCutover,stageAgriVetCutover} from "./agrivet-cutover";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -36,5 +37,23 @@ test("canonical backup replacement is scoped and atomic on a staging connection"
  sqlite.exec("CREATE TRIGGER reject_movement BEFORE INSERT ON stock_movements BEGIN SELECT RAISE(ABORT,'Injected failure'); END");
  await assert.rejects(store.replaceUniversalBackup("b",original),/Injected failure/);
  assert.equal((await readUniversalTables(db,"b")).universal_products[0].name,"Updated");
+ }finally{sqlite.close();}
+});
+
+test("AgriVet rehearsal reconciles inventory and leaves original engine and rows unchanged",async()=>{
+ const {sqlite,db}=await fixture();try{
+ let snapshots=0;const before=await inspectAgriVetCutover(db,"b");assert.equal(before.blockers.length,0);assert.equal(before.stockGrams,12500);
+ await stageAgriVetCutover(db,"b",async()=>{snapshots++;});assert.equal(snapshots,1);
+ assert.equal(sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"legacy");
+ assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM universal_products").get()?.n,0);
+ assert.equal(sqlite.prepare("SELECT stock_qty FROM products").get()?.stock_qty,12.5);
+ }finally{sqlite.close();}
+});
+test("AgriVet rehearsal refuses incompatible precision or snapshot failure",async()=>{
+ const {sqlite,db}=await fixture();try{
+ await assert.rejects(stageAgriVetCutover(db,"b",async()=>{throw Error("Snapshot failed");}),/Snapshot failed/);
+ sqlite.exec("UPDATE products SET stock_qty=12.34567");const p=await inspectAgriVetCutover(db,"b");assert.ok(p.blockers.some(v=>v.includes("stock_qty")));
+ await assert.rejects(stageAgriVetCutover(db,"b",async()=>{}),/stock_qty/);
+ assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM universal_products").get()?.n,0);
  }finally{sqlite.close();}
 });
