@@ -251,7 +251,8 @@ test("history pagination queries all matches but returns bounded rows, totals an
   assert.equal((await readSalesPage(access,LEGACY_BUSINESS_ID,{...filter,search:"Feed"},0,10)).count,46);
   assert.equal((await readSalesPage(access,LEGACY_BUSINESS_ID,{...filter,from:"2026-06-02"},0,20)).count,0);
   assert.equal((await readActivityPage(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER,0,20)).count,1);
-  assert.deepEqual(await readActivityKinds(access,LEGACY_BUSINESS_ID),[{kind:"SALE",count:1}]);
+  // node:sqlite returns null-prototype rows; compare their fields, not their prototype.
+  assert.deepEqual((await readActivityKinds(access,LEGACY_BUSINESS_ID)).map(row=>({...row})),[{kind:"SALE",count:1}]);
   assert.equal((await readHistoryDashboard(access,LEGACY_BUSINESS_ID)).sales.length,8);
   await assert.rejects(readSalesPage(access,"wrong",filter,0,20),/changed/);
   sqlite.exec("UPDATE business_profiles SET operational_engine='universal'");
@@ -272,7 +273,8 @@ test("legacy pending recovery survives migration and rejects cancellation after 
   legacy(sqlite);await migrateDatabase(db,async()=>{});
   sqlite.exec("DROP TABLE legacy_checkout_receipts; PRAGMA user_version=13");
   let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
-  const product=sqlite.prepare("SELECT * FROM products WHERE id=7").get() as unknown as Product;
+  // Match the plain object shape returned by Expo SQLite and JSON recovery.
+  const product={...sqlite.prepare("SELECT * FROM products WHERE id=7").get()!} as unknown as Product;
   const p={requestId:"legacy-test",tender:150,lines:[{product,saleMode:"KILO" as const,quantityKg:1,unitPrice:130,lineTotal:130}]};
   await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
   assert.deepEqual(await readLegacyPending(access,LEGACY_BUSINESS_ID),p);
