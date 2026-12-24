@@ -138,7 +138,7 @@ export function FilterDropdown({
   const { colors: C } = useTheme();
   const [open,setOpen]=useState(false);
   const [anchor,setAnchor]=useState({x:0,y:0,width:0,height:0});
-  const trigger=useRef<View>(null);
+  const trigger=useRef<React.ComponentRef<typeof View>>(null);
   const {width,height}=useWindowDimensions();
   const menuWidth=Math.min(Math.max(anchor.width,200),width-16);
   const menuHeight=Math.min(Math.max(options.length*TOUCH_TARGET+8,52),260,Math.max(52,height-24));

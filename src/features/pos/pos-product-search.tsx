@@ -9,7 +9,7 @@ type Props<T>={products:readonly T[];value:string;onChange:(value:string)=>void;
 /** Keyboard-wedge scanners must terminate each scan with Enter. No camera or global key listener. */
 export function PosProductSearch<T extends {sku:string}>({products,value,onChange,onSelect,disabled=false}:Props<T>){
  const {colors:C}=useTheme();
- const input=useRef<TextInput>(null),buffer=useRef(value);
+ const input=useRef<React.ComponentRef<typeof TextInput>>(null),buffer=useRef(value);
  const [scanMode,setScanMode]=useState(false),[notice,setNotice]=useState("");
  const focusRequested=useRef(false);
  useEffect(()=>{buffer.current=value;},[value]);

@@ -5,8 +5,11 @@ import {createWriteQueue} from "./write-queue";
 import type {MigrationDatabase} from "./migrations";
 type SqlValue=string|number|null;
 export interface CheckoutDatabase extends MigrationDatabase {
- getAllAsync<T>(sql:string,params?:SqlValue[]):Promise<T[]>;
- getFirstAsync<T>(sql:string,params?:SqlValue[]):Promise<T|null>;
+ // Expo SQLite accepts no bind arguments or an explicit bind array, not undefined.
+ getAllAsync<T>(sql:string):Promise<T[]>;
+ getAllAsync<T>(sql:string,params:SqlValue[]):Promise<T[]>;
+ getFirstAsync<T>(sql:string):Promise<T|null>;
+ getFirstAsync<T>(sql:string,params:SqlValue[]):Promise<T|null>;
 }
 export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;mode:"quantity"|"value"};
 export type CheckoutRequest={businessId:string;requestId:string;tenderCentavos:number;lines:readonly CheckoutLine[]};
