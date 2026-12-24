@@ -155,7 +155,7 @@ export function DataTable<T>({
                 style={{
                   width: columnWidth(c.width),
                   flexShrink: 0,
-                  fontSize: 11,
+                  fontSize: UI_TYPE.body,
                   fontWeight: "900",
                   color: C.muted,
                 }}
@@ -164,7 +164,7 @@ export function DataTable<T>({
               </Text>
             ))}
           </View>
-          {fillHeight?<ScrollView key={paginate?resetKey+":"+size+":"+page.page:"preview"} style={{flex:1,minHeight:0}} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+          {fillHeight?<ScrollView key={paginate?resetKey+":"+size+":"+page.page:resetKey||"preview"} style={{flex:1,minHeight:0}} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
             {body}
           </ScrollView>:<View>{body}</View>}
 

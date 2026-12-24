@@ -37,7 +37,8 @@ export async function readCanonicalReports(db:CheckoutDatabase,businessId:string
 
 export type ReportLine={lineNo:number;productName:string;category:string|null;optionLabel:string;stockLabel:string;priceCentavos:number;totalCentavos:number};
 export async function readSaleDetails(db:CheckoutDatabase,businessId:string,source:ReportSale["source"],id:number):Promise<ReportLine[]>{
- if(await readEngine(db,businessId)!=="universal")throw Error("Universal reports are not active.");
+ const active=await readEngine(db,businessId);
+ if(source==="universal"&&active!=="universal")throw Error("Universal reports are not active.");
  if(!Number.isSafeInteger(id)||id<=0)throw Error("Invalid sale ID.");
  if(source==="legacy"){
  const rows=await db.getAllAsync<{id:number;product_name:string;category:string;sale_mode:string;quantity_kg:number;unit_price:number;line_total:number}>("SELECT id,product_name,category,sale_mode,quantity_kg,unit_price,line_total FROM sale_items WHERE business_id=? AND sale_id=? ORDER BY id",[businessId,id]);

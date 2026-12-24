@@ -48,16 +48,16 @@ export function SalesHistoryTable({
   const rows = limit ? filtered.slice(0, limit) : filtered;
   return (
     <TablePanel
-      title="Sales History"
-      description="Review recorded transactions and find sales by invoice, item, or amount."
-      search={
+      title={limit?"Recent sales":"Sales History"}
+      description={limit?"Latest transactions. Open Reports to search the complete history.":"Review recorded transactions and find sales by invoice, item, or amount."}
+      search={limit?undefined:
         <Input
           value={search}
           onChangeText={setSearch}
           placeholder="Search sales…"
         />
       }
-      filters={
+      filters={limit?undefined:
         <FilterDropdown
           label="Period"
           value={

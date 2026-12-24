@@ -1,8 +1,9 @@
-import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import React,{useMemo} from "react";
+import { Text, View } from "react-native";
 import { ScreenHeader, SummaryCard } from "@/components/ui";
 import { CategorySalesPanel } from "@/components/category-sales-panel";
-import { SalesHistoryTable } from "@/components/sales-history-table";
+import {CanonicalReportsScreen} from "./canonical-reports-screen";
+import {createHistoryRepository} from "../db/history-repository";
 import type { ScreenViewModel } from "@/screens/screen-props";
 type ScreenProps = { screenProps: ScreenViewModel };
 
@@ -21,8 +22,8 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
     exportCsv,
     money,
   } = p;
-  return (
-    <ScrollView contentContainerStyle={{ padding: 12, gap: 10 }}>
+  const session=useMemo(()=>createHistoryRepository(p.businessId),[p.businessId]);
+  return <View style={{flex:1,minHeight:0,padding:12,gap:8}}><CanonicalReportsScreen session={session} header={<>
       <ScreenHeader title="Reports" />
       <View style={{
           flexDirection: "row",
@@ -71,11 +72,5 @@ export function ReportsScreen({ screenProps: p }: ScreenProps) {
         ))}
       </View>
       <CategorySalesPanel categorySales={categorySales} money={money} />
-      <SalesHistoryTable
-        sales={sales}
-        onViewAudit={() => setTab("Activity")}
-        onViewReport={() => exportCsv("sales")}
-      />
-    </ScrollView>
-  );
+      </>}/></View>;
 }

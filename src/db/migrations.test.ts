@@ -1,3 +1,4 @@
+import {readSalesPage,readActivityPage,readHistoryDashboard,exportSalesRows,readActivityKinds,EMPTY_HISTORY_FILTER} from "./history-query";
 import {readCheckoutFeedback,writeCheckoutFeedback} from "./checkout-feedback-core";
 import {readQuickAccess,setQuickFavorite} from "./quick-access-core";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -223,5 +224,35 @@ test("feedback settings upgrade from schema 10 and persist only within the activ
   await writeCheckoutFeedback(access,LEGACY_BUSINESS_ID,{sound:false,vibration:true});
   assert.deepEqual(await readCheckoutFeedback(access,LEGACY_BUSINESS_ID),{sound:false,vibration:true});
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
+ }finally{sqlite.close();}
+});
+
+test("history pagination queries all matches but returns bounded rows, totals and complete exports",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP INDEX idx_sales_business_date; PRAGMA user_version=11");
+  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+  const insert=sqlite.prepare("INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount,created_at) VALUES(?,?,?,?,?,?,?)");
+  const line=sqlite.prepare("INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES(?,?,?,?,?,?,?,?,?)");
+  for(let n=0;n<45;n++){
+   const result=insert.run(LEGACY_BUSINESS_ID,"PAGE-"+n,10,10,10,0,"2026-06-01 12:00:00");
+   line.run(LEGACY_BUSINESS_ID,result.lastInsertRowid,7,"Feed","Cat Food","KILO",1,10,10);
+  }
+  const filter={...EMPTY_HISTORY_FILTER,search:"PAGE-"};
+  const first=await readSalesPage(access,LEGACY_BUSINESS_ID,filter,0,20),last=await readSalesPage(access,LEGACY_BUSINESS_ID,filter,99,20);
+  assert.equal(first.count,45);assert.equal(first.rows.length,20);assert.equal(first.totalCentavos,45000);assert.equal(last.page,2);assert.equal(last.rows.length,5);assert.equal(first.rows[0].invoice_no,"PAGE-44");assert.equal(first.rows[0].items_summary,"Feed");
+  assert.equal((await exportSalesRows(access,LEGACY_BUSINESS_ID,filter)).rows.length,45);
+  assert.equal((await readSalesPage(access,LEGACY_BUSINESS_ID,{...filter,search:"Feed"},0,10)).count,46);
+  assert.equal((await readSalesPage(access,LEGACY_BUSINESS_ID,{...filter,from:"2026-06-02"},0,20)).count,0);
+  assert.equal((await readActivityPage(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER,0,20)).count,1);
+  assert.deepEqual(await readActivityKinds(access,LEGACY_BUSINESS_ID),[{kind:"SALE",count:1}]);
+  assert.equal((await readHistoryDashboard(access,LEGACY_BUSINESS_ID)).sales.length,8);
+  await assert.rejects(readSalesPage(access,"wrong",filter,0,20),/changed/);
+  sqlite.exec("UPDATE business_profiles SET operational_engine='universal'");
+  sqlite.exec("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at) VALUES('legacy-agrivet',11,'req-paged','CANONICAL-11',100,100,0,'2026-06-01 12:00:00')");
+  const mixed=await readSalesPage(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER,0,30);assert.equal(mixed.count,47);
+  assert.equal((await exportSalesRows(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER)).rows.filter(s=>s.id===11).length,2);
  }finally{sqlite.close();}
 });

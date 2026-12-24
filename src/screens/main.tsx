@@ -115,7 +115,7 @@ export function MainScreen() {
     [stats, setStats] = useState<any>({}),
     [sales, setSales] = useState<any[]>([]),
     [categorySales, setCategorySales] = useState<any[]>([]),
-    [audit, setAudit] = useState<any[]>([]),
+    [audit] = useState<any[]>([]),
     [auditSearch, setAuditSearch] = useState(""),
     [auditType, setAuditType] = useState("ALL"),
     [invSearch, setInvSearch] = useState(""),
@@ -146,16 +146,14 @@ export function MainScreen() {
   const cols=catalogColumnCount(width-(isWide?SIDE_NAV_WIDTH+orderWidth+42:24));
   const reload = async () => {
     await refresh();
-    const [s, sl, a, cs, cats] = await Promise.all([
+    const [s, sl, cs, cats] = await Promise.all([
       getStats(businessId),
-      getSales(businessId),
-      getAudits(businessId),
+      getSales(businessId,8),
       getCategorySales(businessId),
       getCategories(businessId),
     ]);
     setStats(s);
     setSales(sl);
-    setAudit(a);
     setCategorySales(cs);
     setCategories(cats);
   };

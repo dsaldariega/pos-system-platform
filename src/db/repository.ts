@@ -25,12 +25,14 @@ export async function getAudits(businessId: string) {
     [businessId],
   );
 }
-export async function getSales(businessId: string) {
+export async function getSales(businessId: string,limit?:number) {
+  if(limit!==undefined&&(!Number.isSafeInteger(limit)||limit<1||limit>30))throw Error("Invalid sales preview limit.");
   const d = await getDb();
-  await assertActiveBusiness(d, businessId);
+  await assertActiveBusiness(d,businessId);
+  const source=limit===undefined?"SELECT * FROM sales WHERE business_id=?":"SELECT * FROM sales WHERE business_id=? ORDER BY created_at DESC,id DESC LIMIT ?";
   return d.getAllAsync<Sale>(
-    "SELECT s.*,COUNT(i.id) item_count,GROUP_CONCAT(i.product_name, ', ') items_summary FROM sales s LEFT JOIN sale_items i ON i.sale_id=s.id AND i.business_id=s.business_id WHERE s.business_id=? GROUP BY s.id ORDER BY s.created_at DESC",
-    [businessId],
+    "SELECT s.*,COUNT(i.id) item_count,GROUP_CONCAT(i.product_name, ', ') items_summary FROM ("+source+") s LEFT JOIN sale_items i ON i.sale_id=s.id AND i.business_id=s.business_id GROUP BY s.id ORDER BY s.created_at DESC,s.id DESC",
+    limit===undefined?[businessId]:[businessId,limit],
   );
 }
 
