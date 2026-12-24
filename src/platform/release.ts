@@ -1,6 +1,6 @@
-/** Release candidate: keep existing businesses on their original engine until validation is complete. */
+/** Initial release: keep existing AgriVet businesses on their original engine. */
 export const APP_VERSION="1.0.0";
-export const RELEASE_STATUS="Release candidate";
+export const RELEASE_STATUS="Initial release";
 export const ENABLE_AGRIVET_UPGRADE=false;
 export const RELEASE_NOTES=[
  "Choose General Template, AgriVet, Milk Tea & Coffee or Restaurant & Quick Service, with two years of sample history to explore.",
