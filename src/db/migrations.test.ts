@@ -256,3 +256,7 @@ test("history pagination queries all matches but returns bounded rows, totals an
   assert.equal((await exportSalesRows(access,LEGACY_BUSINESS_ID,EMPTY_HISTORY_FILTER)).rows.filter(s=>s.id===11).length,2);
  }finally{sqlite.close();}
 });
+
+test("schema 12 adds catalog activity without inventing historical changes",async()=>{
+ const {sqlite,db}=fixture();try{legacy(sqlite);await migrateDatabase(db,async()=>{});sqlite.exec("DROP TABLE catalog_activity; PRAGMA user_version=12");let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM catalog_activity").get()?.n,0);assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);}finally{sqlite.close();}
+});

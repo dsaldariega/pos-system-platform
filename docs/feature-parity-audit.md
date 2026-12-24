@@ -11,7 +11,7 @@ All four templates: setup, grid/list, theme, SKU keyboard scanning, quick-access
 - P2: Align navigation restrictions during active orders; don't let cashier accidentally enter inventory while selling. Apply checkout lock and cart gating.
 - P2: Legacy report chart and cards could consume the entire vertical space on landscape; move overview into shared dialog for all templates, preserve SQL paging and data.
 - P2: Guard invalid CSV import modes and initial layout at repository boundaries.
-- P1 OPEN: Canonical Activity lacks product create/edit/price/archive audit records with durable historical snapshots. Do not encode non-stock events in stock_movements or legacy audit tables. Add a dedicated append-only event model with versioned backup and old-backup migration before claiming full audit parity.
+- P1 IMPLEMENTED (pending regression): dedicated catalog_activity records product creation, changed metadata, prices/options and archive in the same transaction. SQL history, CSV and backup schema 13 include events; older backups restore without invented history. Archive currently has a repository path only.
 - P1 OPEN: Legacy checkout has an in-process duplicate lock and transaction, but not durable cross-restart request IDs. Keep legacy data/rounding intact; plan a compatible idempotency upgrade separately.
 - P2 OPEN: Legacy merged per-add rounding may diverge from validation after many small additions. Test exact legacy rounding boundaries; do not silently switch formulas.
 - P2 OPEN: Inventory remains client-paged; full product catalog required for stock reservation and scan. Full CSV export/backup can allocate all historical rows; streaming export is future optimization.

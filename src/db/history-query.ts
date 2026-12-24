@@ -26,9 +26,10 @@ const legacySales="SELECT business_id,id,invoice_no,COALESCE(created_at,'') crea
 const universalSales="SELECT business_id,id,invoice_no,created_at,total_centavos,tender_centavos,change_centavos,'universal' source FROM universal_sales WHERE business_id=?";
 const legacyActivity="SELECT id,'legacy:'||id key,COALESCE(timestamp,'') created_at,product_name name,action_type kind,COALESCE(delta_display,'') change,COALESCE(new_value,'') balance,COALESCE(reference_no,'') reference,CASE WHEN COALESCE(old_value,'')<>'' THEN 'Before: '||old_value||' · '||details ELSE details END details,COALESCE(old_value,'') old_value,details raw_details,'legacy' source FROM audit_logs WHERE business_id=?";
 const universalActivity="SELECT m.id,'universal:'||m.id key,m.created_at,p.name,m.kind,CASE WHEN m.delta>0 THEN '+' ELSE '' END||CASE WHEN m.stock_unit='gram' THEN CAST(m.delta/1000.0 AS TEXT)||' kg' ELSE CAST(m.delta AS TEXT)||' pcs' END change,CASE WHEN m.stock_unit='gram' THEN CAST(m.balance_after/1000.0 AS TEXT)||' kg' ELSE CAST(m.balance_after AS TEXT)||' pcs' END balance,m.reference,'' details,'' old_value,'' raw_details,'universal' source FROM stock_movements m JOIN universal_products p ON p.business_id=m.business_id AND p.id=m.product_id WHERE m.business_id=?";
+const catalogActivity="SELECT id,'catalog:'||id key,created_at,product_name name,kind,details change,new_value balance,reference,CASE WHEN old_value<>'' THEN 'Before: '||old_value||' · '||details ELSE details END details,old_value,details raw_details,'universal' source FROM catalog_activity WHERE business_id=?";
 function base(id:string,universal:boolean,activity:boolean){
  const sql=activity?legacyActivity:legacySales,extra=activity?universalActivity:universalSales;
- return {sql:sql+(universal?" UNION ALL "+extra:""),params:universal?[id,id]:[id]};
+ return {sql:sql+(universal?" UNION ALL "+extra+(activity?" UNION ALL "+catalogActivity:""):""),params:universal?(activity?[id,id,id]:[id,id]):[id]};
 }
 function filters(id:string,f:HistoryFilter,activity:boolean,universal:boolean){
  if(!validPeriod(f.from,f.to))throw Error("Invalid date range.");
@@ -56,7 +57,7 @@ async function queryRows<T>(db:CheckoutDatabase,id:string,f:HistoryFilter,activi
  const count=summary?.count??0,totalCentavos=safeAmount(summary?.total??0);
  if(request&&!TABLE_PAGE_SIZES.includes(request.size))throw Error("Invalid page size.");
  const page=request?tablePage(count,request.size,request.page):null;
- const rows=await db.getAllAsync<T>("SELECT h.*"+from+order+(page?" LIMIT ? OFFSET ?":""),page&&request?[...params,request.size,page.offset]:params);
+ const rows=await db.getAllAsync<T>("SELECT h.*"+from+order+(activity?",h.key ASC":"")+(page?" LIMIT ? OFFSET ?":""),page&&request?[...params,request.size,page.offset]:params);
  if(!activity&&rows.length){
   // Attach item summaries only for returned rows, not the entire history.
   const sales=rows as unknown as ReportSale[];

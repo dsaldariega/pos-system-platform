@@ -12,6 +12,7 @@ export async function insertDemoRetailHistory(db:SQLiteDatabase,businessId:strin
  const now=new Date(),start=new Date(now.getTime()-(DEMO_DAYS-1)*86400000);start.setHours(0,0,0,0);
  const stamp=(d:Date)=>d.toISOString().slice(0,19).replace("T"," ");
  await db.runAsync("UPDATE stock_movements SET created_at=? WHERE business_id=?",[stamp(start),businessId]);
+ await db.runAsync("UPDATE catalog_activity SET created_at=? WHERE business_id=? AND reference='Business setup'",[stamp(start),businessId]);
  let seed=20261224,id=0;const random=(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
  for(let day=DEMO_DAYS-1;day>=0;day--){
   const date=new Date(now.getTime()-day*86400000),count=3+random(5);

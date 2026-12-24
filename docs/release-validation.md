@@ -62,3 +62,7 @@ Both engines browse Sales and Activity using a shared SQL count/filtered-total q
 
 ## Final parity source audit
 See docs/feature-parity-audit.md. Checkout cancellation, legacy selection re-entry, order navigation and landscape report overview were refined; no schema change. Cross-template integration tests and recovery cases added; execution and open gaps are release gates.
+
+
+## Catalog activity parity
+Schema 13 adds catalog_activity, indexed by business and date; snapshot-backed additive migration. Setup, manual creation/edit, CSV add/update, and repository archive record historical product name and human-readable before/after changed metadata and selling options. No-op edits do not create events. Stock movements remain separate and unchanged. A failed write rolls back its events. Activity pagination, action/search filters, full CSV and backup preview include events. Universal backups now use schema 13 with required validated catalogActivity; older supported backups restore with no catalog events, legacy format unchanged. Reset and restore remove/replace events in the same transaction. No history backfill. Existing movement names still reflect the current product name; historical catalog event names are snapshots. Test upgrade, edit, price-only, combined edit, CSV rollback, older backup restore and reset. Tests added but not run.
