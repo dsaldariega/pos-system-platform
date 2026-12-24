@@ -14,5 +14,5 @@ export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:Op
  const next=[...cart,{product,optionLabel:option.label,mode,quote}];canonicalTotal(next);return next;
 }
 export function checkoutLines(cart:readonly CanonicalCartLine[]):CheckoutLine[]{
- return cart.map(l=>({productId:l.product.id,optionId:l.quote.optionId,inputUnits:l.quote.inputUnits,expectedPriceCentavos:l.quote.priceCentavos,mode:l.mode}));
+ return cart.map(l=>({productId:l.product.id,optionId:l.quote.optionId,inputUnits:l.quote.inputUnits,expectedPriceCentavos:l.quote.priceCentavos,expectedStockPerOption:l.product.options.find(o=>o.id===l.quote.optionId)?.stockPerOption,expectedQuantityScale:l.product.options.find(o=>o.id===l.quote.optionId)?.quantityScale,mode:l.mode}));
 }

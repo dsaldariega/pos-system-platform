@@ -1,3 +1,5 @@
+import {assertRetailOptions} from "../templates/retail-options";
+import {assertAvailableStockUnit} from "../templates/capabilities";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {readEngine} from "./engine-selection";
 import {validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
@@ -18,6 +20,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   return enqueue(async()=>{
    await db.execAsync("BEGIN IMMEDIATE");
    try{if(await readEngine(db,businessId)!=="universal")throw Error("Universal inventory is not active.");
+    if(await db.getFirstAsync("SELECT business_id FROM pending_checkouts WHERE business_id=?",[businessId]))throw Error("Resolve the pending checkout before changing inventory.");
     const result=await action();await db.execAsync("COMMIT");return result;
    }catch(e){try{await db.execAsync("ROLLBACK");}catch{/* original failure */}throw e;}
   });
@@ -44,6 +47,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(profile?.template_id==="general-retail"){assertAvailableStockUnit("general-retail",p.stockUnit);assertRetailOptions(p.options);}
     if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
     const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     if(!Number.isSafeInteger(id)||id<=0)throw Error("Product ID exhausted.");
@@ -59,6 +63,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    return transaction(businessId,async()=>{
     const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(profile?.template_id==="general-retail"){assertAvailableStockUnit("general-retail",p.stockUnit);assertRetailOptions(p.options);}
     if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
     const cat=await category(businessId,p.category);
     await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,businessId,id]);

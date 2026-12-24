@@ -56,3 +56,6 @@ Schema 7 widens the profile template constraint with a startup snapshot. General
 
 ## Phase 9B.1 — capability consolidation
 Capability profiles now distinguish available features, planned features and the operational engine. The operational registry derives its capability metadata from that source, while the planning projection remains backward compatible. Business startup validates template/engine compatibility through the registry. Current Retail piece selling is enabled; pack configuration, variants, barcode and expiry support remain planned. AgriVet remains legacy until its migration and validation are complete. No schema changes or automatic data conversion in this increment.
+
+## Phase 9B.2 — Retail selling options
+Retail products now expose piece price, optional pack/box options (up to ten), subcategory and image selection. Pack size and independent price use the existing selling-options schema and shared stock in pieces. Retail writers validate supported units and options; pending checkout blocks inventory writes. New checkout requests can snapshot the option conversion as well as price while old request payloads remain compatible. AgriVet remains unchanged. Retail CSV still imports piece prices only; pack CSV and cross-template product editor remain future work.

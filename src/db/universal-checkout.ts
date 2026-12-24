@@ -7,7 +7,7 @@ export interface CheckoutDatabase extends MigrationDatabase {
  getAllAsync<T>(sql:string,params?:SqlValue[]):Promise<T[]>;
  getFirstAsync<T>(sql:string,params?:SqlValue[]):Promise<T|null>;
 }
-export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;mode:"quantity"|"value"};
+export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;mode:"quantity"|"value"};
 export type CheckoutRequest={businessId:string;requestId:string;tenderCentavos:number;lines:readonly CheckoutLine[]};
 type SaleRow={id:number;invoice_no:string;total_centavos:number;tender_centavos:number;change_centavos:number;request_payload:string|null};
 type ProductRow={name:string;stock_unit:StockUnit;stock_units:number;archived:number;allow_value_sale:number};
@@ -30,7 +30,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const profile=await db.getFirstAsync<{id:string;template_id:string}>("SELECT id,template_id FROM business_profiles WHERE id=?",[r.businessId]);
     if(!profile)throw Error("Business not found.");
     if(requireActive&&!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND operational_engine='universal'",[r.businessId])))throw Error("Universal checkout is not active.");
-    const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode])]);
+    const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode,...(l.expectedStockPerOption===undefined&&l.expectedQuantityScale===undefined?[]:[l.expectedStockPerOption,l.expectedQuantityScale])])]);
     const existing=await db.getFirstAsync<SaleRow>("SELECT id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload FROM universal_sales WHERE business_id=? AND request_id=?",[r.businessId,r.requestId]);
     // Existing request IDs are lookup-only. Never deduct stock twice. Caller must retain IDs across retries.
     if(existing){if(existing.request_payload!==payload)throw Error("Request ID already used with a different or unverifiable order.");await db.execAsync("COMMIT");return receipt(existing,true);}
@@ -40,7 +40,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      const product=await db.getFirstAsync<ProductRow>("SELECT name,stock_unit,stock_units,archived,allow_value_sale FROM universal_products WHERE business_id=? AND id=?",[r.businessId,line.productId]);
      if(!product||product.archived)throw Error("Product unavailable.");
      const row=await db.getFirstAsync<OptionRow>("SELECT id,label,stock_unit,stock_per_option,price_centavos,quantity_scale FROM selling_options WHERE business_id=? AND product_id=? AND id=?",[r.businessId,line.productId,line.optionId]);
-     if(!row||row.stock_unit!==product.stock_unit||row.price_centavos!==line.expectedPriceCentavos)throw Error("Selling option or price changed.");
+     if(!row||row.stock_unit!==product.stock_unit||row.price_centavos!==line.expectedPriceCentavos||(line.expectedStockPerOption!==undefined&&row.stock_per_option!==line.expectedStockPerOption)||(line.expectedQuantityScale!==undefined&&row.quantity_scale!==line.expectedQuantityScale))throw Error("Selling option or price changed.");
      const option:SellingOption={id:row.id,label:row.label,stockUnit:row.stock_unit,stockPerOption:row.stock_per_option,priceCentavos:row.price_centavos,quantityScale:row.quantity_scale};
      if(line.mode==="value"&&profile.template_id!=="agrivet")throw Error("Value selling is unavailable.");
      if(line.mode==="value"&&(!product.allow_value_sale||option.id!=="kilo"))throw Error("Value selling is disabled for this product.");
