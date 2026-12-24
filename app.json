@@ -12,7 +12,9 @@
     },
     "android": {
       "package": "com.dsaldariega.agrivetpos",
-      "permissions": ["android.permission.VIBRATE"]
+      "permissions": [
+        "android.permission.VIBRATE"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -31,7 +33,8 @@
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
