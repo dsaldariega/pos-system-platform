@@ -1,3 +1,4 @@
+import {salesPercentage,stockHealth} from "./dashboard-metrics";
 import {stepCanonicalLine,canIncreaseCanonicalLine} from "./canonical-cart";
 import {validPeriod,inReportPeriod,localDateKey} from "./report-period";
 import test from "node:test";
@@ -22,3 +23,5 @@ test("order step controls use piece, kilo, sack and peso steps with shared stock
  assert.equal(stepCanonicalLine(c,1,-1,feed).length,2);
  const p=addCanonicalPieces([],product,"piece",1);assert.equal(stepCanonicalLine(p,0,1,product)[0].quote.inputUnits,2);assert.equal(stepCanonicalLine(p,0,-1,product).length,0);
 });
+
+test("shared dashboard compares sales consistently in pesos or centavos",()=>{assert.equal(salesPercentage(125,100),25);assert.equal(salesPercentage(12500,10000),25);assert.equal(salesPercentage(75,100),-25);assert.equal(salesPercentage(0,100),-100);assert.equal(salesPercentage(100,100),0);assert.equal(salesPercentage(100,0),null);assert.equal(salesPercentage(0,0),null);assert.equal(salesPercentage(NaN,100),null);assert.equal(stockHealth(1,2,10),"restock");assert.equal(stockHealth(4,2,10),"critical");assert.equal(stockHealth(0,0,0),"healthy");});

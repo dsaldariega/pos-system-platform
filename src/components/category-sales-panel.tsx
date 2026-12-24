@@ -55,7 +55,7 @@ export function CategorySalesPanel({
                 style={{
                   height: 8,
                   width: (Math.max(0, item.total) / maxTotal) * 100 + "%",
-                  backgroundColor: C.primary,
+                  backgroundColor: C.greenMid,
                   borderRadius: 5,
                 }}
               />

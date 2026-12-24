@@ -2,7 +2,7 @@ import {localDateKey as day,reportDate as localDay} from "../features/pos/report
 import type {CheckoutDatabase} from "./universal-checkout";
 import {readEngine} from "./engine-selection";
 import {sumCentavos,type StockUnit} from "../domain/selling";
-export type ReportSale={id:number;invoice_no:string;created_at:string;total_centavos:number;tender_centavos:number;change_centavos:number;source:"legacy"|"universal"};
+export type ReportSale={id:number;invoice_no:string;created_at:string;total_centavos:number;tender_centavos:number;change_centavos:number;source:"legacy"|"universal";item_count?:number;items_summary?:string};
 export type ReportMovement={id:number;name:string;stock_unit:StockUnit;kind:string;delta:number;balance_after:number;reference:string;created_at:string};
 export type ReportActivity={key:string;created_at:string;name:string;kind:string;change:string;balance:string;reference:string;details:string;source:"legacy"|"universal"};
 export type CanonicalReports={activity:ReportActivity[];sales:ReportSale[];movements:ReportMovement[];todayCentavos:number;monthCentavos:number;todayCount:number;yesterdayCentavos:number;previousMonthCentavos:number;categorySales:{category:string;total:number}[]};
@@ -17,8 +17,13 @@ export async function readCanonicalReports(db:CheckoutDatabase,businessId:string
  const yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1),previousMonth=new Date(now.getFullYear(),now.getMonth()-1,1);
  const yesterdayCentavos=sumCentavos(sales.filter(s=>localDay(s.created_at)===day(yesterday)).map(s=>s.total_centavos));
  const previousMonthCentavos=sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(day(previousMonth).slice(0,7))).map(s=>s.total_centavos));
- const historic=await db.getAllAsync<{category:string;amount:number;created_at:string}>("SELECT i.category,i.line_total amount,s.created_at FROM sale_items i JOIN sales s ON s.business_id=i.business_id AND s.id=i.sale_id WHERE i.business_id=?",[businessId]);
- const snapshots=await db.getAllAsync<{category:string|null;amount:number;created_at:string}>("SELECT i.category_snapshot category,i.line_total_centavos amount,s.created_at FROM universal_sale_items i JOIN universal_sales s ON s.business_id=i.business_id AND s.id=i.sale_id WHERE i.business_id=?",[businessId]);
+ const historic=await db.getAllAsync<{sale_id:number;product_name:string;category:string;amount:number;created_at:string}>("SELECT i.sale_id,i.product_name,i.category,i.line_total amount,s.created_at FROM sale_items i JOIN sales s ON s.business_id=i.business_id AND s.id=i.sale_id WHERE i.business_id=?",[businessId]);
+ const snapshots=await db.getAllAsync<{sale_id:number;product_name:string;category:string|null;amount:number;created_at:string}>("SELECT i.sale_id,i.product_name,i.category_snapshot category,i.line_total_centavos amount,s.created_at FROM universal_sale_items i JOIN universal_sales s ON s.business_id=i.business_id AND s.id=i.sale_id WHERE i.business_id=?",[businessId]);
+ const summary=new Map<string,string[]>();
+ for(const [source,rows] of [["legacy",historic],["universal",snapshots]] as const){
+  for(const row of rows){const key=source+":"+row.sale_id,names=summary.get(key)??[];names.push(row.product_name);summary.set(key,names);}
+ }
+ for(const sale of sales){const names=summary.get(sale.source+":"+sale.id)??[];sale.item_count=names.length;sale.items_summary=names.join(", ");}
  const grouped=new Map<string,number[]>();
  for(const row of [...historic.map(v=>({...v,amount:cents(v.amount)})),...snapshots]){if(localDay(row.created_at)!==today)continue;const key=row.category?.trim()||"Unclassified (historical)";const amounts=grouped.get(key)??[];amounts.push(row.amount);grouped.set(key,amounts);}
  const categorySales=[...grouped].map(([category,amounts])=>({category,total:sumCentavos(amounts)})).sort((a,b)=>b.total-a.total);

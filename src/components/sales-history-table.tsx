@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Text } from "react-native";
 import type { Sale } from "@/types";
+import {localDateKey,reportDate,reportTimestamp} from "@/features/pos/report-period";
+type HistoryRow=Pick<Sale,"id"|"invoice_no"|"created_at"|"total_amount"|"item_count"|"items_summary">&{key?:string};
 import { useTheme } from "@/context/theme";
 import { Button, Input, FilterDropdown, TablePanel } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
@@ -11,7 +13,7 @@ export function SalesHistoryTable({
   onViewReport,
   limit,
 }: {
-  sales: Sale[];
+  sales: HistoryRow[];
   onViewAudit: () => void;
   onViewReport: () => void;
   limit?: number;
@@ -20,16 +22,12 @@ export function SalesHistoryTable({
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState("ALL");
   const today = new Date();
-  const todayKey = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0"),
-  ].join("-");
+  const todayKey = localDateKey(today);
   const monthKey = todayKey.slice(0, 7);
   const filtered = useMemo(
     () =>
       sales.filter((s) => {
-        const date = String(s.created_at || "").split(" ")[0];
+        const date = reportDate(String(s.created_at || ""));
         const matchesPeriod =
           period === "ALL" ||
           (period === "TODAY" && date === todayKey) ||
@@ -97,7 +95,7 @@ export function SalesHistoryTable({
       <DataTable
         rows={rows}
         minWidth={620}
-        keyExtractor={(s) => String(s.id)}
+        keyExtractor={(s) => s.key??String(s.id)}
         columns={[
           {
             key: "invoice",
@@ -118,7 +116,7 @@ export function SalesHistoryTable({
             width: 100,
             render: (s) => (
               <Text style={{ fontSize: 10, color: C.text }}>
-                {String(s.created_at || "").split(" ")[0] || "—"}
+                {reportDate(String(s.created_at || "")) || "—"}
               </Text>
             ),
           },
@@ -128,8 +126,7 @@ export function SalesHistoryTable({
             width: 76,
             render: (s) => (
               <Text style={{ fontSize: 10, color: C.muted }}>
-                {(String(s.created_at || "").split(" ")[1] || "").slice(0, 5) ||
-                  "—"}
+                {reportTimestamp(String(s.created_at || "")) || "—"}
               </Text>
             ),
           },
