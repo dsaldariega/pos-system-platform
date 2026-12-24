@@ -144,7 +144,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     </ScrollView>
     {step>0?<View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10,paddingHorizontal:16,paddingTop:compact?12:16,paddingBottom:compact?14:20,borderTopWidth:1,borderColor:C.border,backgroundColor:C.white}}>
       <Button label="Back" secondary disabled={busy} onPress={()=>navigate(step===2&&demo?0:step-1)}/>
-      {step<4?<Button label="Next" disabled={busy||!canNext} onPress={()=>navigate(step+1)}/>:<Button label={busy?(demo?"Generating sample history…":"Working…"):demo?"Generate demo business":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
+      {step<4?<Button label="Next" disabled={busy||!canNext} onPress={()=>navigate(step+1)}/>:<Button label={busy?(demo?"Generating sample…":"Working…"):demo?"Generate sample":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
     </View>:null}
   </SafeAreaView>;
 }
