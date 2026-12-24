@@ -41,8 +41,10 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
 
   const list=p.layout==="compact-list";
   const columns=list?1:cols;
+  const [catalogWidth,setCatalogWidth]=useState(0);
+  const tileWidth=catalogWidth>0?Math.max(1,Math.floor((catalogWidth-(columns-1)*(isCompact?8:10))/columns)):0;
   const layoutToggle=<View style={{flexDirection:"row",gap:4}}>{(["product-grid","compact-list"] as const).map(v=><Button key={v} label={v==="product-grid"?"Grid":"List"} compact secondary={p.layout!==v} disabled={p.layoutBusy} onPress={()=>void p.changeLayout(v)}/>)}</View>;
-  const renderProduct=(item:(typeof filtered)[number])=>{const presentation=presentLegacyProduct({...item,stock_qty:Math.max(0,remainingStock(cart,item))});return list?<CatalogListRow p={presentation} onPress={()=>selectProduct(item)}/>:<View style={{flex:1,minWidth:0}}><CatalogCard p={presentation} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;};
+  const renderProduct=(item:(typeof filtered)[number])=>{const presentation=presentLegacyProduct({...item,stock_qty:Math.max(0,remainingStock(cart,item))});return list?<CatalogListRow p={presentation} onPress={()=>selectProduct(item)}/>:<View style={{minWidth:0,...(tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}><CatalogCard p={presentation} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;};
   const confirmClear=()=>{if(cart.length)Alert.alert("Clear order?","Remove all items from the current order?",[{text:"Keep order",style:"cancel"},{text:"Clear order",style:"destructive",onPress:clearCart}]);};
   const emptyCatalog=<View style={{padding:20,alignItems:"center",gap:8}}><Text style={{color:C.text,fontWeight:"800",fontSize:15}}>{p.items.length?"No products found":"Your catalog is empty"}</Text><Text style={{color:C.muted,textAlign:"center"}}>{p.items.length?"Try a different search or category.":"Add your first product or import a CSV catalog in Inventory."}</Text>{!p.items.length?<Button label="Open inventory" compact onPress={()=>p.setTab("Inventory")}/>:null}</View>;
   const categories = [{ label: "All products", value: "All" }, ...p.categories.map(name => ({ label: name, value: name }))];
@@ -87,7 +89,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           </View>
           <FilterDropdown label="Sort" value={sorts.find((item) => item.value === sort)?.label || "A–Z"} options={sorts.map((item) => ({ label: item.label, value: item.value }))} onSelect={(value) => setSort(value as SortOption)} />
         </View>
-        <FlatList style={{ flex: 1 }} key={list?"phone-list":"phone-grid-"+columns} data={filtered} numColumns={columns} keyExtractor={(item) => String(item.id)}
+        <FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{ flex: 1 }} key={list?"phone-list":"phone-grid-"+columns} data={filtered} numColumns={columns} keyExtractor={(item) => String(item.id)}
           columnWrapperStyle={columns===1?undefined:{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
           ListEmptyComponent={emptyCatalog}
           renderItem={({item})=>renderProduct(item)} />
@@ -154,7 +156,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
         <View style={{flexDirection:"row",alignItems:"center",gap:8}}><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search products by name, category or SKU"/></View>{layoutToggle}</View>
         <ScrollView
           horizontal
-          style={{ flexGrow: 0, flexShrink: 0, maxHeight: 48 }}
+          style={{ flexGrow: 0, flexShrink: 0, maxHeight: TOUCH_TARGET+4 }}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{
             gap: 8,
@@ -270,6 +272,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           />
         </View>
         <FlatList
+          onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)}
           style={{ flex: 1 }}
           key={p.layout+"-"+columns}
           data={filtered}

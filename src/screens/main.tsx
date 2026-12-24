@@ -692,7 +692,7 @@ export function MainScreen() {
               <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
                 Inventory alerts · {stockAlerts.length}
               </Text>
-              <Pressable onPress={() => setAlertsOpen(false)} hitSlop={10}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close stock alerts" onPress={() => setAlertsOpen(false)} style={{width:TOUCH_TARGET,height:TOUCH_TARGET,alignItems:"center",justifyContent:"center",borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}>
                 <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
               </Pressable>
             </View>
@@ -819,7 +819,7 @@ export function MainScreen() {
                 >
                   {selected?.name}
                 </Text>
-                <Pressable onPress={() => setSelected(null)} hitSlop={10}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close selling dialog" onPress={() => setSelected(null)} style={{width:TOUCH_TARGET,height:TOUCH_TARGET,alignItems:"center",justifyContent:"center",borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}>
                   <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
                 </Pressable>
               </View>

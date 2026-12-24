@@ -51,7 +51,7 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
   }
   const field = (label:string,value:string,onChangeText:(value:string)=>void,numeric=false) => (
     <View key={label} style={{width:"48%",flexGrow:1,gap:4}}>
-      <Text style={{color:C.text,fontWeight:"700",fontSize:12}}>{label}</Text>
+      <Text style={{color:C.text,fontWeight:"700",fontSize:14}}>{label}</Text>
       <Input value={value} onChangeText={onChangeText} keyboardType={numeric?"decimal-pad":"default"} />
     </View>
   );
@@ -63,7 +63,7 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
           {field("SKU",sku,setSku)}{field("Product name",name,setName)}
           {field("Subcategory (optional)",subcategory,setSubcategory)}
           <View style={{width:"48%",flexGrow:1,gap:4}}>
-            <Text style={{color:C.text,fontWeight:"700",fontSize:12}}>Category</Text>
+            <Text style={{color:C.text,fontWeight:"700",fontSize:14}}>Category</Text>
             <FilterDropdown label="Category" value={category||"Select category"} options={categories.map(c=>({label:c,value:c}))} onSelect={setCategory}/>
           </View>
           {field("New category (optional)",newCategory,setNewCategory)}
