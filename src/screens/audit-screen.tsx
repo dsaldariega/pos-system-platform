@@ -161,9 +161,9 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
             {
               key: "time",
               label: "DATE / TIME",
-              width: 150,
+              width: 180,
               render: (a) => (
-                <Text style={{ fontSize: 10, color: C.muted }}>
+                <Text style={{ fontSize: 14, color: C.muted }}>
                   {a.timestamp}
                 </Text>
               ),
@@ -171,11 +171,11 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
             {
               key: "type",
               label: "ACTIVITY",
-              width: 130,
+              width: 155,
               render: (a) => (
                 <Text
                   style={{
-                    fontSize: 10,
+                    fontSize: 14,
                     fontWeight: "900",
                     color: C.text,
                   }}
@@ -192,7 +192,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
                 <Text
                   numberOfLines={2}
                   style={{
-                    fontSize: 10,
+                    fontSize: 14,
                     fontWeight: "800",
                     color: C.text,
                   }}
@@ -206,7 +206,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
               label: "REFERENCE",
               width: 130,
               render: (a) => (
-                <Text style={{ fontSize: 10, color: C.text }}>
+                <Text style={{ fontSize: 14, color: C.text }}>
                   {a.reference_no || "—"}
                 </Text>
               ),
@@ -214,9 +214,9 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
             {
               key: "change",
               label: "CHANGE",
-              width: 170,
+              width: 195,
               render: (a) => (
-                <Text style={{ fontSize: 10, color: C.text }}>
+                <Text style={{ fontSize: 14, color: C.text }}>
                   {a.old_value
                     ? a.old_value +
                       " → " +
@@ -232,7 +232,7 @@ export function AuditScreen({ screenProps: p }: ScreenProps) {
               label: "DETAILS",
               width: 250,
               render: (a) => (
-                <Text style={{ fontSize: 10, color: C.muted }}>
+                <Text style={{ fontSize: 14, color: C.muted }}>
                   {a.details}
                 </Text>
               ),

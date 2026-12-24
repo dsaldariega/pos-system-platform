@@ -1,3 +1,4 @@
+import {catalogColumnCount,SIDE_NAV_WIDTH} from "../theme/ui-metrics";
 import {CurrentOrder} from "../features/pos/current-order";
 import {quoteOperationalOption} from "../domain/agrivet-selling";
 import {sumCentavos} from "../domain/selling";
@@ -36,7 +37,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [adjust,setAdjust]=useState<OperationalProduct|null>(null);
  const wide=width>900;
  const panelWidth=Math.max(320,Math.min(390,width*0.32));
- const total=canonicalTotal(cart),columns=list?1:wide?(width-panelWidth-110>=750?4:width-panelWidth-110>=500?3:2):width<580?1:2;
+ const total=canonicalTotal(cart),columns=list?1:catalogColumnCount(width-(wide?SIDE_NAV_WIDTH+panelWidth+44:24));
  async function reload(){setItems(await session.catalog());}
  useEffect(()=>{let active=true;setInitializing(true);Promise.all([session.catalog(),session.pending()]).then(([v,p])=>{if(active){setItems(v);pending.current=p?{id:p.requestId,tender:p.tenderCentavos,lines:[...p.lines]}:null;if(p)setMessage("Unconfirmed checkout recovered. Retry to retrieve or complete the sale.");}}).catch(e=>{if(active){setBlocked(true);setError(String(e));}}).finally(()=>{if(active)setInitializing(false);});return()=>{active=false;};},[session]);
  function changeCart(next:CanonicalCartLine[]){if(!lock.current&&!pending.current&&!blocked&&!initializing){cartRef.current=next;setCart(next);setError("");setMessage("");}}
@@ -72,8 +73,8 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
  return <View style={{flex:1,backgroundColor:C.bg}}>
  <View style={{backgroundColor:C.white,borderBottomWidth:1,borderColor:C.border,paddingHorizontal:10,paddingVertical:6,flexDirection:"row",alignItems:"center",gap:8}}>
- <View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={1} style={{color:C.muted,fontSize:11,fontWeight:"700"}}>{business.profile.name}</Text><Text numberOfLines={1} style={{color:C.text,fontWeight:"900",fontSize:wide?18:14}}>{OPERATIONAL_TITLES[tab]}</Text></View>
- <Button compact secondary label="Settings" disabled={frozen||cart.length>0} onPress={()=>setSettings(true)}/><Button compact secondary label="Appearance" disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><Button compact secondary label={mode==="dark"?"Light Mode":"Dark Mode"} disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next={...currentAppearance,mode:mode==="dark"?"light" as const:"dark" as const};void saveAppearance(session.businessId,next).then(()=>setAppearance(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/>
+ <View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={1} style={{color:C.muted,fontSize:13,fontWeight:"700"}}>{business.profile.name}</Text><Text numberOfLines={1} style={{color:C.text,fontWeight:"900",fontSize:wide?20:16}}>{OPERATIONAL_TITLES[tab]}</Text></View>
+ <Button compact secondary label="Settings" disabled={frozen||cart.length>0} onPress={()=>setSettings(true)}/><Button compact secondary label={wide?"Appearance":"Theme"} disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><Button compact secondary label={mode==="dark"?(wide?"Light Mode":"Light"):(wide?"Dark Mode":"Dark")} disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next={...currentAppearance,mode:mode==="dark"?"light" as const:"dark" as const};void saveAppearance(session.businessId,next).then(()=>setAppearance(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/>
  </View>
  <View style={{flex:1,flexDirection:wide?"row":"column",minHeight:0}}>
  {wide?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide disabled={navDisabled}/>:null}
@@ -82,9 +83,9 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}{message?<Text style={{color:C.success}}>{message}</Text>:null}
  {tab==="Dashboard"?<CanonicalDashboardScreen session={session} items={items} onNavigate={navigate}/>:tab==="Reports"||tab==="Activity"?<CanonicalReportsScreen key={tab} session={session} activity={tab==="Activity"}/>:<View style={{flex:1,flexDirection:tab==="POS"&&!wide?"column":"row",gap:12,minHeight:0}}>
  {tab==="Inventory"?<TablePanel title="Inventory records" description="Manage products and stock movements." style={{flex:1,minHeight:0}} search={<Input value={search} onChangeText={setSearch} placeholder="Search products…"/>} filters={<>{categoryFilter}{sortFilter}<FilterDropdown label="Stock" value={status} options={choices(["All","Out of stock","Low stock","Healthy"])} onSelect={setStatus}/></>} actions={<View style={{flexDirection:"row",gap:6}}><Button compact secondary label="Import / Export" disabled={frozen} onPress={()=>setCsvOpen(true)}/><Button compact label="Add product" disabled={frozen} onPress={()=>setEdit("new")}/></View>}><DataTable fillHeight resetKey={JSON.stringify([search,category,sort,status])} rows={filtered} minWidth={760} keyExtractor={p=>String(p.id)} columns={[
- {key:"sku",label:"SKU",width:110,render:p=><Text style={{color:C.text}}>{p.sku}</Text>},
- {key:"name",label:"PRODUCT",width:200,render:p=><Text style={{color:C.text,fontWeight:"800"}}>{p.name}</Text>},
- {key:"category",label:"CATEGORY",width:130,render:p=><Text style={{color:C.muted}}>{p.category}</Text>},
+ {key:"sku",label:"SKU",width:135,render:p=><Text style={{color:C.text,fontSize:14}}>{p.sku}</Text>},
+ {key:"name",label:"PRODUCT",width:210,render:p=><Text style={{color:C.text,fontSize:15,fontWeight:"800"}}>{p.name}</Text>},
+ {key:"category",label:"CATEGORY",width:145,render:p=><Text style={{color:C.muted,fontSize:14}}>{p.category}</Text>},
  {key:"stock",label:"STOCK",width:110,render:p=><Text style={{color:C.text}}>{presentCanonicalProduct(p).stockLabel}</Text>},
  {key:"price",label:"PRICE",width:110,render:p=><Text style={{color:C.text}}>{presentCanonicalProduct(p).priceLabel}</Text>},
  ...(business.profile.templateId==="agrivet"?[{key:"batch",label:"BATCH",width:110,render:(p:OperationalProduct)=><Text style={{color:C.muted}}>{p.batchNumber||"—"}</Text>},{key:"expiry",label:"EXPIRY",width:115,render:(p:OperationalProduct)=><Text style={{color:C.text}}>{p.expiryDate||"—"}</Text>}]:[]),

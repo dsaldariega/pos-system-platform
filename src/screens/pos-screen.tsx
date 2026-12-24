@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { SortOption } from "@/types";
 import { Button, Input, Panel, FilterDropdown } from "@/components/ui";
-import { ProductCard,CatalogListRow } from "@/components/product-card";
+import { CatalogCard,CatalogListRow } from "@/components/product-card";
+import {remainingStock} from "@/features/pos/cart";
+import {TOUCH_TARGET} from "@/theme/ui-metrics";
 import {presentLegacyProduct} from "@/features/pos/catalog-presentation";
 import type { ScreenViewModel } from "@/screens/screen-props";
 
@@ -40,7 +42,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
   const list=p.layout==="compact-list";
   const columns=list?1:cols;
   const layoutToggle=<View style={{flexDirection:"row",gap:4}}>{(["product-grid","compact-list"] as const).map(v=><Button key={v} label={v==="product-grid"?"Grid":"List"} compact secondary={p.layout!==v} disabled={p.layoutBusy} onPress={()=>void p.changeLayout(v)}/>)}</View>;
-  const renderProduct=(item:(typeof filtered)[number])=>list?<CatalogListRow p={presentLegacyProduct(item)} onPress={()=>selectProduct(item)}/>:<View style={{flex:1,minWidth:0}}><ProductCard p={item} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;
+  const renderProduct=(item:(typeof filtered)[number])=>{const presentation=presentLegacyProduct({...item,stock_qty:Math.max(0,remainingStock(cart,item))});return list?<CatalogListRow p={presentation} onPress={()=>selectProduct(item)}/>:<View style={{flex:1,minWidth:0}}><CatalogCard p={presentation} compact={isCompact} onPress={()=>selectProduct(item)}/></View>;};
+  const confirmClear=()=>{if(cart.length)Alert.alert("Clear order?","Remove all items from the current order?",[{text:"Keep order",style:"cancel"},{text:"Clear order",style:"destructive",onPress:clearCart}]);};
   const emptyCatalog=<View style={{padding:20,alignItems:"center",gap:8}}><Text style={{color:C.text,fontWeight:"800",fontSize:15}}>{p.items.length?"No products found":"Your catalog is empty"}</Text><Text style={{color:C.muted,textAlign:"center"}}>{p.items.length?"Try a different search or category.":"Add your first product or import a CSV catalog in Inventory."}</Text>{!p.items.length?<Button label="Open inventory" compact onPress={()=>p.setTab("Inventory")}/>:null}</View>;
   const categories = [{ label: "All products", value: "All" }, ...p.categories.map(name => ({ label: name, value: name }))];
 
@@ -59,24 +62,24 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
     return (
       <View style={{ flex: 1, paddingHorizontal: 9, paddingTop: 8, paddingBottom: 8, gap: 8 }}>
         <View style={{flexDirection:"row",alignItems:"center",gap:6}}><View style={{flex:1}}><Input value={search} onChangeText={setSearch} placeholder="Search products"/></View>{layoutToggle}</View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: 44, maxHeight: 44 }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: TOUCH_TARGET, maxHeight: TOUCH_TARGET }} contentContainerStyle={{ gap: 7, alignItems: "center" }}>
           {categories.map((item) => {
             const active = category === item.value;
             return <Pressable key={item.value} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setCategory(item.value); setSubcategory("All"); }}
-              style={({ pressed }) => ({ height: 44, minHeight: 44, paddingHorizontal: 14, borderRadius: C.radiusControl, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white, justifyContent: "center", opacity: pressed ? 0.78 : 1 })}>
-              <Text style={{ fontSize: 12, fontWeight: "800", color: active ? C.greenMid : C.text }}>{item.label}</Text>
+              style={({ pressed }) => ({ height: TOUCH_TARGET, minHeight: TOUCH_TARGET, paddingHorizontal: 14, borderRadius: C.radiusControl, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white, justifyContent: "center", opacity: pressed ? 0.78 : 1 })}>
+              <Text style={{ fontSize: 14, fontWeight: "800", color: active ? C.greenMid : C.text }}>{item.label}</Text>
             </Pressable>;
           })}
         </ScrollView>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, zIndex: 8, height: 44, minHeight: 44 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, zIndex: 8, height: TOUCH_TARGET, minHeight: TOUCH_TARGET }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            {category === "All" ? <Text numberOfLines={1} style={{ height: 44, textAlignVertical: "center", fontSize: 11, color: C.muted }}>Browse all available products</Text> : (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ height: 44, maxHeight: 44, flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
+            {category === "All" ? <Text numberOfLines={1} style={{ height: TOUCH_TARGET, textAlignVertical: "center", fontSize: 13, color: C.muted }}>Browse all available products</Text> : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ height: TOUCH_TARGET, maxHeight: TOUCH_TARGET, flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: "center" }}>
                 {["All", ...subcategories].map((value) => {
                   const active = subcategory === value;
                   return <Pressable key={value} onPress={() => setSubcategory(value)} accessibilityRole="button" accessibilityState={{ selected: active }}
-                    style={{ height: 44, minHeight: 44, paddingHorizontal: 10, justifyContent: "center", borderRadius: C.radiusCompact, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white }}>
-                    <Text style={{ fontSize: 11, fontWeight: "700", color: active ? C.greenMid : C.text }}>{value}</Text>
+                    style={{ height: TOUCH_TARGET, minHeight: TOUCH_TARGET, paddingHorizontal: 10, justifyContent: "center", borderRadius: C.radiusCompact, borderWidth: 1, borderColor: active ? C.greenMid : C.border, backgroundColor: active ? C.pale : C.white }}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: active ? C.greenMid : C.text }}>{value}</Text>
                   </Pressable>;
                 })}
               </ScrollView>
@@ -84,14 +87,14 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           </View>
           <FilterDropdown label="Sort" value={sorts.find((item) => item.value === sort)?.label || "A–Z"} options={sorts.map((item) => ({ label: item.label, value: item.value }))} onSelect={(value) => setSort(value as SortOption)} />
         </View>
-        <FlatList style={{ flex: 1 }} key={list?"phone-list":"phone-grid"} data={filtered} numColumns={list?1:2} keyExtractor={(item) => String(item.id)}
-          columnWrapperStyle={list?undefined:{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
+        <FlatList style={{ flex: 1 }} key={list?"phone-list":"phone-grid-"+columns} data={filtered} numColumns={columns} keyExtractor={(item) => String(item.id)}
+          columnWrapperStyle={columns===1?undefined:{ gap: 8, alignItems: "stretch" }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator
           ListEmptyComponent={emptyCatalog}
           renderItem={({item})=>renderProduct(item)} />
         <Panel style={{ padding: 10, gap: 8, flexShrink: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 10, fontWeight: "800", color: C.muted }}>CURRENT ORDER · {cart.length} {cart.length === 1 ? "ITEM" : "ITEMS"}</Text>
+              <Text style={{ fontSize: 13, fontWeight: "800", color: C.muted }}>CURRENT ORDER · {cart.length} {cart.length === 1 ? "ITEM" : "ITEMS"}</Text>
               <Text style={{ fontSize: 21, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(total)}</Text>
             </View>
             <Button label="View order" compact secondary onPress={() => setCartSheetOpen(true)} />
@@ -104,31 +107,31 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
             <View style={{ maxHeight: Math.round(height * 0.88), minHeight: Math.min(260, Math.round(height * 0.55)), backgroundColor: C.white, borderTopLeftRadius: C.radiusModal, borderTopRightRadius: C.radiusModal, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16, gap: 10, borderWidth: 1, borderColor: C.border }}>
               <View style={{ alignSelf: "center", width: 42, height: 4, borderRadius: 3, backgroundColor: C.border, marginBottom: 2 }} />
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <View style={{ gap: 2 }}><Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>Current order</Text><Text style={{ fontSize: 12, color: C.muted }}>{cart.length} {cart.length === 1 ? "line item" : "line items"}</Text></View>
-                <View style={{ flexDirection: "row", gap: 7, alignItems: "center" }}><Button label="Clear" compact secondary disabled={!cart.length} onPress={clearCart} /><Button label="Done" compact secondary onPress={() => setCartSheetOpen(false)} /></View>
+                <View style={{ gap: 2 }}><Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>Current order</Text><Text style={{ fontSize: 14, color: C.muted }}>{cart.length} {cart.length === 1 ? "line item" : "line items"}</Text></View>
+                <View style={{ flexDirection: "row", gap: 7, alignItems: "center" }}><Button label="Clear" compact secondary disabled={!cart.length} onPress={confirmClear} /><Button label="Done" compact secondary onPress={() => setCartSheetOpen(false)} /></View>
               </View>
               <View style={{ height: 1, backgroundColor: C.border }} />
               <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12, gap: 10 }} keyboardShouldPersistTaps="handled">
-                {cart.length === 0 ? <View style={{ padding: 30, alignItems: "center", gap: 7 }}><Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>Your order is empty</Text><Text style={{ fontSize: 12, color: C.muted }}>Select a product to add it to this sale.</Text></View> : cart.map((line) => (
+                {cart.length === 0 ? <View style={{ padding: 30, alignItems: "center", gap: 7 }}><Text style={{ fontSize: 15, fontWeight: "800", color: C.text }}>Your order is empty</Text><Text style={{ fontSize: 14, color: C.muted }}>Select a product to add it to this sale.</Text></View> : cart.map((line) => (
                   <View key={line.product.id + "-" + line.saleMode} style={{ padding: 12, gap: 10, borderWidth: 1, borderColor: C.border, borderRadius: C.radiusCard, backgroundColor: C.surfaceAlt }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: "800", color: C.text }}>{line.product.name}</Text><Text style={{ fontSize: 11, color: C.muted }}>{line.saleMode} · {money(line.unitPrice)}/{line.saleMode==="SACK"?"sack":"kg"}</Text></View>
-                      <Text style={{ fontSize: 17, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(line.lineTotal)}</Text>
+                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text numberOfLines={2} style={{ fontSize: 15, lineHeight: 20, fontWeight: "800", color: C.text }}>{line.product.name}</Text><Text style={{ fontSize: 13, color: C.muted }}>{line.saleMode} · {money(line.unitPrice)}/{line.saleMode==="SACK"?"sack":"kg"}</Text></View>
+                      <Text style={{ fontSize: 19, fontWeight: "900", color: C.green, fontVariant: ["tabular-nums"] }}>{money(line.lineTotal)}</Text>
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                        <Pressable accessibilityRole="button" accessibilityLabel={"Decrease " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "decrease")} style={{ width: 44, height: 44, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.text }}>−</Text></Pressable>
-                        <Text style={{ minWidth: 72, textAlign: "center", fontSize: 12, fontWeight: "800", color: C.text }}>{lineQuantity(line)}</Text>
-                        <Pressable accessibilityRole="button" accessibilityLabel={"Increase " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "increase")} style={{ width: 44, height: 44, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.pale, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.greenMid }}>+</Text></Pressable>
+                        <Pressable accessibilityRole="button" accessibilityLabel={"Decrease " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "decrease")} style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.border, backgroundColor: C.surfaceAlt, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.text }}>−</Text></Pressable>
+                        <Text style={{ minWidth: 72, textAlign: "center", fontSize: 14, fontWeight: "800", color: C.text }}>{lineQuantity(line)}</Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel={"Increase " + line.product.name + " quantity"} onPress={() => adjustCartLine(line, "increase")} style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, borderRadius: C.radiusControl, borderWidth: 1, borderColor: C.greenMid, backgroundColor: C.pale, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 22, fontWeight: "700", color: C.greenMid }}>+</Text></Pressable>
                       </View>
-                      <Pressable accessibilityRole="button" accessibilityLabel={"Remove " + line.product.name + " from order"} onPress={() => removeLine(line)} style={{ minWidth: 54, minHeight: 42, paddingHorizontal: 10, borderRadius: C.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: C.redBg }}><Text style={{ fontSize: 11, fontWeight: "800", color: C.red }}>Remove</Text></Pressable>
+                      <Pressable accessibilityRole="button" accessibilityLabel={"Remove " + line.product.name + " from order"} onPress={() => removeLine(line)} style={{ minWidth: 54, minHeight: TOUCH_TARGET, paddingHorizontal: 10, borderRadius: C.radiusControl, alignItems: "center", justifyContent: "center", backgroundColor: C.redBg }}><Text style={{ fontSize: 13, fontWeight: "800", color: C.red }}>Remove</Text></Pressable>
                     </View>
                   </View>
                 ))}
               </ScrollView>
               <View style={{ height: 1, backgroundColor: C.border }} />
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                <View style={{ gap: 2 }}><Text style={{ fontSize: 10, fontWeight: "800", color: C.muted }}>AMOUNT DUE</Text><Text style={{ fontSize: 22, fontWeight: "900", color: C.green }}>{money(total)}</Text></View>
+                <View style={{ gap: 2 }}><Text style={{ fontSize: 13, fontWeight: "800", color: C.muted }}>AMOUNT DUE</Text><Text style={{ fontSize: 22, fontWeight: "900", color: C.green }}>{money(total)}</Text></View>
                 <Button label={"Proceed to checkout · " + money(total)} compact disabled={!cart.length} onPress={() => { setCartSheetOpen(false); openCheckout(); }} />
               </View>
             </View>
@@ -171,7 +174,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                   setSubcategory("All");
                 }}
                 style={({ pressed }) => ({
-                  minHeight: 42,
+                  minHeight: TOUCH_TARGET,
                   paddingHorizontal: 16,
                   borderRadius: C.radiusControl,
                   borderWidth: 1,
@@ -207,14 +210,14 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
           <View style={{ flex: 1, minWidth: 0 }}>
             {category === "All" ? (
               <View style={{ minHeight: 38, justifyContent: "center" }}>
-                <Text style={{ fontSize: 12, color: C.muted }}>
+                <Text style={{ fontSize: 14, color: C.muted }}>
                   Choose a category to filter by subcategory.
                 </Text>
               </View>
             ) : (
               <ScrollView
                 horizontal
-                style={{ flexGrow: 0, flexShrink: 0, maxHeight: 42 }}
+                style={{ flexGrow: 0, flexShrink: 0, maxHeight: TOUCH_TARGET+4 }}
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{
                   gap: 7,
@@ -231,7 +234,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       accessibilityState={{ selected: active }}
                       onPress={() => setSubcategory(value)}
                       style={({ pressed }) => ({
-                        minHeight: 36,
+                        minHeight: TOUCH_TARGET,
                         paddingHorizontal: 12,
                         borderRadius: C.radiusCompact,
                         borderWidth: 1,
@@ -243,7 +246,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     >
                       <Text
                         style={{
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: "700",
                           color: active ? C.greenMid : C.text,
                         }}
@@ -318,7 +321,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
             <Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>
               Current order
             </Text>
-            <Text style={{ fontSize: 12, color: C.muted }}>
+            <Text style={{ fontSize: 14, color: C.muted }}>
               {cart.length} {cart.length === 1 ? "line item" : "line items"}
             </Text>
           </View>
@@ -329,7 +332,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                 compact
                 secondary
                 disabled={!cart.length}
-                onPress={clearCart}
+                onPress={confirmClear}
               />
             )}
             {isCompact && (
@@ -366,7 +369,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                 Your order is empty
               </Text>
               <Text
-                style={{ fontSize: 12, color: C.muted, textAlign: "center" }}
+                style={{ fontSize: 14, color: C.muted, textAlign: "center" }}
               >
                 Select an available product to add it to this sale.
               </Text>
@@ -395,22 +398,20 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     <Text
                       numberOfLines={2}
                       style={{
-                        fontSize: 13,
-                        lineHeight: 18,
+                        fontSize: 15, lineHeight: 20,
                         fontWeight: "800",
                         color: C.text,
                       }}
                     >
                       {line.product.name}
                     </Text>
-                    <Text style={{ fontSize: 11, color: C.muted }}>
+                    <Text style={{ fontSize: 13, color: C.muted }}>
                       {line.saleMode} · {money(line.unitPrice)}/{line.saleMode==="SACK"?"sack":"kg"}
                     </Text>
                   </View>
                   <Text
                     style={{
-                      fontSize: 17,
-                      fontWeight: "900",
+                      fontSize: 19, fontWeight: "900",
                       color: C.green,
                       fontVariant: ["tabular-nums"],
                     }}
@@ -423,6 +424,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    flexWrap: "wrap",
                     gap: 8,
                   }}
                 >
@@ -440,8 +442,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       }
                       onPress={() => adjustCartLine(line, "decrease")}
                       style={({ pressed }) => ({
-                        width: 44,
-                        height: 44,
+                        width: TOUCH_TARGET, height: TOUCH_TARGET,
                         borderRadius: C.radiusControl,
                         borderWidth: 1,
                         borderColor: C.border,
@@ -465,7 +466,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       style={{
                         minWidth: 72,
                         textAlign: "center",
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: "800",
                         color: C.text,
                       }}
@@ -479,8 +480,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                       }
                       onPress={() => adjustCartLine(line, "increase")}
                       style={({ pressed }) => ({
-                        width: 44,
-                        height: 44,
+                        width: TOUCH_TARGET, height: TOUCH_TARGET,
                         borderRadius: C.radiusControl,
                         borderWidth: 1,
                         borderColor: C.greenMid,
@@ -508,8 +508,8 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     }
                     onPress={() => removeLine(line)}
                     style={({ pressed }) => ({
-                      minWidth: 42,
-                      minHeight: 42,
+                      minWidth: TOUCH_TARGET,
+                      minHeight: TOUCH_TARGET,
                       paddingHorizontal: 10,
                       borderRadius: C.radiusControl,
                       alignItems: "center",
@@ -519,7 +519,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                     })}
                   >
                     <Text
-                      style={{ fontSize: 11, fontWeight: "800", color: C.red }}
+                      style={{ fontSize: 13, fontWeight: "800", color: C.red }}
                     >
                       Remove
                     </Text>
@@ -550,7 +550,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
             }}
           >
             <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 12, fontWeight: "800", color: C.muted }}>
+              <Text style={{ fontSize: 14, fontWeight: "800", color: C.muted }}>
                 AMOUNT DUE
               </Text>
               <Text
@@ -564,7 +564,7 @@ export function PosScreen({ screenProps: p }: ScreenProps) {
                 {money(total)}
               </Text>
             </View>
-            <Text style={{ fontSize: 11, color: C.muted }}>
+            <Text style={{ fontSize: 13, color: C.muted }}>
               {cart.reduce((sum, line) => sum + line.quantityKg, 0).toFixed(2)} kg
             </Text>
           </View>

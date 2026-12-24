@@ -1,3 +1,4 @@
+import {catalogColumnCount,SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
 import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
 import { getOperationalTemplate } from "@/templates/registry";
@@ -141,7 +142,8 @@ export function MainScreen() {
   const isCompact = width <= 900;
   const isWide = width > 900;
   const modalCentered = true;
-  const cols = isCompact ? 2 : width > 1240 ? 5 : width > 960 ? 4 : 3;
+  const orderWidth=Math.max(300,Math.min(360,width*0.27));
+  const cols=catalogColumnCount(width-(isWide?SIDE_NAV_WIDTH+orderWidth+42:24));
   const reload = async () => {
     await refresh();
     const [s, sl, a, cs, cats] = await Promise.all([
@@ -524,10 +526,10 @@ export function MainScreen() {
         >
           <View style={{ flex: 1, gap: 2 }}>
             {businessId.startsWith("demo-")?<Text style={{color:C.warning,fontSize:12,fontWeight:"900"}}>DEMO — sample data only</Text>:null}
-            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize:11,fontWeight:"700"}}>{business.profile.name}</Text>:null}
+            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize: 13,fontWeight:"700"}}>{business.profile.name}</Text>:null}
             <Text numberOfLines={1}
               style={{
-                fontSize: isCompact ? 14 : width > 700 ? 18 : 16,
+                fontSize: isCompact ? 16 : 20,
                 fontWeight: "900",
                 color: C.text,
               }}
@@ -566,7 +568,7 @@ export function MainScreen() {
             >
               <Text
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: "900",
                   color:
                     salesDelta === null
@@ -592,7 +594,7 @@ export function MainScreen() {
               style={{
                 paddingHorizontal: 10,
                 paddingVertical: 7,
-                minHeight:44,justifyContent:"center",
+                minHeight:TOUCH_TARGET,justifyContent:"center",
                 borderRadius: C.radiusControl,
                 backgroundColor: stockAlerts.length ? C.warningBg : C.bg,
                 borderWidth: 1,
@@ -601,7 +603,7 @@ export function MainScreen() {
             >
               <Text
                 style={{
-                  fontSize: 10,
+                  fontSize: 13,
                   fontWeight: "900",
                   color: stockAlerts.length ? C.warning : C.muted,
                 }}
@@ -613,7 +615,7 @@ export function MainScreen() {
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
               <Button label="Settings" compact secondary onPress={()=>setSettingsOpen(true)}/>
-              <Button label="Appearance" compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
+              <Button label={isCompact?"Theme":"Appearance"} compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -628,7 +630,7 @@ export function MainScreen() {
                 style={{
                   paddingHorizontal: 10,
                   paddingVertical: 7,
-                  minHeight:44,
+                  minHeight:TOUCH_TARGET,
                   borderRadius: C.radiusControl,
                   backgroundColor: C.pale,
                   borderWidth: 1,
@@ -638,13 +640,13 @@ export function MainScreen() {
                   gap: 6,
                 }}
               >
-                <Text style={{ fontSize: 11, color: C.green }}>
+                <Text style={{ fontSize: 13, color: C.green }}>
                   {themeMode === "dark" ? "☀" : "☾"}
                 </Text>
                 <Text
-                  style={{ fontSize: 10, fontWeight: "900", color: C.green }}
+                  style={{ fontSize: 13, fontWeight: "900", color: C.green }}
                 >
-                  {themeMode === "dark" ? "Light Mode" : "Dark Mode"}
+                  {themeMode === "dark" ? (isCompact?"Light":"Light Mode") : (isCompact?"Dark":"Dark Mode")}
                 </Text>
               </Pressable>
             </View>
@@ -723,7 +725,7 @@ export function MainScreen() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 10,
+                        fontSize: 13,
                         fontWeight: "900",
                         color: p.stock_qty <= 0 ? C.red : C.warning,
                       }}
@@ -821,12 +823,12 @@ export function MainScreen() {
                   <Text style={{ fontSize: 20, color: C.muted }}>×</Text>
                 </Pressable>
               </View>
-              <Text style={{ fontSize: 11, color: C.muted }}>
+              <Text style={{ fontSize: 13, color: C.muted }}>
                 Price per Kilo: {money(selected?.price_per_kg || 0)}/kg | Sack (
                 {selected?.sack_kg || 0}kg): {money(selected?.sack_price || 0)}
               </Text>
               <Text
-                style={{ fontSize: 11, fontWeight: "700", color: C.greenMid }}
+                style={{ fontSize: 13, fontWeight: "700", color: C.greenMid }}
               >
                 Available Stock:{" "}
                 {selected ? remaining(selected).toFixed(2) : "0"} kg
@@ -854,7 +856,7 @@ export function MainScreen() {
               </View>
               <View style={{ gap: 4 }}>
                 <Text
-                  style={{ fontSize: 11, fontWeight: "700", color: C.muted }}
+                  style={{ fontSize: 13, fontWeight: "700", color: C.muted }}
                 >
                   {mode === "KILO"
                     ? "Type Quantity Directly (kg):"
@@ -911,7 +913,7 @@ export function MainScreen() {
                     borderRadius: C.radiusControl,
                     backgroundColor: C.redBg,
                     color: C.red,
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: "800",
                     textAlign: "center",
                   }}
@@ -1055,7 +1057,7 @@ export function MainScreen() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Product name
                 </Text>
@@ -1063,7 +1065,7 @@ export function MainScreen() {
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Price per kilo (₱)
                 </Text>
@@ -1075,7 +1077,7 @@ export function MainScreen() {
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Price per sack (₱)
                 </Text>
@@ -1087,7 +1089,7 @@ export function MainScreen() {
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
                 <Text
-                  style={{ color: C.text, fontSize: 11, fontWeight: "700" }}
+                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
                 >
                   Stock quantity (kg)
                 </Text>
@@ -1238,7 +1240,7 @@ export function MainScreen() {
                 </View>
               ))}
             </View>
-            <Text style={{ color: C.text, fontSize: 11, fontWeight: "700" }}>
+            <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>
               {adjustMode === "SET"
                 ? "Set New Exact Stock Quantity (kg)"
                 : adjustMode === "ADD"
@@ -1292,7 +1294,7 @@ export function MainScreen() {
                 gap: 3,
               }}
             >
-              <Text style={{ fontSize: 10, color: C.muted, fontWeight: "700" }}>
+              <Text style={{ fontSize: 13, color: C.muted, fontWeight: "700" }}>
                 BEFORE → AFTER STOCK
               </Text>
               <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
@@ -1373,7 +1375,7 @@ export function MainScreen() {
                 gap: 5,
               }}
             >
-              <Text style={{ fontSize: 10, fontWeight: "900", color: C.muted }}>
+              <Text style={{ fontSize: 13, fontWeight: "900", color: C.muted }}>
                 TOTAL AMOUNT
               </Text>
               <Text style={{ fontSize: 27, fontWeight: "900", color: C.text }}>
@@ -1388,14 +1390,14 @@ export function MainScreen() {
                 gap: 4,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: "800", color: C.text }}>
+              <Text style={{ fontSize: 13, fontWeight: "800", color: C.text }}>
                 {new Set(cart.map((line) => line.product.id)).size} kinds ·{" "}
                 {cart
                   .reduce((sum, line) => sum + line.quantityKg, 0)
                   .toFixed(2)}{" "}
                 kg total stock deduction
               </Text>
-              <Text style={{ fontSize: 10, color: C.muted }}>
+              <Text style={{ fontSize: 13, color: C.muted }}>
                 Sack packaging:{" "}
                 {cart
                   .filter((line) => line.saleMode === "SACK")

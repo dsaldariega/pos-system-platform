@@ -18,7 +18,7 @@ export function CanonicalReportsScreen({session,activity=false}:{session:Canonic
  const [selected,setSelected]=useState<ReportSale|null>(null),[details,setDetails]=useState<ReportLine[]|null>(null),[detailError,setDetailError]=useState("");
  const exportLock=useRef(false);
  useEffect(()=>{let active=true;setDetails(null);setDetailError("");if(selected)session.saleDetails(selected.source,selected.id).then(v=>{if(active)setDetails(v);}).catch(e=>{if(active)setDetailError(String(e));});return()=>{active=false;};},[selected,session]);
- const text=(v:string,color=C.text)=><Text style={{fontSize:12,color}}>{v}</Text>;
+ const text=(v:string,color=C.text)=><Text style={{fontSize:14,color}}>{v}</Text>;
  if(!data)return <View style={{flex:1,alignItems:"center",justifyContent:"center",gap:8}}><Text style={{color:error?C.red:C.muted}}>{error||"Preparing records…"}</Text>{error?<Button compact label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}</View>;
  const query=search.trim().toLowerCase(),valid=validPeriod(from,to);
  const sales=valid?data.sales.filter(s=>inReportPeriod(s.created_at,from,to)&&(s.invoice_no+" "+s.created_at+" "+money(s.total_centavos)).toLowerCase().includes(query)):[];
@@ -38,15 +38,15 @@ export function CanonicalReportsScreen({session,activity=false}:{session:Canonic
  {!valid?text("Enter valid dates in chronological order.",C.red):null}{error?text(error,C.red):null}
  {text(count+" records"+(activity?"":" · Total "+money(sumCentavos(sales.map(s=>s.total_centavos)))),C.muted)}
  {activity?<DataTable fillHeight resetKey={resetKey} rows={movements} minWidth={760} keyExtractor={m=>m.key} columns={[
- {key:"time",label:"DATE / TIME (UTC)",width:150,render:m=>text(m.created_at,C.muted)},
+ {key:"time",label:"DATE / TIME (UTC)",width:180,render:m=>text(m.created_at,C.muted)},
  {key:"name",label:"PRODUCT",width:180,render:m=>text(m.name)},
  {key:"kind",label:"MOVEMENT",width:110,render:m=>text(m.kind)},
  {key:"delta",label:"CHANGE",width:100,render:m=>text(m.change||"—")},
- {key:"balance",label:"BALANCE / VALUE",width:100,render:m=>text(m.balance||"—")},
+ {key:"balance",label:"BALANCE / VALUE",width:140,render:m=>text(m.balance||"—")},
  {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:240,render:m=>text(m.details||"—")},{key:"source",label:"SOURCE",width:100,render:m=>text(m.source)}]}/>:<DataTable fillHeight resetKey={resetKey} rows={sales} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
  {key:"invoice",label:"INVOICE",width:155,render:s=>text(s.invoice_no)},
- {key:"date",label:"DATE / TIME (UTC)",width:155,render:s=>text(s.created_at,C.muted)},
- {key:"total",label:"TOTAL",width:120,render:s=>text(money(s.total_centavos))},
+ {key:"date",label:"DATE / TIME (UTC)",width:180,render:s=>text(s.created_at,C.muted)},
+ {key:"total",label:"TOTAL",width:132,render:s=>text(money(s.total_centavos))},
  {key:"tender",label:"TENDER",width:120,render:s=>text(money(s.tender_centavos))},
  {key:"change",label:"CHANGE",width:120,render:s=>text(money(s.change_centavos))},{key:"detail",label:"DETAILS",width:100,render:s=><Button compact secondary label="View" onPress={()=>setSelected(s)}/>} ]}/>}
  </TablePanel>
