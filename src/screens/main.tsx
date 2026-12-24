@@ -1,3 +1,4 @@
+import {HeaderAction} from "@/components/header-action";
 import {catalogColumnCount,SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
 import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
@@ -616,41 +617,9 @@ export function MainScreen() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             >
-              <Button label="Settings" compact secondary disabled={recovering||!!recoveryError||hasPending||checkoutSubmitting||checkoutOpen||cart.length>0||!!selected} onPress={()=>setSettingsOpen(true)}/>
-              <Button label={isCompact?"Theme":"Appearance"} compact secondary disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  themeMode === "dark"
-                    ? "Dark Mode enabled. Switch to Light Mode"
-                    : "Light Mode enabled. Switch to Dark Mode"
-                }
-                disabled={appearanceBusy}
-                onPress={() =>
-                  void quickAppearance({...appearance,mode:themeMode === "dark" ? "light" : "dark"})
-                }
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 7,
-                  minHeight:TOUCH_TARGET,
-                  borderRadius: C.radiusControl,
-                  backgroundColor: C.pale,
-                  borderWidth: 1,
-                  borderColor: C.border,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <Text style={{ fontSize: 13, color: C.green }}>
-                  {themeMode === "dark" ? "☀" : "☾"}
-                </Text>
-                <Text
-                  style={{ fontSize: 13, fontWeight: "900", color: C.green }}
-                >
-                  {themeMode === "dark" ? (isCompact?"Light":"Light Mode") : (isCompact?"Dark":"Dark Mode")}
-                </Text>
-              </Pressable>
+              <HeaderAction icon="settings" label="Settings" disabled={recovering||!!recoveryError||hasPending||checkoutSubmitting||checkoutOpen||cart.length>0||!!selected} onPress={()=>setSettingsOpen(true)}/>
+              <HeaderAction icon="appearance" label="Appearance" disabled={appearanceBusy} onPress={()=>setAppearanceOpen(true)}/>
+              <HeaderAction icon={themeMode==="dark"?"sun":"moon"} label={themeMode==="dark"?"Switch to light mode":"Switch to dark mode"} disabled={appearanceBusy} onPress={()=>void quickAppearance({...appearance,mode:themeMode==="dark"?"light":"dark"})}/>
             </View>
           </View>
         </View>

@@ -1,3 +1,4 @@
+import {catalogThumbnailKind} from "./catalog-thumbnail";
 import {createRemovalUndo,restoreRemoval} from "./cart-removal-undo";
 import {catalogColumnCount,TOUCH_TARGET} from "../../theme/ui-metrics";
 import {tablePage,DEFAULT_TABLE_PAGE_SIZE} from "../../components/table-pagination";
@@ -41,3 +42,5 @@ test("undo preserves canonical quote and never overwrites a later edit",()=>{
  assert.equal(canonicalTotal(restoreRemoval(undo,after)!),1500);
  assert.equal(restoreRemoval(undo,addCanonicalPieces(after,product,"piece",2)),null);
 });
+
+test("sample thumbnails cover all template categories without changing stored photo references",()=>{for(const category of ["Cat Food","Dog Food","Chicken Feeds","Pig Feeds","Fish Feeds","Bird Feeds","Farm Supplies","Specialty Feeds","Grocery","Beverages","Household","Personal Care","Milk Tea","Coffee","Fruit Tea","Non-coffee","Snacks","Meals","Sides","Drinks","Desserts"]){assert.notEqual(catalogThumbnailKind(category,true),"placeholder",category);assert.equal(catalogThumbnailKind(category,false),"placeholder");}assert.equal(catalogThumbnailKind("Unknown",true),"placeholder");assert.equal(presentCanonicalProduct({...product,imageUri:"file:///photo.jpg"}).imageUri,"file:///photo.jpg");});
