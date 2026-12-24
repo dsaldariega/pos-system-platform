@@ -1,3 +1,6 @@
+import {assertAgriVetOptions} from "../templates/agrivet-options";
+import {assertRetailOptions} from "../templates/retail-options";
+import type {SellingOption} from "../domain/selling";
 import {validateUniversalTables,type UniversalBackupTables} from "./universal-backup";
 import { validateAppearance } from "../theme/custom";
 export const BACKUP_TABLES = {
@@ -52,6 +55,15 @@ export function validateBackup(value:unknown):Backup{
   if(b.schemaVersion!==8&&b.universal&&Array.isArray(b.universal.universal_sale_items))b.universal={...b.universal,universal_sale_items:b.universal.universal_sale_items.map(row=>Object.prototype.hasOwnProperty.call(row,"category_snapshot")?row:{...row,category_snapshot:null})};
   const canonical=validateUniversalTables(b.universal,id);
   if((b.schemaVersion===6||b.schemaVersion===8)&&p.template_id==="general-retail"&&(b.tables.products.length||b.tables.sales.length||b.tables.sale_items.length||b.tables.audit_logs.length||canonical.universal_products.some(row=>row.stock_unit!=="piece"||row.allow_value_sale!==0)))throw Error("Retail backup contains incompatible records.");
+  if(b.schemaVersion===6||b.schemaVersion===8){
+   const optionsByProduct=new Map<number,SellingOption[]>();
+   for(const o of canonical.selling_options){const list=optionsByProduct.get(Number(o.product_id))??[];list.push({id:String(o.id),label:String(o.label),stockUnit:o.stock_unit==="gram"?"gram":"piece",stockPerOption:Number(o.stock_per_option),priceCentavos:Number(o.price_centavos),quantityScale:Number(o.quantity_scale)});optionsByProduct.set(Number(o.product_id),list);}
+   for(const product of canonical.universal_products){
+    const options=optionsByProduct.get(Number(product.id))??[];
+    if(p.template_id==="agrivet"){if(product.stock_unit!=="gram")throw Error("AgriVet backup requires weight inventory.");assertAgriVetOptions(options,product.allow_value_sale===1);}
+    else {if(product.stock_unit!=="piece"||product.allow_value_sale!==0)throw Error("Retail backup requires piece inventory.");assertRetailOptions(options);}
+   }
+  }
   for(const p of canonical.universal_products)if(typeof p.image_uri==="string"&&!Object.prototype.hasOwnProperty.call(b.images,p.image_uri))throw Error("Missing universal backup image.");
  }
  else if(b.universal!==undefined)throw Error("Legacy backup cannot contain universal tables.");

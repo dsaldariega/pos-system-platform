@@ -1,3 +1,5 @@
+import {buildAgriVetOptions} from "../templates/agrivet-options";
+import {validateBackup} from "./backup-format";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -12,7 +14,7 @@ async function fixture(){
 }
 test("universal backup preserves engine, stock, receipt, and supports empty recovery",async()=>{
  const a=await fixture(),b=await fixture();try{
- a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','agrivet','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
  const s=createCanonicalSession(a.db,"b");
  const id=await s.inventory.create("b",{sku:"W",name:"Water",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
  const p={requestId:"order",tenderCentavos:2000,lines:[{productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:1500,mode:"quantity" as const}]};
@@ -24,4 +26,28 @@ test("universal backup preserves engine, stock, receipt, and supports empty reco
  await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
  assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM business_profiles").get()?.n,0);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("AgriVet recovery preserves legacy history, canonical stock, options and images",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('b','Feed store','agrivet','PHP'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}'); INSERT INTO products(id,business_id,sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,stock_qty,image_uri) VALUES(1,'b','OLD','Legacy feed','Feeds','',130,25,3000,12.5,'file:///old.jpg'); INSERT INTO sales(id,business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(1,'b','OLD-1',130,130,150,20); INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES('b',1,1,'Legacy feed','Feeds','KILO',1,130,130); INSERT INTO audit_logs(business_id,action_type,product_name,details) VALUES('b','EDIT','Legacy feed','Historical activity'); UPDATE business_profiles SET operational_engine='universal'");
+ const session=createCanonicalSession(a.db,"b");const id=await session.inventory.create("b",{sku:"NEW",name:"Feed",category:"Feeds",subcategory:"",imageUri:"file:///new.jpg",stockUnit:"gram",openingStock:25000,lowStock:1000,allowValueSale:true,options:buildAgriVetOptions(13000,25000,300000,true),batchNumber:"B1",expiryDate:"2027-02-28"});
+ const request={requestId:"feed-sale",tenderCentavos:20000,lines:[{productId:id,optionId:"kilo",inputUnits:1000,expectedPriceCentavos:13000,mode:"quantity" as const}]};
+ await session.checkout(request);const backup=await snapshotBackup(a.db,async()=>"YWJj");
+ assert.equal(backup.tables.sales.length,1);assert.equal(backup.universal?.universal_sales.length,1);
+ await b.db.execAsync("BEGIN IMMEDIATE");await assert.rejects(replaceBusinessRecords(b.db,backup,null,new Map()),/image mapping/);await b.db.execAsync("ROLLBACK");
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map([["file:///old.jpg","file:///restored-old.jpg"],["file:///new.jpg","file:///restored-new.jpg"]]));await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b"),[product]=await restored.catalog();assert.equal(product.stockQuantity,24000);assert.equal(product.batchNumber,"B1");assert.equal(product.imageUri,"file:///restored-new.jpg");assert.equal(product.options.find(o=>o.id==="sack")?.priceCentavos,300000);
+ const report=await restored.reports();assert.equal(report.sales.length,2);assert.ok(report.activity.some(m=>m.source==="legacy"));assert.equal((await restored.checkout(request)).replayed,true);
+ assert.equal(b.sqlite.prepare("SELECT image_uri FROM products").get()?.image_uri,"file:///restored-old.jpg");
+ const incompatible=JSON.parse(JSON.stringify(backup));incompatible.universal.universal_products[0].stock_unit="piece";assert.throws(()=>validateBackup(incompatible));
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+test("same-business restore rejects cross-engine replacement before deleting records",async()=>{
+ const a=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('b','Store','agrivet','PHP'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const legacy=await snapshotBackup(a.db,async()=>"");a.sqlite.exec("UPDATE business_profiles SET operational_engine='universal'");
+ await a.db.execAsync("BEGIN IMMEDIATE");await assert.rejects(replaceBusinessRecords(a.db,legacy,"b",new Map()),/engine mismatch/);await a.db.execAsync("ROLLBACK");
+ assert.equal(a.sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"universal");
+ }finally{a.sqlite.close();}
 });

@@ -1,7 +1,7 @@
 import type {CheckoutDatabase} from "./universal-checkout";
 import {BACKUP_TABLES,type Backup,type Row,type TableName,validateBackup} from "./backup-format";
 import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables} from "./universal-backup";
-import {deleteUniversalTables,insertUniversalTables} from "./universal-persistence";
+import {deleteUniversalTables,insertUniversalTables,readUniversalTables} from "./universal-persistence";
 import {collectBackupImages} from "./backup-images";
 const names=Object.keys(BACKUP_TABLES) as TableName[];
 const operational=["sale_items","audit_logs","sales","products","business_categories"] as const;
@@ -26,14 +26,28 @@ async function clearOperational(db:CheckoutDatabase,id:string){
  await deleteUniversalTables(db,id);
  for(const table of operational)await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[id]);
 }
-async function integrity(db:CheckoutDatabase){if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");}
+async function integrity(db:CheckoutDatabase){
+ const checks=await db.getAllAsync<{integrity_check:string}>("PRAGMA integrity_check");
+ if(checks.length!==1||checks[0].integrity_check!=="ok")throw Error("Recovery integrity validation failed.");
+ if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");
+}
+export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8?"universal":"legacy";}
+export function assertRestoreIdentity(b:Backup,current:Row[],businessId:string|null){
+ const p=b.tables.business_profiles[0],engine=backupEngine(b);
+ if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
+ if(businessId===null){if(current.length)throw Error("Fresh restore requires an unconfigured business.");return;}
+ if(current.length!==1||current[0].id!==businessId||p.id!==businessId||current[0].template_id!==p.template_id||current[0].currency!==p.currency||current[0].operational_engine!==engine)throw Error("Business or operational engine mismatch. Cross-engine restore requires a separate recovery workflow.");
+}
+
 export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,businessId:string|null,remap:ReadonlyMap<string,string>){
  const b=validateBackup(input),p=b.tables.business_profiles[0],s=b.tables.business_settings[0],target=String(p.id);
- const engine=(b.schemaVersion===6||b.schemaVersion===8)?"universal":"legacy";
+ const engine=backupEngine(b);
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
  await assertNoPending(db);
  const current=await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles");
- const image=(uri:unknown)=>typeof uri==="string"?remap.get(uri)??null:null;
+ assertRestoreIdentity(b,current,businessId);
+ const image=(uri:unknown)=>{if(typeof uri!=="string")return null;const targetUri=remap.get(uri);if(!targetUri)throw Error("Missing restored image mapping.");return targetUri;};
+ for(const uri of Object.keys(b.images))image(uri);
  if(businessId===null){
   if(current.length)throw Error("Fresh restore requires an unconfigured business.");
   for(const table of [...names,...universalNames])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
@@ -54,6 +68,10 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  if(engine==="universal"&&b.universal)await insertUniversalTables(db,target,{...b.universal,universal_products:b.universal.universal_products.map(row=>({...row,image_uri:image(row.image_uri)}))});
  await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
  await integrity(db);
+ // Verify row counts before committing; both legacy history and canonical records must survive.
+ for(const table of names){const where=table==="business_profiles"?"id":"business_id";const n=(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE "+where+"=?",[target]))?.n;if(n!==b.tables[table].length)throw Error("Recovery row count mismatch: "+table);}
+ for(const table of universalNames){const n=(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[target]))?.n;if(n!==(b.universal?.[table].length??0))throw Error("Recovery row count mismatch: "+table);}
+ if(engine==="universal")await readUniversalTables(db,target);
 }
 export async function deleteBusinessRecords(db:CheckoutDatabase,id:string){
  await assertNoPending(db);
