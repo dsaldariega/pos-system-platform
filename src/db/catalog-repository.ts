@@ -1,3 +1,4 @@
+import {assertNoPending} from "./recovery-core";
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { NewProduct } from "../templates/agrivet-product";
 import { validateAgriVetProduct } from "../templates/agrivet-product";
@@ -20,6 +21,6 @@ export async function insertCatalog(db:SQLiteDatabase,businessId:string,products
 }
 export async function importNewCatalog(businessId:string,products:readonly NewProduct[]){
   const db=await getDb();await assertActiveBusiness(db,businessId);
-  await serializeWrite(()=>db.withTransactionAsync(async()=>{await insertCatalog(db,businessId,products);}));
+  await serializeWrite(()=>db.withTransactionAsync(async()=>{await assertNoPending(db);await insertCatalog(db,businessId,products);}));
   return products.length;
 }

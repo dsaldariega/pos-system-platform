@@ -137,6 +137,7 @@ test("version 1 upgrade adds categories without rewriting existing products",asy
  const {sqlite,db}=fixture();
  try{
   legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE catalog_activity; DROP TABLE legacy_checkout_receipts; DROP TABLE checkout_feedback; DROP TABLE pos_favorites; DROP TABLE pending_checkouts");
   for(const table of [...UNIVERSAL_TABLES].reverse())sqlite.exec("DROP TABLE "+table);
   sqlite.exec("DROP TABLE business_categories; PRAGMA user_version=1; UPDATE products SET category='Custom feed' WHERE id=7");
   let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});
@@ -151,6 +152,7 @@ test("version 2 upgrade preserves high precision legacy values and creates empty
  const {sqlite,db}=fixture();
  try{
   legacy(sqlite);await migrateDatabase(db,async()=>{});
+  sqlite.exec("DROP TABLE catalog_activity; DROP TABLE legacy_checkout_receipts; DROP TABLE checkout_feedback; DROP TABLE pos_favorites; DROP TABLE pending_checkouts");
   for(const table of [...UNIVERSAL_TABLES].reverse())sqlite.exec("DROP TABLE "+table);
   sqlite.exec("PRAGMA user_version=2; UPDATE products SET stock_qty=12.34567,price_per_kg=130.1234 WHERE id=7");
   let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});

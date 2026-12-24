@@ -1,3 +1,4 @@
+import {assertNoPending} from "./recovery-core";
 import {assertLegacyLineQuote} from "../features/pos/legacy-line-validation";
 import {assertLegacyEngine,readLegacyPending,prepareLegacyPending,resolveLegacyPending,type LegacyPending} from "./legacy-checkout-recovery";
 import { parseCsv } from "@/utils/csv";
@@ -55,6 +56,7 @@ export async function saveProduct(businessId: string, p: Product) {
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const old = await d.getFirstAsync<Product>(
       "SELECT * FROM products WHERE id=? AND business_id=?",
       [p.id, businessId],
@@ -311,6 +313,7 @@ export async function importInventoryCsv(businessId: string, text: string) {
   let updated = 0,
     skipped = 0;
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     for (const [rowIndex, r] of rows.slice(1).entries()) {
       const sku = skuI >= 0 ? r[skuI]?.trim() : "";
       const name = nameI >= 0 ? r[nameI]?.trim() : "";
@@ -521,6 +524,7 @@ export async function adjustStock(
   await assertActiveBusiness(d, businessId);
   let resultingStock = 0;
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const p = await d.getFirstAsync<Product>(
       "SELECT * FROM products WHERE id=? AND business_id=?",
       [productId, businessId],
@@ -571,6 +575,7 @@ export async function createCategory(businessId: string, name: string): Promise<
   const d = await getDb();
   await assertActiveBusiness(d, businessId);
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const existing = await d.getFirstAsync<{name: string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId,value]);
     if (existing) throw Error("Category already exists.");
     await d.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)", [businessId,value]);
@@ -585,6 +590,7 @@ export async function createProduct(businessId: string, product: NewProduct): Pr
   await assertActiveBusiness(d, businessId);
   let id = 0;
   await serializeWrite(() => d.withTransactionAsync(async () => {
+    await assertNoPending(d);
     const category = await d.getFirstAsync<{name:string}>("SELECT name FROM business_categories WHERE business_id=? AND name=? COLLATE NOCASE", [businessId,product.category.trim()]);
     if (!category) throw Error("Select an existing category.");
     const duplicate = await d.getFirstAsync<{id:number}>("SELECT id FROM products WHERE business_id=? AND (sku=? COLLATE NOCASE OR name=? COLLATE NOCASE)", [businessId,product.sku.trim(),product.name.trim()]);

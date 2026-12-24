@@ -21,14 +21,20 @@ export async function restoreBackup(input:unknown,businessId:string|null){
  // Universal AgriVet recovery remains gated until the matching operational host is enabled.
  if(backupEngine(b)==="universal"&&!isPieceTemplate(b.tables.business_profiles[0].template_id)&&!ENABLE_AGRIVET_UPGRADE)throw Error("Unsupported universal template.");
  const db=await getDb();
- await serializeWrite(async()=>{await assertNoPending(db);assertRestoreIdentity(b,await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles"),businessId);});
- if(!FS.documentDirectory)throw Error("Local storage unavailable.");
- const dir=FS.documentDirectory+"restore-"+Date.now()+"/";
- await FS.makeDirectoryAsync(dir,{intermediates:true});
- const remap=new Map<string,string>();
- try{
-  let i=0;
-  for(const [uri,data] of Object.entries(b.images)){const path=dir+(++i)+".jpg";await FS.writeAsStringAsync(path,data,{encoding:FS.EncodingType.Base64});remap.set(uri,path);}
-  await serializeWrite(()=>db.withTransactionAsync(async()=>{await replaceBusinessRecords(db,b,businessId,remap);}));
- }catch(e){await FS.deleteAsync(dir,{idempotent:true}).catch(()=>{});throw e;}
+ // Hold the same queue through identity checks, staging and commit. No other
+ // writer can reset or replace the business while restored images are staged.
+ await serializeWrite(async()=>{
+  await assertNoPending(db);assertRestoreIdentity(b,await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles"),businessId);
+  if(!FS.documentDirectory)throw Error("Local storage unavailable.");
+  const token=(await db.getFirstAsync<{token:string}>("SELECT lower(hex(randomblob(16))) token"))?.token;
+  if(!token||!/^[a-f0-9]{32}$/.test(token))throw Error("Cannot allocate unique restore storage.");
+  const dir=FS.documentDirectory+"restore-"+Date.now()+"-"+token+"/";
+  await FS.makeDirectoryAsync(dir,{intermediates:false});
+  const remap=new Map<string,string>();
+  try{
+   let i=0;
+   for(const [uri,data] of Object.entries(b.images)){const path=dir+(++i)+".jpg";await FS.writeAsStringAsync(path,data,{encoding:FS.EncodingType.Base64});remap.set(uri,path);}
+   await db.withTransactionAsync(async()=>{await replaceBusinessRecords(db,b,businessId,remap);});
+  }catch(e){await FS.deleteAsync(dir,{idempotent:true}).catch(()=>{});throw e;}
+ });
 }
