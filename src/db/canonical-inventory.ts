@@ -1,3 +1,5 @@
+import {assertAgriVetOptions} from "../templates/agrivet-options";
+import {validDateKey} from "../features/pos/report-period";
 import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
 import {buildRetailOptions} from "../templates/retail-options";
 import {assertRetailOptions} from "../templates/retail-options";
@@ -7,9 +9,10 @@ import {readEngine} from "./engine-selection";
 import {validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
 import {applyStockMovement,type MovementKind} from "../domain/stock-movement";
 import {createWriteQueue} from "./write-queue";
-export type CatalogDraft={sku:string;name:string;category:string;subcategory:string;imageUri:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
-type ProductRow={id:number;stock_unit:StockUnit;stock_units:number;archived:number};
+export type CatalogDraft={sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
+type ProductRow={id:number;stock_unit:StockUnit;stock_units:number;archived:number;batch_number?:string|null;expiry_date?:string|null};
 export function validateCatalogDraft(p:CatalogDraft){
+ if(p.expiryDate!==undefined&&p.expiryDate!==null&&!validDateKey(p.expiryDate))throw Error("Expiry must be a valid YYYY-MM-DD date.");
  if(!p.sku.trim()||!p.name.trim()||!p.category.trim()||p.category.trim().toLowerCase()==="all")throw Error("SKU, name and category are required.");
  if(!["gram","piece"].includes(p.stockUnit)||![p.openingStock,p.lowStock].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid stock quantity.");
  if(!p.options.length||new Set(p.options.map(o=>o.id)).size!==p.options.length)throw Error("At least one unique selling option is required.");
@@ -28,7 +31,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   });
  }
  async function getProduct(businessId:string,id:number){
-  const p=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND id=?",[businessId,id]);
+  const p=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived,batch_number,expiry_date FROM universal_products WHERE business_id=? AND id=?",[businessId,id]);
   if(!p||p.archived)throw Error("Product unavailable.");return p;
  }
  async function category(businessId:string,name:string){
@@ -78,11 +81,13 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(profile?.template_id==="general-retail"){assertAvailableStockUnit("general-retail",p.stockUnit);assertRetailOptions(p.options);}
+    if(profile?.template_id==="agrivet"){assertAvailableStockUnit("agrivet",p.stockUnit);assertAgriVetOptions(p.options,p.allowValueSale);}
+    if(profile?.template_id==="general-retail"&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for Retail.");
     if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
     const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     if(!Number.isSafeInteger(id)||id<=0)throw Error("Product ID exhausted.");
     const cat=await category(businessId,p.category);
-    await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0]);
+    await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
     await options(businessId,id,p.options);
     if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
     return id;
@@ -94,9 +99,11 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(profile?.template_id==="general-retail"){assertAvailableStockUnit("general-retail",p.stockUnit);assertRetailOptions(p.options);}
+    if(profile?.template_id==="agrivet"){assertAvailableStockUnit("agrivet",p.stockUnit);assertAgriVetOptions(p.options,p.allowValueSale);}
+    if(profile?.template_id==="general-retail"&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for Retail.");
     if(p.allowValueSale&&profile?.template_id!=="agrivet")throw Error("Value selling is unavailable for this template.");
     const cat=await category(businessId,p.category);
-    await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,businessId,id]);
+    await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,p.batchNumber===undefined?old.batch_number??null:p.batchNumber?.trim()||null,p.expiryDate===undefined?old.expiry_date??null:p.expiryDate,businessId,id]);
     await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);await options(businessId,id,p.options);
    });
   },

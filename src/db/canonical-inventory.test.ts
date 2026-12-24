@@ -1,3 +1,5 @@
+import {buildAgriVetOptions} from "../templates/agrivet-options";
+import {readCanonicalCatalog} from "./operational-catalog";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -10,7 +12,7 @@ test("canonical inventory creates opening movements, adjusts stock and preserves
  const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
  const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
  try{
- await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('b','Store','agrivet','PHP')");
+ await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('b','Store','general-retail','PHP')");
  const writer=createCanonicalInventory(db);
  const draft:CatalogDraft={sku:"W",name:"Water",category:"Beverages",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]};
  await assert.rejects(writer.create("b",draft),/not active/);sqlite.exec("UPDATE business_profiles SET operational_engine='universal'");
@@ -24,3 +26,13 @@ test("canonical inventory creates opening movements, adjusts stock and preserves
  }finally{sqlite.close();}
 });
 test("quantity input retains exact units and rejects fractional pieces",()=>{assert.equal(parseScaledInput("1.25",1000),1250);assert.equal(parseScaledInput("19.95",100),1995);assert.throws(()=>parseScaledInput("1.5",1));assert.throws(()=>parseScaledInput("0",1));});
+
+test("AgriVet options retain independent sack pricing and require kilo for peso",()=>{const o=buildAgriVetOptions(13000,25000,300000,true);assert.equal(o[1].stockPerOption,25000);assert.equal(o[1].priceCentavos,300000);assert.throws(()=>buildAgriVetOptions(0,25000,300000,true));assert.equal(buildAgriVetOptions(13000,0,0,false).length,1);});
+test("AgriVet editor metadata persists without rewriting stock",async()=>{
+ const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
+ const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
+ try{await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','agrivet','PHP','universal')");
+ const writer=createCanonicalInventory(db);const draft:CatalogDraft={sku:"F",name:"Feed",category:"Feed",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:12500,lowStock:2500,allowValueSale:true,options:buildAgriVetOptions(13000,25000,300000,true),batchNumber:"B1",expiryDate:"2027-02-28"};
+ const id=await writer.create("b",draft);await writer.edit("b",id,{...draft,openingStock:0,batchNumber:"B2"});const [p]=await readCanonicalCatalog(db,"b");assert.equal(p.stockQuantity,12500);assert.equal(p.batchNumber,"B2");assert.equal(p.expiryDate,"2027-02-28");assert.throws(()=>writer.create("b",{...draft,expiryDate:"2027-02-30"}));
+ }finally{sqlite.close();}
+});
