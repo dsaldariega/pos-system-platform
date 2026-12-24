@@ -44,3 +44,10 @@ test("precision audit reports incompatible legacy values without changing them",
 });
 
 test("value selling requires explicit product eligibility",async()=>{const {sqlite,db}=await fixture();try{const checkout=createUniversalCheckout(db);const value={...request,lines:[{...request.lines[0],mode:"value" as const,inputUnits:10000}]};await assert.rejects(checkout(value),/disabled/);sqlite.exec("UPDATE universal_products SET allow_value_sale=1");const receipt=await checkout(value);assert.equal(receipt.totalCentavos,10000);assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products").get()?.stock_units,9200);}finally{sqlite.close();}});
+
+test("AgriVet checkout preserves legacy half-cent rounding",async()=>{const {sqlite,db}=await fixture();try{
+ sqlite.exec("UPDATE selling_options SET price_centavos=1005 WHERE id='kilo'");
+ const result=await createUniversalCheckout(db)({...request,lines:[{...request.lines[0],inputUnits:500,expectedPriceCentavos:1005}]});
+ assert.equal(result.totalCentavos,Math.round(Number((0.5*10.05).toFixed(2))*100));
+ assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products").get()?.stock_units,9500);
+ }finally{sqlite.close();}});

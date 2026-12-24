@@ -1,4 +1,5 @@
-import {quoteSellingOption,quoteStockByValue,sumCentavos,changeCentavos,type StockUnit,type SellingOption} from "../domain/selling";
+import {quoteOperationalOption} from "../domain/agrivet-selling";
+import {sumCentavos,changeCentavos,type StockUnit,type SellingOption} from "../domain/selling";
 import {applyStockMovement} from "../domain/stock-movement";
 import {createWriteQueue} from "./write-queue";
 import type {MigrationDatabase} from "./migrations";
@@ -44,7 +45,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      const option:SellingOption={id:row.id,label:row.label,stockUnit:row.stock_unit,stockPerOption:row.stock_per_option,priceCentavos:row.price_centavos,quantityScale:row.quantity_scale};
      if(line.mode==="value"&&profile.template_id!=="agrivet")throw Error("Value selling is unavailable.");
      if(line.mode==="value"&&(!product.allow_value_sale||option.id!=="kilo"))throw Error("Value selling is disabled for this product.");
-     const quote=line.mode==="value"?quoteStockByValue(option,line.inputUnits):quoteSellingOption(option,line.inputUnits);
+     const quote=quoteOperationalOption(option,line.inputUnits,line.mode,profile.template_id==="agrivet"&&option.stockUnit==="gram");
      const balanceAfter=applyStockMovement(balances.get(line.productId)??product.stock_units,{businessId:r.businessId,productId:line.productId,unit:product.stock_unit,kind:"sale",delta:-quote.stockUnits,reference:r.requestId});
      balances.set(line.productId,balanceAfter);
      pending.push({line,product,option,stockUnits:quote.stockUnits,lineTotalCentavos:quote.lineTotalCentavos,balanceAfter});
