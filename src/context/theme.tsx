@@ -1,3 +1,4 @@
+import {createDefaultBusinessConfiguration} from "../business/configuration";
 import React, { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useColorScheme } from "react-native";
@@ -173,7 +174,7 @@ type ThemeValue = {
 };
 const ThemeContext = createContext<ThemeValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [appearance,setAppearance]=useState<AppearanceConfiguration>({mode:"light",preset:"forest"});
+  const [appearance,setAppearance]=useState<AppearanceConfiguration>(()=>createDefaultBusinessConfiguration().appearance);
   const system=useColorScheme();
   const mode:ThemeMode=appearance.mode==="system"?(system==="dark"?"dark":"light"):appearance.mode;
   const accent=appearance.preset;

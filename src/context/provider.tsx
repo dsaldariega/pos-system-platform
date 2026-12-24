@@ -1,3 +1,4 @@
+import {createDefaultBusinessConfiguration} from "../business/configuration";
 import {CanonicalHost} from "../screens/canonical-host";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -38,9 +39,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const definition = await getBusinessDefinition();
         const products = definition&&definition.operationalEngine!=="universal"&&definition.profile.templateId==="agrivet" ? await getProducts(definition.profile.id) : [];
         if (active) {
-          if (definition) {
-            setAppearance(definition.configuration.appearance);
-          }
+          // An unconfigured database must never inherit a deleted business’s theme.
+          setAppearance(definition?.configuration.appearance ?? createDefaultBusinessConfiguration().appearance);
           setBusiness(definition); setItems(products);
         }
       } catch (failure) {
