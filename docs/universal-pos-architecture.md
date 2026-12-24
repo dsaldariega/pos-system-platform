@@ -68,3 +68,6 @@ Single-option whole-piece products add directly to the cart. Products with multi
 
 ## Phase 9B.5A — Retail catalog and reporting parity
 Retail gains category and sort controls, inventory stock status filtering, template download, atomic bulk add/update by SKU, preview and CSV export. Update stock counts must be explicit; pack options and image references are preserved. CSV is not a full backup. Dashboard adds yesterday and previous-month comparisons. Category sales snapshots, detailed reports/export parity and migration validation remain pending. Tests added, not run.
+
+## Phase 9B.5B — Reporting parity
+Schema 8 adds nullable category snapshots to canonical sale lines. Checkout captures the current category on new sales; old sales without a snapshot are explicitly unclassified rather than reclassified. Backup format 8 preserves snapshots; older formats normalize missing snapshots to null. Retail dashboard category analytics, date range, movement filters, transaction details, pagination and filtered CSV sharing are connected. Report dates are local-day filters; stored UTC times are labeled. Legacy non-sale audit records are not yet merged, and reports still load data in memory. No physical or automated checks executed.

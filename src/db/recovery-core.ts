@@ -20,7 +20,7 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  for(const table of universalNames)universal[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table);
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?6:hasCanonical?4:2,...(engine==="universal"?{operationalEngine:"universal"}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?8:hasCanonical?4:2,...(engine==="universal"?{operationalEngine:"universal"}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
  await deleteUniversalTables(db,id);
@@ -29,7 +29,7 @@ async function clearOperational(db:CheckoutDatabase,id:string){
 async function integrity(db:CheckoutDatabase){if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");}
 export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,businessId:string|null,remap:ReadonlyMap<string,string>){
  const b=validateBackup(input),p=b.tables.business_profiles[0],s=b.tables.business_settings[0],target=String(p.id);
- const engine=b.schemaVersion===6?"universal":"legacy";
+ const engine=(b.schemaVersion===6||b.schemaVersion===8)?"universal":"legacy";
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
  await assertNoPending(db);
  const current=await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles");

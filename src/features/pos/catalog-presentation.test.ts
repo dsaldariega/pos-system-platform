@@ -1,3 +1,4 @@
+import {validPeriod,inReportPeriod,localDateKey} from "./report-period";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {presentCanonicalProduct} from "./catalog-presentation";
@@ -9,3 +10,5 @@ test("canonical cart reserves stock across independent selling options",()=>{con
 
 test("simple piece products use direct add; pack choices retain dialog",()=>{const simple={...product,options:[product.options[0]]};assert.equal(directSellingOption(simple)?.id,"piece");assert.equal(directSellingOption(product),undefined);assert.equal(directSellingOption({...simple,allowValueSale:true}),undefined);});
 test("whole-piece quantities merge exactly and reserve stock across options",()=>{let cart=addCanonicalPieces([],product,"piece",1);cart=addCanonicalPieces(cart,product,"piece",2);assert.equal(cart.length,1);assert.equal(cart[0].quote.inputUnits,3);cart=addCanonicalPieces(cart,product,"pack",1);assert.equal(canonicalTotal(cart),12500);assert.throws(()=>setCanonicalPieceQuantity(cart,0,5,product),/Insufficient/);cart=setCanonicalPieceQuantity(cart,0,4,product);assert.equal(canonicalTotal(cart),14000);assert.equal(setCanonicalPieceQuantity(cart,0,0,product).length,1);assert.throws(()=>setCanonicalPieceQuantity(cart,0,2,{...product,options:product.options.map(o=>({...o,priceCentavos:o.priceCentavos+1}))}),/changed/);});
+
+test("date filters are inclusive and reject impossible or reversed dates",()=>{assert.equal(validPeriod("2026-02-30",""),false);assert.equal(validPeriod("2026-12-24","2026-12-23"),false);const d=localDateKey(new Date("2026-12-24T12:00:00Z"));assert.equal(inReportPeriod("2026-12-24 12:00:00",d,d),true);});

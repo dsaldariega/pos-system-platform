@@ -1,3 +1,4 @@
+import {CategorySalesPanel} from "../components/category-sales-panel";
 import React,{useEffect,useState} from "react";
 import {ScrollView,Text,View} from "react-native";
 import {Button,Panel,SummaryCard,ScreenHeader} from "../components/ui";
@@ -17,6 +18,7 @@ export function CanonicalDashboardScreen({session,items,onNavigate}:{session:Can
  return <ScrollView contentContainerStyle={{gap:10,paddingBottom:10}}><ScreenHeader title="Dashboard"/>
  {error?<View style={{gap:6}}><Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text><Button compact secondary label="Retry reports" onPress={()=>setAttempt(v=>v+1)}/></View>:null}
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:8,alignItems:"stretch"}}>{cards.map(card=><View key={card.label} style={{flexBasis:"18%",minWidth:120,flexGrow:1}}><SummaryCard><Text style={{color:C.muted,fontSize:12,fontWeight:"700",minHeight:32}}>{card.label}</Text><Text style={{color:card.color,fontSize:22,fontWeight:"900"}}>{card.value}</Text><Text style={{color:C.muted,fontSize:10}}>{card.detail}</Text></SummaryCard></View>)}</View>
+ {data?<CategorySalesPanel categorySales={data.categorySales} money={money}/>:null}
  <Panel><View style={{flexDirection:"row",alignItems:"center",gap:8}}><Text style={{flex:1,color:C.text,fontSize:13,fontWeight:"900"}}>Low stock warning · {out.length+low.length}</Text><Button compact secondary label="Inventory" onPress={()=>onNavigate("Inventory")}/></View>
  {[...out,...low].slice(0,5).map(p=><View key={p.id} style={{flexDirection:"row",alignItems:"center",paddingVertical:6,borderBottomWidth:1,borderColor:C.border,gap:8}}><Text style={{flex:1,color:C.text}}>{p.name}</Text><Text style={{color:p.stockQuantity===0?C.red:C.warning}}>{presentCanonicalProduct(p).stockLabel}</Text></View>)}
  {!out.length&&!low.length?<Text style={{color:C.muted}}>No low-stock products.</Text>:null}</Panel>

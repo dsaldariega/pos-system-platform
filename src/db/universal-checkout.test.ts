@@ -15,7 +15,7 @@ const request:CheckoutRequest={businessId:"b",requestId:"request-1",tenderCentav
 test("checkout atomically records sale, snapshots, cumulative stock and retry",async()=>{
  const {sqlite,db}=await fixture();try{
  const checkout=createUniversalCheckout(db);const first=await checkout(request);const second=await checkout(request);
- assert.equal(first.totalCentavos,25000);assert.equal(first.changeCentavos,5000);assert.equal(second.invoice,first.invoice);assert.equal(second.replayed,true);
+ assert.equal(first.totalCentavos,25000);sqlite.exec("UPDATE universal_products SET category='Changed'");assert.equal(sqlite.prepare("SELECT category_snapshot FROM universal_sale_items LIMIT 1").get()?.category_snapshot,"Feed");assert.equal(first.changeCentavos,5000);assert.equal(second.invoice,first.invoice);assert.equal(second.replayed,true);
  await assert.rejects(checkout({...request,lines:[request.lines[0]]}),/different or unverifiable order/);
  assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products").get()?.stock_units,8000);
  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM universal_sales").get()?.n,1);

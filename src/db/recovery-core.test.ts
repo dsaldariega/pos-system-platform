@@ -18,7 +18,7 @@ test("universal backup preserves engine, stock, receipt, and supports empty reco
  const p={requestId:"order",tenderCentavos:2000,lines:[{productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:1500,mode:"quantity" as const}]};
  await s.prepare(p);await assert.rejects(snapshotBackup(a.db,async()=>""),/unconfirmed/);
  await s.checkout(p);await s.resolve(p.requestId);
- const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,6);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,8);
  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,9);assert.equal((await restored.checkout(p)).replayed,true);
  await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");

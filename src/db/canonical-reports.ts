@@ -1,9 +1,10 @@
+import {localDateKey as day,reportDate as localDay} from "../features/pos/report-period";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {readEngine} from "./engine-selection";
 import {sumCentavos,type StockUnit} from "../domain/selling";
 export type ReportSale={id:number;invoice_no:string;created_at:string;total_centavos:number;tender_centavos:number;change_centavos:number;source:"legacy"|"universal"};
 export type ReportMovement={id:number;name:string;stock_unit:StockUnit;kind:string;delta:number;balance_after:number;reference:string;created_at:string};
-export type CanonicalReports={sales:ReportSale[];movements:ReportMovement[];todayCentavos:number;monthCentavos:number;todayCount:number;yesterdayCentavos:number;previousMonthCentavos:number};
+export type CanonicalReports={sales:ReportSale[];movements:ReportMovement[];todayCentavos:number;monthCentavos:number;todayCount:number;yesterdayCentavos:number;previousMonthCentavos:number;categorySales:{category:string;total:number}[]};
 const cents=(n:number)=>{const v=Math.round(n*100);if(!Number.isSafeInteger(v)||v<0)throw Error("Historical amount outside reporting range.");return v;};
 export async function readCanonicalReports(db:CheckoutDatabase,businessId:string,now=new Date()):Promise<CanonicalReports>{
  if(await readEngine(db,businessId)!=="universal")throw Error("Universal reports are not active.");
@@ -11,12 +12,28 @@ export async function readCanonicalReports(db:CheckoutDatabase,businessId:string
  const current=await db.getAllAsync<Omit<ReportSale,"source">>("SELECT id,invoice_no,created_at,total_centavos,tender_centavos,change_centavos FROM universal_sales WHERE business_id=?",[businessId]);
  const sales:ReportSale[]=[...legacy.map(s=>({id:s.id,invoice_no:s.invoice_no,created_at:s.created_at,total_centavos:cents(s.total_amount),tender_centavos:cents(s.amount_tendered),change_centavos:cents(s.change_amount),source:"legacy" as const})),...current.map(s=>({...s,source:"universal" as const}))];
  sales.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
- const day=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
- const localDay=(s:string)=>{const d=new Date(s.includes("T")?s:s.replace(" ","T")+"Z");return Number.isNaN(d.getTime())?"":day(d);};
  const today=day(now),month=today.slice(0,7),daily=sales.filter(s=>localDay(s.created_at)===today);
  const yesterday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1),previousMonth=new Date(now.getFullYear(),now.getMonth()-1,1);
  const yesterdayCentavos=sumCentavos(sales.filter(s=>localDay(s.created_at)===day(yesterday)).map(s=>s.total_centavos));
  const previousMonthCentavos=sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(day(previousMonth).slice(0,7))).map(s=>s.total_centavos));
+ const historic=await db.getAllAsync<{category:string;amount:number;created_at:string}>("SELECT i.category,i.line_total amount,s.created_at FROM sale_items i JOIN sales s ON s.business_id=i.business_id AND s.id=i.sale_id WHERE i.business_id=?",[businessId]);
+ const snapshots=await db.getAllAsync<{category:string|null;amount:number;created_at:string}>("SELECT i.category_snapshot category,i.line_total_centavos amount,s.created_at FROM universal_sale_items i JOIN universal_sales s ON s.business_id=i.business_id AND s.id=i.sale_id WHERE i.business_id=?",[businessId]);
+ const grouped=new Map<string,number[]>();
+ for(const row of [...historic.map(v=>({...v,amount:cents(v.amount)})),...snapshots]){if(localDay(row.created_at)!==today)continue;const key=row.category?.trim()||"Unclassified (historical)";const amounts=grouped.get(key)??[];amounts.push(row.amount);grouped.set(key,amounts);}
+ const categorySales=[...grouped].map(([category,amounts])=>({category,total:sumCentavos(amounts)})).sort((a,b)=>b.total-a.total);
  const movements=await db.getAllAsync<ReportMovement>("SELECT m.id,p.name,m.stock_unit,m.kind,m.delta,m.balance_after,m.reference,m.created_at FROM stock_movements m JOIN universal_products p ON p.business_id=m.business_id AND p.id=m.product_id WHERE m.business_id=? ORDER BY m.id DESC",[businessId]);
- return {sales,movements,yesterdayCentavos,previousMonthCentavos,todayCentavos:sumCentavos(daily.map(s=>s.total_centavos)),monthCentavos:sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(month)).map(s=>s.total_centavos)),todayCount:daily.length};
+ return {sales,movements,categorySales,yesterdayCentavos,previousMonthCentavos,todayCentavos:sumCentavos(daily.map(s=>s.total_centavos)),monthCentavos:sumCentavos(sales.filter(s=>localDay(s.created_at).startsWith(month)).map(s=>s.total_centavos)),todayCount:daily.length};
+}
+
+export type ReportLine={lineNo:number;productName:string;category:string|null;optionLabel:string;stockLabel:string;priceCentavos:number;totalCentavos:number};
+export async function readSaleDetails(db:CheckoutDatabase,businessId:string,source:ReportSale["source"],id:number):Promise<ReportLine[]>{
+ if(await readEngine(db,businessId)!=="universal")throw Error("Universal reports are not active.");
+ if(!Number.isSafeInteger(id)||id<=0)throw Error("Invalid sale ID.");
+ if(source==="legacy"){
+ const rows=await db.getAllAsync<{id:number;product_name:string;category:string;sale_mode:string;quantity_kg:number;unit_price:number;line_total:number}>("SELECT id,product_name,category,sale_mode,quantity_kg,unit_price,line_total FROM sale_items WHERE business_id=? AND sale_id=? ORDER BY id",[businessId,id]);
+ return rows.map((v,i)=>({lineNo:i+1,productName:v.product_name,category:v.category||null,optionLabel:v.sale_mode,stockLabel:v.quantity_kg+" kg",priceCentavos:cents(v.unit_price),totalCentavos:cents(v.line_total)}));
+ }
+ if(source!=="universal")throw Error("Unknown sale source.");
+ const rows=await db.getAllAsync<{line_no:number;product_name:string;category_snapshot:string|null;option_label:string;stock_unit:StockUnit;stock_units:number;price_centavos:number;line_total_centavos:number}>("SELECT line_no,product_name,category_snapshot,option_label,stock_unit,stock_units,price_centavos,line_total_centavos FROM universal_sale_items WHERE business_id=? AND sale_id=? ORDER BY line_no",[businessId,id]);
+ return rows.map(v=>({lineNo:v.line_no,productName:v.product_name,category:v.category_snapshot,optionLabel:v.option_label,stockLabel:v.stock_unit==="gram"?v.stock_units/1000+" kg":v.stock_units+" pcs",priceCentavos:v.price_centavos,totalCentavos:v.line_total_centavos}));
 }

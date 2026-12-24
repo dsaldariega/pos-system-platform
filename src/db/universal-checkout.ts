@@ -10,7 +10,7 @@ export interface CheckoutDatabase extends MigrationDatabase {
 export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;mode:"quantity"|"value"};
 export type CheckoutRequest={businessId:string;requestId:string;tenderCentavos:number;lines:readonly CheckoutLine[]};
 type SaleRow={id:number;invoice_no:string;total_centavos:number;tender_centavos:number;change_centavos:number;request_payload:string|null};
-type ProductRow={name:string;stock_unit:StockUnit;stock_units:number;archived:number;allow_value_sale:number};
+type ProductRow={name:string;category:string;stock_unit:StockUnit;stock_units:number;archived:number;allow_value_sale:number};
 type OptionRow={id:string;label:string;stock_unit:StockUnit;stock_per_option:number;price_centavos:number;quantity_scale:number};
 export type CheckoutReceipt={id:number;invoice:string;totalCentavos:number;changeCentavos:number;replayed:boolean};
 const receipt=(s:SaleRow,replayed:boolean):CheckoutReceipt=>({id:s.id,invoice:s.invoice_no,totalCentavos:s.total_centavos,changeCentavos:s.change_centavos,replayed});
@@ -37,7 +37,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const pending:{line:CheckoutLine;product:ProductRow;option:SellingOption;stockUnits:number;lineTotalCentavos:number;balanceAfter:number}[]=[];
     const balances=new Map<number,number>();
     for(const line of r.lines){
-     const product=await db.getFirstAsync<ProductRow>("SELECT name,stock_unit,stock_units,archived,allow_value_sale FROM universal_products WHERE business_id=? AND id=?",[r.businessId,line.productId]);
+     const product=await db.getFirstAsync<ProductRow>("SELECT name,category,stock_unit,stock_units,archived,allow_value_sale FROM universal_products WHERE business_id=? AND id=?",[r.businessId,line.productId]);
      if(!product||product.archived)throw Error("Product unavailable.");
      const row=await db.getFirstAsync<OptionRow>("SELECT id,label,stock_unit,stock_per_option,price_centavos,quantity_scale FROM selling_options WHERE business_id=? AND product_id=? AND id=?",[r.businessId,line.productId,line.optionId]);
      if(!row||row.stock_unit!==product.stock_unit||row.price_centavos!==line.expectedPriceCentavos||(line.expectedStockPerOption!==undefined&&row.stock_per_option!==line.expectedStockPerOption)||(line.expectedQuantityScale!==undefined&&row.quantity_scale!==line.expectedQuantityScale))throw Error("Selling option or price changed.");
@@ -55,7 +55,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const invoice="UP-"+String(id).padStart(8,"0");
     await db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload) VALUES(?,?,?,?,?,?,?,?)",[r.businessId,id,r.requestId,invoice,total,r.tenderCentavos,change,payload]);
     for(const [i,p] of pending.entries()){
-     await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos) VALUES(?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,p.option.label,p.product.stock_unit,p.stockUnits,p.option.priceCentavos,p.lineTotalCentavos]);
+     await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,p.option.label,p.product.stock_unit,p.stockUnits,p.option.priceCentavos,p.lineTotalCentavos,p.product.category]);
      await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[p.balanceAfter,r.businessId,p.line.productId]);
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[r.businessId,p.line.productId,p.product.stock_unit,"sale",-p.stockUnits,p.balanceAfter,invoice]);
     }

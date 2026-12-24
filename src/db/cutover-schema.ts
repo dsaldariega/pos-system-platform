@@ -6,4 +6,5 @@ export async function addCutoverMetadata(db:MigrationDatabase){
  for(const [name,definition] of [["subcategory","TEXT NOT NULL DEFAULT ''"],["image_uri","TEXT"],["batch_number","TEXT"],["expiry_date","TEXT"],["allow_value_sale","INTEGER NOT NULL DEFAULT 0 CHECK(allow_value_sale IN (0,1))"]] as const)
   if(!product.has(name))await db.execAsync("ALTER TABLE universal_products ADD COLUMN "+name+" "+definition);
  if(!(await columns("universal_sales")).has("request_payload"))await db.execAsync("ALTER TABLE universal_sales ADD COLUMN request_payload TEXT");
+ if(!(await columns("universal_sale_items")).has("category_snapshot"))await db.execAsync("ALTER TABLE universal_sale_items ADD COLUMN category_snapshot TEXT");
 }

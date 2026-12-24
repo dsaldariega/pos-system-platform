@@ -5,7 +5,7 @@ export const UNIVERSAL_BACKUP_COLUMNS={
  selling_options:["business_id","product_id","id","label","stock_unit","stock_per_option","price_centavos","quantity_scale"],
  stock_movements:["id","business_id","product_id","stock_unit","kind","delta","balance_after","reference","created_at"],
  universal_sales:["business_id","id","request_id","invoice_no","total_centavos","tender_centavos","change_centavos","created_at","request_payload"],
- universal_sale_items:["business_id","sale_id","line_no","product_id","product_name","option_label","stock_unit","stock_units","price_centavos","line_total_centavos"]
+ universal_sale_items:["business_id","sale_id","line_no","product_id","product_name","option_label","stock_unit","stock_units","price_centavos","line_total_centavos","category_snapshot"]
 } as const;
 export type UniversalTable=keyof typeof UNIVERSAL_BACKUP_COLUMNS;
 export type UniversalBackupTables=Record<UniversalTable,Row[]>;
@@ -45,7 +45,7 @@ export function validateUniversalTables(value:unknown,businessId:string):Univers
   sales.set(Number(s.id),s);requests.add(String(s.request_id));invoices.add(String(s.invoice_no));
  }
  for(const l of tables.universal_sale_items){
-  productFor(l);const key=JSON.stringify([l.sale_id,l.line_no]);
+  productFor(l);if(l.category_snapshot!==null&&!text(l.category_snapshot))throw Error("Invalid category snapshot.");const key=JSON.stringify([l.sale_id,l.line_no]);
   if(!integer(l.sale_id,1)||!sales.has(Number(l.sale_id))||!integer(l.line_no,1)||lines.has(key)||!text(l.product_name)||!text(l.option_label)||!integer(l.stock_units,1)||!integer(l.price_centavos,1)||!integer(l.line_total_centavos,1))throw Error("Invalid universal sale item.");
   lines.add(key);const values=totals.get(Number(l.sale_id))??[];values.push(Number(l.line_total_centavos));totals.set(Number(l.sale_id),values);
  }
