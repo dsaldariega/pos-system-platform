@@ -81,3 +81,7 @@ Sample generators now use local calendar days and opening activity at local midn
 
 ## Sample and header polish
 Setup uses Generate sample / Generating sample…; sidebar omits duplicated business title while retaining an optional uploaded logo. Both POS engines reserve the left thumbnail area in grid and list views, prioritize uploaded photos, and fall back to bundled category illustrations for sample businesses or a neutral placeholder for real products. Assets are offline and presentation-only, so existing samples benefit immediately and database image fields, backup contents, and card heights remain unchanged. Settings, Appearance and light/dark switching share icon-only 48dp header actions with accessible names and theme-aware tint. No dependency changes. Check both modes, photos, missing files, header actions and narrow landscape cards. Tests not executed for this UI patch.
+
+
+## Report terminology cleanup
+The shared Activity table no longer displays the internal Source column. Sales and Activity CSV exports omit the engine source field; invoice/reference, dates, amounts and activity details are retained. Internal source-qualified row keys, transaction-detail routing, SQLite schema and JSON backup compatibility remain unchanged. Applies to all business templates and existing/sample records. Verify both CSV headers and row widths, activity details and sales details before rebuilding the release APK. No runtime tests executed for this patch.

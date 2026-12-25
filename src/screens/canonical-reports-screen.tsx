@@ -51,8 +51,8 @@ export function CanonicalReportsScreen({session,activity=false,header,catalogCou
  const resetKey=requestKey;
  function preset(value:"all"|"today"|"month"){const now=new Date(),today=localDateKey(now);setFrom(value==="all"?"":value==="today"?today:localDateKey(new Date(now.getFullYear(),now.getMonth(),1)));setTo(value==="all"?"":today);}
  async function exportRows(){if(exportLock.current||!valid||!current)return;exportLock.current=true;setExporting(true);setError("");try{
- if(activity){const {rows}=await session.exportActivity(filter);await shareCsv("unipos-activity.csv",[["date_utc","product","action","change","recorded_balance_or_value","reference","details","source","old_value","original_details"],...rows.map(m=>[m.created_at,m.name,m.kind,m.change,m.balance,m.reference,m.details,m.source,m.old_value,m.raw_details])]);}
- else {const {rows}=await session.exportSales(filter);await shareCsv("unipos-sales.csv",[["invoice","date_utc","total_php","tender_php","change_php","source","items_summary"],...rows.map(s=>[s.invoice_no,s.created_at,(s.total_centavos/100).toFixed(2),(s.tender_centavos/100).toFixed(2),(s.change_centavos/100).toFixed(2),s.source,s.items_summary??""])]);}
+ if(activity){const {rows}=await session.exportActivity(filter);await shareCsv("unipos-activity.csv",[["date_utc","product","action","change","recorded_balance_or_value","reference","details","old_value","original_details"],...rows.map(m=>[m.created_at,m.name,m.kind,m.change,m.balance,m.reference,m.details,m.old_value,m.raw_details])]);}
+ else {const {rows}=await session.exportSales(filter);await shareCsv("unipos-sales.csv",[["invoice","date_utc","total_php","tender_php","change_php","items_summary"],...rows.map(s=>[s.invoice_no,s.created_at,(s.total_centavos/100).toFixed(2),(s.tender_centavos/100).toFixed(2),(s.change_centavos/100).toFixed(2),s.items_summary??""])]);}
  }catch(e){setError(String(e));}finally{exportLock.current=false;setExporting(false);}}
 
  return <View style={{flex:1,minHeight:0,gap:8}}>
@@ -70,7 +70,7 @@ export function CanonicalReportsScreen({session,activity=false,header,catalogCou
  {key:"kind",label:"ACTIVITY",width:155,render:m=>text(m.kind.replace(/_/g," "))},
  {key:"delta",label:"CHANGE",width:140,render:m=>preview(m.change)},
  {key:"balance",label:"BALANCE / VALUE",width:160,render:m=>preview(m.balance)},
- {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:100,render:m=><Button compact secondary label="View" accessibilityLabel={"View activity for "+m.name} onPress={()=>setActivityDetail(m)}/>},{key:"source",label:"SOURCE",width:100,render:m=>text(m.source)}]}/>:<DataTable fillHeight paginate={false} resetKey={resetKey} rows={sales} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
+ {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:100,render:m=><Button compact secondary label="View" accessibilityLabel={"View activity for "+m.name} onPress={()=>setActivityDetail(m)}/>}]}/>:<DataTable fillHeight paginate={false} resetKey={resetKey} rows={sales} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
  {key:"invoice",label:"INVOICE",width:155,render:s=>text(s.invoice_no)},
  {key:"date",label:"DATE / TIME (UTC)",width:180,render:s=>text(s.created_at,C.muted)},
  {key:"items",label:"ITEMS",width:220,render:s=>text(s.items_summary??"")},
