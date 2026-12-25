@@ -1,5 +1,5 @@
 import {UniPOSMark} from "./unipos-brand";
-import {BRAND} from "../theme/brand";
+import {BRAND,BRAND_LAYOUT} from "../theme/brand";
 import React from "react";
 import {Image,Pressable,ScrollView,Text,View} from "react-native";
 import {useTheme} from "../context/theme";
@@ -20,6 +20,6 @@ export function OperationalNavigation({profile,tab,onChange,wide,disabled}:{prof
  });
  if(!wide)return <View style={{flexDirection:"row",backgroundColor:C.white,borderTopWidth:1,borderTopColor:C.border}}>{buttons}</View>;
  return <View style={{width:SIDE_NAV_WIDTH,backgroundColor:C.sidebar,paddingHorizontal:5,paddingVertical:7}}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap:5}}>
- <View style={{alignItems:"center",paddingVertical:6,borderBottomWidth:1,borderBottomColor:"rgba(255,255,255,0.22)",marginBottom:3}}>{profile.logoUri?<Image accessible accessibilityLabel="Business logo" source={{uri:profile.logoUri}} resizeMode="contain" style={{width:40,height:40,borderRadius:C.radiusImage}}/>:<View accessible accessibilityLabel={BRAND.name} style={{backgroundColor:BRAND.forest,borderRadius:C.radiusImage,padding:4}}><UniPOSMark size={36} inverse/></View>}</View>
+ <View style={{alignItems:"center",paddingVertical:8,borderBottomWidth:1,borderBottomColor:"rgba(255,255,255,0.22)",marginBottom:3}}><View accessible accessibilityLabel={profile.logoUri?"Business logo":BRAND.name} style={{width:BRAND_LAYOUT.sidebar.cell,height:BRAND_LAYOUT.sidebar.cell,alignItems:"center",justifyContent:"center",borderRadius:C.radiusImage,...(!profile.logoUri?{backgroundColor:BRAND.forest}:{})}}>{profile.logoUri?<Image accessible={false} source={{uri:profile.logoUri}} resizeMode="contain" style={{width:BRAND_LAYOUT.sidebar.mark,height:BRAND_LAYOUT.sidebar.mark,borderRadius:C.radiusImage}}/>:<UniPOSMark inverse/>}</View></View>
  {buttons}</ScrollView></View>;
 }

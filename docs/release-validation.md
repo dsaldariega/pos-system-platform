@@ -88,3 +88,6 @@ The shared Activity table no longer displays the internal Source column. Sales a
 
 ## Approved UniPOS branding
 See [brand identity](brand-identity.md). Shared fixed branding, precise bundled marks and native icon/splash configuration added; default Forest palette aligned, all other preset/custom settings retained. No database or dependency changes. Verify native launcher/splash on rebuilt standalone APK and existing business logos; runtime checks not executed in this branding pass.
+
+## Logo spacing and alignment refinement
+Rebuilt the shared mark with centered equal margins and consistent layer spacing, regenerated all native artwork, and corrected horizontal/centered lockups, explicit typography line heights, custom-theme contrast fallback and sidebar logo sizing. Generated mark and launcher artwork inspected; native app screenshots and full regression remain pending. No APK built or main merged.

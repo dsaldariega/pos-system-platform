@@ -19,7 +19,7 @@ The three-layer symbol represents adaptable setup, daily sales and reliable inve
 - symbol-inverse.svg and symbol-monochrome.svg: matching geometry, color variants.
 - symbol.png, symbol-inverse.png, symbol-monochrome.png: transparent 256px raster marks.
 - icon.png: opaque 1024px square launcher artwork.
-- adaptive-foreground.png and adaptive-monochrome.png: 1024px transparent safe-zone artwork; mark fits within a centered 54% canvas before inset.
+- adaptive-foreground.png and adaptive-monochrome.png: 1024px transparent safe-zone artwork; mark fits within a centered 56% canvas before inset.
 - splash-light.png and splash-dark.png: 512px transparent marks for native splash configuration.
 
 All variants use the same geometry. The wordmark is composed with native text in the shared UniPOSBrand component; it uses a darker green on light surfaces to preserve text contrast. Marketing material can use the SVG symbol and wordmark with matching typography. No new font or image package is required.
@@ -29,3 +29,9 @@ Native launcher and splash, database preparation screen, onboarding header, wide
 
 ## Release validation
 Run npm run check and verify light/dark setup, default Forest, non-Forest/custom themes, uploaded sidebar logo, native launcher masks and splash on an installed standalone build. Native icon and splash changes require rebuilding the APK. Source and generated asset checks do not establish physical-device rendering.
+
+## Geometry and lockup refinement
+- Master mark on 100 × 100 canvas: visible bounds x=8–92 and y=7–93. Equal-width layers, symmetric side margins, identical 12-unit stroke width and rounded caps/joins. Lower-edge centerlines are separated by 21 units, providing equal perpendicular clearance along both slopes. The top layer remains solid as in the approved concept.
+- PNG variants use the same geometry; measured opposite raster margins match exactly at all exported sizes. Launcher artwork uses 72% canvas scale and adaptive foreground uses 56% scale; native launcher masks still require device validation.
+- Compact and regular horizontal lockups use explicit line heights and a common left text axis; the loading screen uses a separate centered, stacked composition with tagline below. Native text remains accessible and scalable. Default surfaces no longer receive an unnecessary background plate; a fixed brand canvas is retained if custom surface colors fail contrast checks. Sidebar logo cell is shared between uploaded logo and platform fallback.
+- Existing platform palette, user themes, native identifiers and data are unchanged. Visual checks performed on the generated standalone mark and launcher artwork only; actual native layout and Android splash behavior still need device checks.

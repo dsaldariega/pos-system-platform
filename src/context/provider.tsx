@@ -56,7 +56,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   if (loading || error) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12, backgroundColor: C.bg }}>
-        <UniPOSBrand tagline={!error}/>
+        <UniPOSBrand centered tagline={!error}/>
         {loading ? <ActivityIndicator color={C.greenMid} /> : null}
         <Text style={{ color: C.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>
           {loading ? "Preparing UniPOS" : error ? "Unable to open local data" : "No business configured"}
