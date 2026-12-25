@@ -38,3 +38,7 @@ test("brand clear space is independent of mode, panel and contrast fallback",()=
  assert.equal(lightFallback.backgroundColor,BRAND.offWhite);
  assert.equal(darkFallback.backgroundColor,BRAND.forest);
 });
+
+test("soft dark mark layers retain contrast on the fixed brand canvas",()=>{
+ for(const color of [BRAND.mint,BRAND.inverseMiddle,BRAND.inverseBottom]) assert.ok(contrast(color,BRAND.forest)>=3);
+});

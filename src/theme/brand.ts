@@ -8,7 +8,8 @@ export const BRAND={
  forest:"#0A3D2F",
  mint:"#22C58B",
  middle:"#087F5B",
- inverseMiddle:"#64DDB3",
+ inverseMiddle:"#54C8A2",
+ inverseBottom:"#C5E8DA",
  white:"#FFFFFF",
  offWhite:"#F4F8F6",
  lightTint:"#DDF4EB",
@@ -34,7 +35,7 @@ export const BRAND_LAYOUT={
 /** Contrast may change the paint, never the dimensions of a brand lockup. */
 export function brandSurfaceStyle(mode:"light"|"dark",background:string){
  const p=BRAND_PRESENTATION[mode];
- const markColors=mode==="dark"?[BRAND.inverseMiddle,BRAND.white]:[BRAND.middle,BRAND.emerald];
+ const markColors=mode==="dark"?[BRAND.inverseMiddle,BRAND.inverseBottom]:[BRAND.middle,BRAND.emerald];
  const needsCanvas=contrast(p.wordmark,background)<4.5||contrast(p.accent,background)<4.5||markColors.some(color=>contrast(color,background)<3);
  return {padding:BRAND_LAYOUT.clearSpace,backgroundColor:needsCanvas?p.background:"transparent"};
 }

@@ -15,7 +15,7 @@
       "permissions": [
         "android.permission.VIBRATE"
       ],
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-foreground.png",
         "backgroundColor": "#0A3D2F",

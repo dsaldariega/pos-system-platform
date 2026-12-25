@@ -91,3 +91,6 @@ See [brand identity](brand-identity.md). Shared fixed branding, precise bundled 
 
 ## Logo spacing and alignment refinement
 Rebuilt the shared mark with centered equal margins and consistent layer spacing, regenerated all native artwork, and corrected horizontal/centered lockups, explicit typography line heights, custom-theme contrast fallback and sidebar logo sizing. Generated mark and launcher artwork inspected; native app screenshots and full regression remain pending. No APK built or main merged.
+
+## Branded production APK (versionCode 4)
+Approved soft dark artwork applied without changing geometry. Android versionCode increased to 4; public version remains 1.0.0. Existing production APK profile and identifiers retained. Full regression and physical-device validation of this branding revision remain pending.

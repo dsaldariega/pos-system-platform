@@ -10,9 +10,10 @@ The three-layer symbol represents adaptable setup, daily sales and reliable inve
 | Forest | #0A3D2F | Fixed dark brand canvas, dark Forest navigation |
 | Mint | #22C58B | Upper layer, dark accent |
 | Middle green | #087F5B | Middle layer, accessible light wordmark accent |
-| Inverse middle | #64DDB3 | High-contrast middle layer on dark surfaces |
+| Inverse middle | #54C8A2 | Soft mint middle layer on dark surfaces |
+| Inverse bottom | #C5E8DA | Soft pale mint bottom layer on dark surfaces |
 | Off-white | #F4F8F6 | Light brand canvas |
-| White | #FFFFFF | Reverse mark/text |
+| White | #FFFFFF | Reverse wordmark and monochrome artwork |
 
 ## Assets
 - assets/brand/symbol.svg: master vector mark, 100 × 100 viewBox, rounded paths.
@@ -38,3 +39,6 @@ Run npm run check and verify light/dark setup, default Forest, non-Forest/custom
 
 ## Theme-invariant spacing
 All lockups reserve the same 8 dp clear space in both modes and on every supported surface. Contrast fallback changes only the background paint, never padding, alignment, typography or symbol size. Light and inverse master SVGs have identical geometry. Added a regression assertion covering both standard surfaces and forced contrast fallback. Native device rendering still requires validation.
+
+## Approved final dark palette
+The approved soft mint layers replace bright mint and white on the reverse mark, launcher and dark splash. Raster palette entries alone are updated; compressed image indices, alpha and dimensions remain unchanged. Wordmark contrast and light artwork remain unchanged.
