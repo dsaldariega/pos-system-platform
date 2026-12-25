@@ -31,7 +31,11 @@ AgriVet stays on legacy engine; universal AgriVet activation remains disabled. F
 ## Packaging (only after gates pass and approval)
 
 - [ ] Confirm app version 1.0.0, package identity, signing credentials and changelog.
-- [ ] Build preview standalone APK using EAS profile preview; install on test device and verify offline.
+- [ ] Build standalone APK using EAS profile production; install on test device and verify offline.
 - [ ] Approve merge to main and create GitHub release tag v1.0.0 with signed UniPOS-v1.0.0.apk.
 
 No APK built or main merged in this stabilization pass.
+
+## Production APK configuration
+
+Use `npx --yes eas-cli@latest build --platform android --profile production` from the verified main revision. Production selects the production EAS environment, disables the development client and builds a signed APK for direct distribution (internal distribution, not Play Store). The existing EAS project and app identifiers are retained. Android versionCode 2 supersedes the prior development APK's versionCode 1; future releases must increase it. The previous preview build stopped before native compilation because extra.eas.projectId was absent. No store submission is intended.

@@ -14,7 +14,8 @@
       "package": "com.dsaldariega.agrivetpos",
       "permissions": [
         "android.permission.VIBRATE"
-      ]
+      ],
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",
@@ -35,6 +36,12 @@
         }
       ],
       "expo-asset"
-    ]
+    ],
+    "owner": "dsaldariega",
+    "extra": {
+      "eas": {
+        "projectId": "4b946639-efe3-4cbb-b29f-25eae760ff23"
+      }
+    }
   }
 }
