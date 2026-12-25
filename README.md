@@ -1,52 +1,63 @@
-<p align="center"><img src="assets/brand/symbol.png" alt="UniPOS logo" width="88" /></p>
+<p align="center"><img src="assets/brand/symbol.png" alt="UniPOS symbol" width="96" /></p>
+<h1 align="center">UniPOS System Platform</h1>
+<p align="center"><strong>Your business. Your POS.</strong></p>
+<p align="center"><a href="https://github.com/dsaldariega/pos-system-platform/releases">Download Android APK</a> · <a href="CHANGELOG.md">What's new</a></p>
 
-# UniPOS System Platform
+UniPOS is an offline-first, customizable point-of-sale system for small businesses. Designed for Android tablets in landscape orientation, it brings checkout, inventory, sales insights and activity history together in a single application. It supports one configured business at a time, without requiring an account or hosted database.
 
-**Your business. Your POS.**
+## Choose a business template
 
-Formerly AgriVet POS. Phase 4 introduces single-page business setup and optional create-only bulk catalog import. Phase 3 adds the AgriVet template registry, business categories and manual product creation. Phase 2D extracts reusable cart and checkout coordination into src/features/pos. Phase 2C explicitly scopes operational repository access to the active business. Phase 2B introduces versioned local migrations and persisted business identity; legacy AgriVet installations retain their records. See [architecture notes](docs/architecture.md).
+| Template | Selling experience |
+| --- | --- |
+| General Template | Everyday retail products sold by piece, pack or box |
+| AgriVet & Feed Supply | Kilo, sack and peso-value selling |
+| Milk Tea & Coffee | Drinks, sizes configured as separate menu items, and snacks |
+| Restaurant & Quick Service | Counter-service meals, sides, drinks and desserts |
 
-Offline-first POS, inventory, reporting, and audit-log app built with Expo, React Native, TypeScript, and SQLite.
+## Features
 
-## Run locally
+- Product grid and compact list layouts, product images and cashier-friendly checkout.
+- Product and inventory management, stock adjustments, low-stock indicators and CSV import/export.
+- Daily and monthly sales performance, transaction history and activity records.
+- Eight theme presets, custom colors, light/dark appearance and business logo customization.
+- Sample business setup with approximately two years of synthetic operational history.
+- Offline SQLite storage, local backup and restore, and optional backup sharing through the device's share menu.
 
-1. Install Node.js 22.13+ and dependencies with `npm install`.
-2. Start Expo with `npx expo start`.
-3. Run validation with `npm run check`.
+All amounts use Philippine pesos (PHP). Basic food-service menu selling is available; recipe-based ingredient inventory, modifiers and kitchen tickets are planned, not included in v1.0.0. UniPOS is not a certified fiscal invoicing or payment processing solution.
 
-## Local database
+## Install on Android
 
-Fresh installations create an empty, unconfigured SQLite database; no products or operational records are seeded. Fresh installations display a single-page business setup with optional bulk catalog import. Existing legacy databases are migrated to a persisted AgriVet profile after a local recovery snapshot; all existing catalog records are retained. SQLite is the source of truth. Checkout revalidates stock inside a single transaction, records the sale and item snapshots, deducts inventory, and writes audit entries. Product photos are copied to app document storage before their URI is saved.
+1. Open [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases).
+2. Select v1.0.0 and download its APK attachment.
+3. Open the APK on your Android device. Allow installation from that source if Android asks.
+4. Launch UniPOS, choose a template and configure your business, or try a sample business.
 
-The default Forest theme follows the UniPOS emerald and mint brand identity. Business themes are customizable, including eight presets and custom colors in light and dark appearance modes. The platform identity stays fixed independently of business branding.
+Download only from the official repository. Keep the existing app installed when updating and back up your data before installing a newer version.
 
-Sack size is product-specific: 20 kg for Cat/Dog Food and 50 kg for Chicken Feeds. Kilo, sack, and peso sales use their corresponding price calculation; peso sales deduct the equivalent kilograms while retaining the entered peso amount. Sack prices are stored independently from per-kilo prices.
+## Your data
 
-Existing databases are upgraded through transactional, versioned additive migrations. A WAL-consistent recovery snapshot is retained alongside the local database before upgrading legacy data. The app does not reset the product catalog, sales, or audit history during schema updates.
+Operational records are stored locally on your device. No account or internet connection is required for everyday POS operation. Backups can be exported and shared to a destination of your choice; cloud storage sharing is not automatic synchronization. Keep an independent backup before resetting the app or changing devices. Sample setup creates a local test business; reset it before entering real business records.
 
-## Inventory CSV
+## CSV catalog management
 
-The importer supports the supplied prototype template, including:
-
-- `sku`, `name`, `category`, `subcategory`
-- `allow_scoop`, `sack_kg`, `sack_price`, `kilo_or_unit_price`
-- `stock_base`, `low_threshold`, `batch`, and `expiry`
-
-It also accepts the equivalent app export headers such as `allow_peso_sale`, `price_per_kg`, `stock_qty`, `batch_number`, and `expiry_date`. Rows match existing products by SKU first, then by product name. Imports update matched products without replacing the catalog or removing historical sales. Invalid rows roll back the import; unmatched rows are skipped and included in the import audit summary.
-
-Inventory, sales, and audit logs can be exported as CSV.
+Download the template for your selected business from setup or Inventory. Use the supplied headers, unique SKUs, plain numeric prices and UTF-8 CSV. Review imported records and stock quantities before confirming. General and food-service templates use whole-piece stock; AgriVet supports weight-based stock and separate kilo/sack prices. Use the appropriate add or update option for your template.
 
 ## Development
 
-- Keep active development on `dev`; `main` is reserved for stable releases.
-- Keep POS operations fully offline; no required backend or login.
-- Route database writes through `src/db/repository.ts`.
-- Preserve transactional stock validation and audit logging for every relevant change.
+Built with Expo, React Native, TypeScript and SQLite. Previously developed as AgriVet POS.
 
-### Bulk add products (CSV)
+```sh
+npm install
+npx expo start
+npm run check
+```
 
-Download the blank CSV template from setup or Inventory, populate one product per row, and save as UTF-8 CSV. Required columns: sku, name, category, price_per_kg, sack_kg, sack_price. Optional columns: subcategory, stock_qty (0), low_stock_threshold (25), allow_peso_sale (true), batch_number, expiry_date (YYYY-MM-DD). Use plain decimal numbers without currency symbols or grouping separators. Prices are independent. Bulk add creates new products only; duplicate names or SKUs reject the entire import. Use the original Import CSV action to update matched existing products. No data is uploaded to a server.
+Use Node.js 22.13 or newer. Active development takes place on `dev`; `main` is reserved for stable releases. The production EAS profile produces a signed standalone Android APK for GitHub distribution, not an automatic store submission.
 
-### Currency
+- [Architecture notes](docs/architecture.md)
+- [Universal POS architecture](docs/universal-pos-architecture.md)
+- [Brand identity](docs/brand-identity.md)
+- [Release validation](docs/release-validation.md)
+- [Changelog](CHANGELOG.md)
 
-UniPOS targets Philippine businesses. All monetary amounts use Philippine pesos (PHP, ₱) automatically. There is no currency selection during setup or in Settings. Existing currency metadata is retained for database and backup compatibility.
+**UniPOS — Your business. Your POS.**
