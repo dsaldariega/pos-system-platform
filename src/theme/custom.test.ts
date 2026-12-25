@@ -1,4 +1,4 @@
-import {BRAND,BRAND_PRESENTATION} from "./brand";
+import {BRAND,BRAND_PRESENTATION,BRAND_LAYOUT,brandSurfaceStyle} from "./brand";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CUSTOM_DEFAULTS, contrast,validateCustomColors,validateAppearance } from "./custom";
@@ -22,4 +22,19 @@ test("fixed brand wordmarks and default Forest controls have accessible contrast
  assert.ok(contrast(BRAND.white,BRAND.emerald)>=4.5);
  assert.ok(contrast(BRAND.white,BRAND.middle)>=4.5);
  assert.ok(contrast(BRAND.mint,BRAND.darkSurface)>=4.5);
+});
+
+test("brand clear space is independent of mode, panel and contrast fallback",()=>{
+ const light=brandSurfaceStyle("light",BRAND.offWhite);
+ const dark=brandSurfaceStyle("dark",BRAND.darkSurface);
+ const lightFallback=brandSurfaceStyle("light",BRAND.emerald);
+ const darkFallback=brandSurfaceStyle("dark",BRAND.white);
+ for(const s of [light,dark,lightFallback,darkFallback,brandSurfaceStyle("light","#FFFFFF"),brandSurfaceStyle("dark","#1B201D")]){
+  assert.equal(s.padding,BRAND_LAYOUT.clearSpace);
+  assert.deepEqual(Object.keys(s).sort(),["backgroundColor","padding"]);
+ }
+ assert.equal(light.backgroundColor,"transparent");
+ assert.equal(dark.backgroundColor,"transparent");
+ assert.equal(lightFallback.backgroundColor,BRAND.offWhite);
+ assert.equal(darkFallback.backgroundColor,BRAND.forest);
 });

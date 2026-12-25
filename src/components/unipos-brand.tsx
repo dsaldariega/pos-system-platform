@@ -1,8 +1,7 @@
 import React from "react";
 import {Image,Text,View,type StyleProp,type ViewStyle} from "react-native";
 import {useTheme} from "../context/theme";
-import {BRAND,BRAND_PRESENTATION,BRAND_LAYOUT} from "../theme/brand";
-import {contrast} from "../theme/custom";
+import {BRAND,BRAND_PRESENTATION,BRAND_LAYOUT,brandSurfaceStyle} from "../theme/brand";
 const marks={light:require("../../assets/brand/symbol.png"),dark:require("../../assets/brand/symbol-inverse.png")};
 export function UniPOSMark({size=BRAND_LAYOUT.sidebar.mark,inverse=false}:{size?:number;inverse?:boolean}){
  return <Image accessible={false} source={marks[inverse?"dark":"light"]} resizeMode="contain" style={{width:size,height:size,flexShrink:0}}/>;
@@ -13,12 +12,9 @@ export function UniPOSBrand({compact=false,tagline=false,centered=false,surface=
  const {mode,colors:C}=useTheme(),p=BRAND_PRESENTATION[mode];
  const m=BRAND_LAYOUT[centered?"centered":compact?"compact":"regular"];
  const background=surface==="panel"?C.white:C.bg;
- const markColors=mode==="dark"?[BRAND.mint,BRAND.inverseMiddle,BRAND.white]:[BRAND.mint,BRAND.middle,BRAND.emerald];
- // The upper mint layer is decorative; the other two layers and both wordmark
- // colors must remain discernible on the selected surface.
- const needsCanvas=contrast(p.wordmark,background)<4.5||contrast(p.accent,background)<4.5||markColors.slice(1).some(color=>contrast(color,background)<3);
+ const canvas=brandSurfaceStyle(mode,background);
  const textAlign=centered?"center" as const:"left" as const;
- return <View accessible accessibilityLabel={BRAND.fullName+(tagline?". "+BRAND.tagline:"")} style={[{alignSelf:centered?"center":"flex-start",alignItems:centered?"center":"flex-start",maxWidth:"100%",flexShrink:1,gap:BRAND_LAYOUT.tagline.gap,...(needsCanvas?{padding:BRAND_LAYOUT.clearSpace,borderRadius:C.radiusControl,backgroundColor:p.background}:{})},style]}>
+ return <View accessible accessibilityLabel={BRAND.fullName+(tagline?". "+BRAND.tagline:"")} style={[{alignSelf:centered?"center":"flex-start",alignItems:centered?"center":"flex-start",maxWidth:"100%",flexShrink:1,gap:BRAND_LAYOUT.tagline.gap,borderRadius:C.radiusControl,...canvas},style]}>
   <View style={{flexDirection:centered?"column":"row",alignItems:"center",maxWidth:"100%",gap:m.gap}}>
    <UniPOSMark size={m.mark} inverse={mode==="dark"}/>
    <View style={{flexShrink:1,minWidth:0,alignItems:centered?"center":"flex-start",gap:2}}>

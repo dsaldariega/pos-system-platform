@@ -1,3 +1,4 @@
+import {contrast} from "./custom";
 /** Fixed UniPOS platform identity, independent of persisted business themes. */
 export const BRAND={
  name:"UniPOS",
@@ -29,3 +30,11 @@ export const BRAND_LAYOUT={
  tagline:{font:14,line:20,gap:8},
  clearSpace:8,
 } as const;
+
+/** Contrast may change the paint, never the dimensions of a brand lockup. */
+export function brandSurfaceStyle(mode:"light"|"dark",background:string){
+ const p=BRAND_PRESENTATION[mode];
+ const markColors=mode==="dark"?[BRAND.inverseMiddle,BRAND.white]:[BRAND.middle,BRAND.emerald];
+ const needsCanvas=contrast(p.wordmark,background)<4.5||contrast(p.accent,background)<4.5||markColors.some(color=>contrast(color,background)<3);
+ return {padding:BRAND_LAYOUT.clearSpace,backgroundColor:needsCanvas?p.background:"transparent"};
+}
