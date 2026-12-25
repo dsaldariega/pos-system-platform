@@ -1,3 +1,4 @@
+import {UniPOSBrand} from "@/components/unipos-brand";
 import {createDefaultBusinessConfiguration} from "../business/configuration";
 import {CanonicalHost} from "../screens/canonical-host";
 import React, { createContext, useContext, useEffect, useState } from "react";
@@ -55,12 +56,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   if (loading || error) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12, backgroundColor: C.bg }}>
-        {loading ? <ActivityIndicator color={C.primary} /> : null}
+        <UniPOSBrand tagline={!error}/>
+        {loading ? <ActivityIndicator color={C.greenMid} /> : null}
         <Text style={{ color: C.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>
           {loading ? "Preparing UniPOS" : error ? "Unable to open local data" : "No business configured"}
         </Text>
         <Text style={{ color: C.muted, textAlign: "center" }}>
-          {loading ? "Checking local database." : error ? error : "Your inventory is empty. Business setup will be available in Phase 4."}
+          {loading ? "Checking local database." : error ? error : "Set up your business to get started."}
         </Text>
         {error ? <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)} style={{ padding: 14, borderRadius: C.radiusControl, backgroundColor: C.primaryButton }}>
           <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>Retry</Text>

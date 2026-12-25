@@ -1,3 +1,4 @@
+import {BRAND} from "../theme/brand";
 import {createDefaultBusinessConfiguration} from "../business/configuration";
 import React, { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -50,13 +51,13 @@ const accents: Record<
   }
 > = {
   forest: {
-    green: "#1B4332",
-    greenMid: "#2D6A4F",
-    pale: "#D8F3DC",
-    darkPrimary: "#1B4332",
-    darkNav: "#142D23",
-    darkActive: "#2D6A4F",
-    darkText: "#6EE7B7",
+    green: BRAND.emerald,
+    greenMid: BRAND.middle,
+    pale: BRAND.lightTint,
+    darkPrimary: BRAND.emerald,
+    darkNav: BRAND.forest,
+    darkActive: BRAND.middle,
+    darkText: BRAND.mint,
   },
   ocean: {
     green: "#0F3D5E",
@@ -134,10 +135,10 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
     sidebar: a.green,
     navActive: contrast("#FFFFFF",a.greenMid)>=4.5?a.greenMid:a.green,
     pale: a.pale,
-    bg: "#F5F5F0",
+    bg: accent==="forest"?BRAND.offWhite:"#F5F5F0",
     white: "#FFFFFF",
     surfaceAlt: "#FAFBF8",
-    border: "#CDD5CE",
+    border: accent==="forest"?BRAND.lightBorder:"#CDD5CE",
     text: "#1E2420",
     muted: "#647068",
     red: "#DC2626",

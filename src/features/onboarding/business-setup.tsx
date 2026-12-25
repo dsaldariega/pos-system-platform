@@ -1,3 +1,4 @@
+import {UniPOSBrand} from "@/components/unipos-brand";
 import {isAvailableTemplate,isPieceTemplate,type AvailableTemplateId} from "@/templates/types";
 import {getOperationalTemplate} from "@/templates/registry";
 import {demoMenuCatalog} from "@/templates/demo-menu";
@@ -84,7 +85,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   function navigate(next:number){setError("");setStep(next);}
   return <SafeAreaView style={{flex:1,backgroundColor:C.bg}}>
     <View style={{paddingHorizontal:16,paddingTop:compact?10:16,paddingBottom:12,gap:8}}>
-      <Text style={{fontSize:22,fontWeight:"900",color:C.text}}>UniPOS System Platform</Text>
+      <UniPOSBrand compact={compact}/>
       <Text style={{color:C.muted,fontSize:14}}>{steps[step]} · {step+1} of {steps.length}</Text>
       <View style={{flexDirection:"row",gap:5}}>{steps.map((label,i)=><View key={label} style={{flex:1,height:5,borderRadius:4,backgroundColor:i<=step?C.greenMid:C.border}}/>)}</View>
     </View>

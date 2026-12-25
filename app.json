@@ -15,7 +15,12 @@
       "permissions": [
         "android.permission.VIBRATE"
       ],
-      "versionCode": 3
+      "versionCode": 3,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "backgroundColor": "#0A3D2F",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png"
+      }
     },
     "plugins": [
       "expo-router",
@@ -35,13 +40,27 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-light.png",
+          "imageWidth": 128,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F8F6",
+          "dark": {
+            "image": "./assets/brand/splash-dark.png",
+            "backgroundColor": "#0A3D2F"
+          }
+        }
+      ]
     ],
     "owner": "dsaldariega",
     "extra": {
       "eas": {
         "projectId": "4b946639-efe3-4cbb-b29f-25eae760ff23"
       }
-    }
+    },
+    "icon": "./assets/brand/icon.png"
   }
 }

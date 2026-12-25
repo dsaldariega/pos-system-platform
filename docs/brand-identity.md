@@ -1,0 +1,31 @@
+# UniPOS brand identity
+
+**Your business. Your POS.**
+
+The three-layer symbol represents adaptable setup, daily sales and reliable inventory/data management. It is reconstructed as precise rounded vector geometry from the approved Option 4 concept, not a crop of the generated concept sheet.
+
+| Token | Hex | Use |
+|---|---|---|
+| Emerald | #064E3B | Primary logo, Forest primary buttons |
+| Forest | #0A3D2F | Fixed dark brand canvas, dark Forest navigation |
+| Mint | #22C58B | Upper layer, dark accent |
+| Middle green | #087F5B | Middle layer, accessible light wordmark accent |
+| Inverse middle | #64DDB3 | High-contrast middle layer on dark surfaces |
+| Off-white | #F4F8F6 | Light brand canvas |
+| White | #FFFFFF | Reverse mark/text |
+
+## Assets
+- assets/brand/symbol.svg: master vector mark, 100 × 100 viewBox, rounded paths.
+- symbol-inverse.svg and symbol-monochrome.svg: matching geometry, color variants.
+- symbol.png, symbol-inverse.png, symbol-monochrome.png: transparent 256px raster marks.
+- icon.png: opaque 1024px square launcher artwork.
+- adaptive-foreground.png and adaptive-monochrome.png: 1024px transparent safe-zone artwork; mark fits within a centered 54% canvas before inset.
+- splash-light.png and splash-dark.png: 512px transparent marks for native splash configuration.
+
+All variants use the same geometry. The wordmark is composed with native text in the shared UniPOSBrand component; it uses a darker green on light surfaces to preserve text contrast. Marketing material can use the SVG symbol and wordmark with matching typography. No new font or image package is required.
+
+## Placement
+Native launcher and splash, database preparation screen, onboarding header, wide sidebar fallback (uploaded business logo still takes priority), Settings About, README. Compact bottom navigation stays unmodified to preserve cashier space. All eight presets and saved custom palettes remain available; only the built-in Forest preset changes colors. No business logo files or saved theme settings are rewritten.
+
+## Release validation
+Run npm run check and verify light/dark setup, default Forest, non-Forest/custom themes, uploaded sidebar logo, native launcher masks and splash on an installed standalone build. Native icon and splash changes require rebuilding the APK. Source and generated asset checks do not establish physical-device rendering.

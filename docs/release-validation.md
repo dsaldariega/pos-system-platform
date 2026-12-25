@@ -85,3 +85,6 @@ Setup uses Generate sample / Generating sample…; sidebar omits duplicated busi
 
 ## Report terminology cleanup
 The shared Activity table no longer displays the internal Source column. Sales and Activity CSV exports omit the engine source field; invoice/reference, dates, amounts and activity details are retained. Internal source-qualified row keys, transaction-detail routing, SQLite schema and JSON backup compatibility remain unchanged. Applies to all business templates and existing/sample records. Verify both CSV headers and row widths, activity details and sales details before rebuilding the release APK. No runtime tests executed for this patch.
+
+## Approved UniPOS branding
+See [brand identity](brand-identity.md). Shared fixed branding, precise bundled marks and native icon/splash configuration added; default Forest palette aligned, all other preset/custom settings retained. No database or dependency changes. Verify native launcher/splash on rebuilt standalone APK and existing business logos; runtime checks not executed in this branding pass.
