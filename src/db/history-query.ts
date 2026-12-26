@@ -7,7 +7,8 @@ type Params=(string|number|null)[];
 export type HistoryFilter={search:string;from:string;to:string;kind:string};
 export type HistoryPage<T>={rows:T[];count:number;page:number;totalCentavos:number};
 export type ActivityRow=ReportActivity&{old_value:string;raw_details:string;id:number};
-export type HistorySummary={todayCentavos:number;yesterdayCentavos:number;monthCentavos:number;previousMonthCentavos:number;todayCount:number;categorySales:{category:string;total:number}[];sales:ReportSale[]};
+export type SalesMetrics={todayCentavos:number;yesterdayCentavos:number;monthCentavos:number;previousMonthCentavos:number;todayCount:number};
+export type HistorySummary=SalesMetrics&{categorySales:{category:string;total:number}[];sales:ReportSale[]};
 export const EMPTY_HISTORY_FILTER:HistoryFilter={search:"",from:"",to:"",kind:"All"};
 export async function createHistoryIndexes(db:MigrationDatabase){
  await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_sales_business_date ON sales(business_id,created_at DESC,id DESC);
@@ -83,16 +84,26 @@ export async function readActivityKinds(db:CheckoutDatabase,id:string){
  const b=base(id,await engine(db,id)==="universal",true);
  return db.getAllAsync<{kind:string;count:number}>("SELECT kind,COUNT(*) count FROM ("+b.sql+") GROUP BY kind ORDER BY kind",b.params);
 }
-export async function readHistoryDashboard(db:CheckoutDatabase,id:string,now=new Date()):Promise<HistorySummary>{
- const universal=await engine(db,id)==="universal",b=base(id,universal,false);
+/** Aggregate-only read for the operational header; no sale details or catalog queries. */
+export async function readSalesMetrics(db:CheckoutDatabase,id:string,now=new Date()):Promise<SalesMetrics>{
+ const universal=await engine(db,id)==="universal";
  const today=localDateKey(now),yesterday=localDateKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),month=today.slice(0,7),previousMonth=localDateKey(new Date(now.getFullYear(),now.getMonth()-1,1)).slice(0,7);
- const metrics=await db.getFirstAsync<Omit<HistorySummary,"sales"|"categorySales">>(`SELECT COALESCE(SUM(CASE WHEN date(created_at,'localtime')=? THEN total_centavos ELSE 0 END),0) todayCentavos,
+ const start=localDateKey(new Date(now.getFullYear(),now.getMonth()-1,1));
+ const next=localDateKey(new Date(now.getFullYear(),now.getMonth()+1,1));
+ // Keep local date predicates consistent with historical reporting; index-range optimization is a separate profiling task.
+ const b=base(id,universal,false);
+ const metrics=await db.getFirstAsync<SalesMetrics>(`SELECT COALESCE(SUM(CASE WHEN date(created_at,'localtime')=? THEN total_centavos ELSE 0 END),0) todayCentavos,
  COALESCE(SUM(CASE WHEN date(created_at,'localtime')=? THEN total_centavos ELSE 0 END),0) yesterdayCentavos,
  COALESCE(SUM(CASE WHEN strftime('%Y-%m',created_at,'localtime')=? THEN total_centavos ELSE 0 END),0) monthCentavos,
  COALESCE(SUM(CASE WHEN strftime('%Y-%m',created_at,'localtime')=? THEN total_centavos ELSE 0 END),0) previousMonthCentavos,
- COALESCE(SUM(CASE WHEN date(created_at,'localtime')=? THEN 1 ELSE 0 END),0) todayCount FROM (${b.sql})`,[today,yesterday,month,previousMonth,today,...b.params]);
- if(!metrics)throw Error("Dashboard unavailable.");
- for(const v of [metrics.todayCentavos,metrics.yesterdayCentavos,metrics.monthCentavos,metrics.previousMonthCentavos])safeAmount(v);
+ COALESCE(SUM(CASE WHEN date(created_at,'localtime')=? THEN 1 ELSE 0 END),0) todayCount FROM (${b.sql}) WHERE date(created_at,'localtime')>=? AND date(created_at,'localtime')<?`,[today,yesterday,month,previousMonth,today,...b.params,start,next]);
+ if(!metrics)throw Error("Sales metrics unavailable.");
+ for(const v of [metrics.todayCentavos,metrics.yesterdayCentavos,metrics.monthCentavos,metrics.previousMonthCentavos,metrics.todayCount])safeAmount(v);
+ return metrics;
+}
+export async function readHistoryDashboard(db:CheckoutDatabase,id:string,now=new Date()):Promise<HistorySummary>{
+ const universal=await engine(db,id)==="universal",b=base(id,universal,false);
+ const today=localDateKey(now),metrics=await readSalesMetrics(db,id,now);
  const legacy="SELECT COALESCE(NULLIF(trim(i.category),''),'Unclassified (historical)') category,CAST(ROUND(i.line_total*100) AS INTEGER) total FROM sale_items i JOIN sales s ON i.business_id=s.business_id AND i.sale_id=s.id WHERE s.business_id=? AND date(s.created_at,'localtime')=?";
  const current="SELECT COALESCE(NULLIF(trim(i.category_snapshot),''),'Unclassified (historical)') category,i.line_total_centavos total FROM universal_sale_items i JOIN universal_sales s ON i.business_id=s.business_id AND i.sale_id=s.id WHERE s.business_id=? AND date(s.created_at,'localtime')=?";
  const categorySales=await db.getAllAsync<{category:string;total:number}>("SELECT category,SUM(total) total FROM ("+legacy+(universal?" UNION ALL "+current:"")+") GROUP BY category ORDER BY total DESC",universal?[id,today,id,today]:[id,today]);

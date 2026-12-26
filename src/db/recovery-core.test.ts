@@ -1,3 +1,5 @@
+import {salesPercentage} from "../features/pos/dashboard-metrics";
+import {readSalesMetrics} from "./history-query";
 import {normalizeBackupForUniversal} from "./upgrade-backup";
 import {activateAgriVetCutover} from "./agrivet-cutover";
 import {createUniversalBusinessRecords} from "./universal-business-setup";
@@ -139,4 +141,25 @@ test("v1.0.0 AgriVet backup normalizes into universal records without rewriting 
   assert.equal((await createCanonicalSession(a.db,"old").catalog())[0].stockQuantity,12500);
   assert.equal(a.sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("sales comparison handles neutral, negative and missing baseline",()=>{
+ assert.equal(salesPercentage(11250,10000),12.5);
+ assert.equal(salesPercentage(8000,10000),-20);
+ assert.equal(salesPercentage(10000,10000),0);
+ assert.equal(salesPercentage(0,10000),-100);
+ assert.equal(salesPercentage(10000,0),null);
+ assert.equal(salesPercentage(0,0),null);
+});
+test("header metrics reconcile with dashboard and local calendar boundaries",async()=>{
+ const a=await fixture();try{
+  const id="metrics";
+  await a.db.execAsync("BEGIN IMMEDIATE");
+  await createUniversalBusinessRecords(a.db,{profile:{id,name:"Metrics",templateId:"general-retail",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}});
+  await a.db.execAsync("COMMIT");
+  const now=new Date(2026,11,26,12,0);
+  const rows=[{date:new Date(2026,11,26,0,0),amount:12500},{date:new Date(2026,11,25,23,59),amount:10000},{date:new Date(2026,10,30,12,0),amount:8000},{date:new Date(2026,9,31,12,0),amount:5000}];
+  for(const [i,r] of rows.entries())await a.db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at) VALUES(?,?,?,?,?,?,0,?)",[id,i+1,"req-"+i,"INV-"+i,r.amount,r.amount,r.date.toISOString().slice(0,19).replace("T"," ")]);
+  assert.deepEqual(await readSalesMetrics(a.db,id,now),{todayCentavos:12500,yesterdayCentavos:10000,monthCentavos:22500,previousMonthCentavos:8000,todayCount:1});
+ }finally{a.sqlite.close();}
 });

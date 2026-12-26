@@ -1,3 +1,5 @@
+import {useSalesMetrics} from "../features/pos/use-sales-metrics";
+import {SalesComparisonIndicator,StockAlertIndicator,StockAlertsDialog,getOperationalStockAlerts} from "../components/operational-indicators";
 import {HeaderAction} from "../components/header-action";
 import {signalCompletedSale} from "../features/pos/checkout-feedback";
 import {useQuickAccess} from "../features/pos/use-quick-access";
@@ -20,7 +22,7 @@ import type {BusinessDefinition} from "../business/types";
 import {StockAdjustmentDialog} from "../features/inventory/stock-adjustment-dialog";
 import {CanonicalReportsScreen} from "./canonical-reports-screen";
 import {DataTable} from "../components/data-table";
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Alert,FlatList,Text,View,useWindowDimensions} from "react-native";
 import {Button,Input,TablePanel,FilterDropdown} from "../components/ui";
 import {CatalogCard,CatalogListRow} from "../components/product-card";
@@ -41,6 +43,9 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const cartRef=useRef<CanonicalCartLine[]>([]);
  const removal=useCartRemovalUndo<CanonicalCartLine>();
  const [initializing,setInitializing]=useState(true);
+ const [salesRevision,setSalesRevision]=useState(0),[alertsOpen,setAlertsOpen]=useState(false);
+ const metrics=useSalesMetrics(session,salesRevision);
+ const stockAlerts=useMemo(()=>getOperationalStockAlerts(items),[items]);
  const [settings,setSettings]=useState(false),[appearance,setAppearanceOpen]=useState(false);
  const [csvOpen,setCsvOpen]=useState(false),[category,setCategory]=useState("All"),[sort,setSort]=useState("A–Z"),[status,setStatus]=useState("All");
  const [adjust,setAdjust]=useState<OperationalProduct|null>(null);
@@ -77,7 +82,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
 
  async function submit(){if(lock.current||blocked||initializing||(!cartRef.current.length&&!pending.current))return;removal.discard();lock.current=true;setBusy(true);setError("");try{
   if(!pending.current){const amount=parseScaledInput(tender,100);if(amount<canonicalTotal(cartRef.current))throw Error("Insufficient payment.");pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cartRef.current)};}
-  const p=pending.current;const request={requestId:p.id,tenderCentavos:p.tender,lines:p.lines};await session.prepare(request);const receipt=await session.checkout(request);await session.resolve(p.id);pending.current=null;cartRef.current=[];setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));void signalCompletedSale(session.businessId);
+  const p=pending.current;const request={requestId:p.id,tenderCentavos:p.tender,lines:p.lines};await session.prepare(request);const receipt=await session.checkout(request);await session.resolve(p.id);pending.current=null;cartRef.current=[];setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));void signalCompletedSale(session.businessId);setSalesRevision(v=>v+1);
   try{await reload();}catch{setBlocked(true);setError("Sale saved. Reopen POS to refresh inventory.");}
  }catch(e){setError(pending.current?"Checkout not confirmed. Retry the same order. "+String(e):String(e));}finally{lock.current=false;setBusy(false);}}
  const price=(p:OperationalProduct)=>p.options.find(o=>o.id===(p.stockUnit==="gram"?"kilo":"piece"))?.priceCentavos??p.options[0]?.priceCentavos??0;
@@ -93,11 +98,12 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  let pendingTotal:number|null=null;
  if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=items.find(p=>p.id===l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");return quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;}));}catch{pendingTotal=null;}}
  async function cancelPending(){if(lock.current||!pending.current)return;lock.current=true;setBusy(true);try{await session.resolve(pending.current.id,true);pending.current=null;cartRef.current=[];setCart([]);setTender("");removal.discard();setError("");setMessage("Unconfirmed checkout cancelled.");}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
- function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||(t!=="POS"&&cart.length>0);}
+ function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||(t!=="POS"&&cart.length>0);}
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
  return <View style={{flex:1,backgroundColor:C.bg}}>
  <View style={{backgroundColor:C.white,borderBottomWidth:1,borderColor:C.border,paddingHorizontal:10,paddingVertical:6,flexDirection:"row",alignItems:"center",gap:8}}>
  <View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={1} style={{color:C.muted,fontSize:13,fontWeight:"700"}}>{business.profile.name}</Text><Text numberOfLines={1} style={{color:C.text,fontWeight:"900",fontSize:wide?20:16}}>{OPERATIONAL_TITLES[tab]}</Text></View>
+ <SalesComparisonIndicator state={metrics.state} onRetry={metrics.refresh} compact={!wide}/><StockAlertIndicator count={stockAlerts.length} loading={initializing} compact={!wide} disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setAlertsOpen(true)}/>
  <HeaderAction icon="settings" label="Settings" disabled={frozen||cart.length>0} onPress={()=>setSettings(true)}/><HeaderAction icon="appearance" label="Appearance" disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><HeaderAction icon={mode==="dark"?"sun":"moon"} label={mode==="dark"?"Switch to light mode":"Switch to dark mode"} disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next={...currentAppearance,mode:mode==="dark"?"light" as const:"dark" as const};void saveAppearance(session.businessId,next).then(()=>setAppearance(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/>
  </View>
  <View style={{flex:1,flexDirection:wide?"row":"column",minHeight:0}}>
@@ -105,7 +111,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  <View style={{flex:1,minWidth:0,minHeight:0,padding:10,gap:8}}>
  {tab==="POS"?<View style={{flexDirection:"row",gap:6,alignItems:"center",flexWrap:"wrap"}}><View style={{flex:1,minWidth:220}}><PosProductSearch products={items} value={search} onChange={setSearch} onSelect={selectProduct} disabled={frozen||!!selected||orderDialogOpen||settings||appearance||!!edit||!!adjust||csvOpen||quick.manageOpen}/></View><CatalogQuickAccess items={items} quick={quick} disabled={frozen||!!selected||orderDialogOpen||settings||appearance||!!edit||!!adjust||csvOpen}/>{categoryFilter}{sortFilter}<Button compact label={list?"Grid":"List"} secondary disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next=!list;void savePosLayout(session.businessId,next?"compact-list":"product-grid").then(()=>setList(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/></View>:null}
  {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}{message?<Text style={{color:C.success}}>{message}</Text>:null}
- {tab==="Dashboard"?<CanonicalDashboardScreen session={session} items={items} onNavigate={navigate}/>:tab==="Reports"||tab==="Activity"?<CanonicalReportsScreen key={tab} session={session} activity={tab==="Activity"} catalogCount={items.length} onViewActivity={()=>navigate("Activity")}/>:<View style={{flex:1,flexDirection:tab==="POS"&&!wide?"column":"row",gap:12,minHeight:0}}>
+ {tab==="Dashboard"?<CanonicalDashboardScreen session={session} items={items} onNavigate={navigate} revision={salesRevision+metrics.attempt}/>:tab==="Reports"||tab==="Activity"?<CanonicalReportsScreen key={tab} session={session} activity={tab==="Activity"} catalogCount={items.length} onViewActivity={()=>navigate("Activity")}/>:<View style={{flex:1,flexDirection:tab==="POS"&&!wide?"column":"row",gap:12,minHeight:0}}>
  {tab==="Inventory"?<TablePanel title="Inventory records" description="Manage products and stock movements." style={{flex:1,minHeight:0}} search={<Input value={search} onChangeText={setSearch} placeholder="Search products…"/>} filters={<>{categoryFilter}{sortFilter}<FilterDropdown label="Stock" value={status} options={choices(["All","Out of stock","Low stock","Healthy"])} onSelect={setStatus}/></>} actions={<View style={{flexDirection:"row",gap:6}}><Button compact secondary label="Import / Export" disabled={frozen} onPress={()=>setCsvOpen(true)}/><Button compact label="Add product" disabled={frozen} onPress={()=>setEdit("new")}/></View>}><DataTable fillHeight resetKey={JSON.stringify([search,category,sort,status])} rows={filtered} minWidth={760} keyExtractor={p=>String(p.id)} columns={[
  {key:"sku",label:"SKU",width:135,render:p=><Text style={{color:C.text,fontSize:14}}>{p.sku}</Text>},
  {key:"name",label:"PRODUCT",width:210,render:p=><Text style={{color:C.text,fontSize:15,fontWeight:"800"}}>{p.name}</Text>},
@@ -118,6 +124,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  </View>}
  </View></View>
  {!wide?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide={false} disabled={navDisabled}/>:null}
+ {alertsOpen?<StockAlertsDialog alerts={stockAlerts} onClose={()=>setAlertsOpen(false)} onInventory={cart.length||frozen?undefined:()=>{setAlertsOpen(false);setTab("Inventory");}}/>:null}
  {csvOpen?<RetailCsvDialog weight={business.profile.templateId==="agrivet"} session={session} items={items} onClose={()=>setCsvOpen(false)} onSaved={async()=>{try{await reload();setMessage("Inventory import saved.");}catch{setBlocked(true);setError("Import saved. Reopen POS to refresh inventory.");}}}/>:null}
  {adjust?<StockAdjustmentDialog key={adjust.id} product={adjust} onClose={()=>setAdjust(null)} onSave={async(kind,delta,reference)=>{await session.inventory.adjust(session.businessId,adjust.id,kind,delta,reference);try{await reload();}catch{setBlocked(true);setError("Stock saved. Reopen POS to refresh inventory.");}}}/>:null}
  {selected?<SellingOptionDialog key={selected.id} product={selected} cart={cart} onAdd={changeCart} onClose={()=>setSelected(null)}/>:null}
