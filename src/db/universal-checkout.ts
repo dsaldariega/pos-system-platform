@@ -1,3 +1,4 @@
+import {createKitchenOrder} from "./kitchen-orders";
 import {checkSerialSelection,assignSerials} from "./serial-inventory";
 import {isService} from "./service-products";
 import {assertServiceOption} from "../templates/catalog-capabilities";
@@ -95,6 +96,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[p.balanceAfter,r.businessId,p.line.productId]);
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[r.businessId,p.line.productId,p.product.stock_unit,"sale",-p.stockUnits,p.balanceAfter,invoice]);
     }
+    if(getAvailableCapabilities(profile.template_id).recipeInventory&&pending.some(p=>!p.service))await createKitchenOrder(db,r.businessId,id);
     await db.execAsync("COMMIT");
     return {id,invoice,totalCentavos:total,changeCentavos:change,replayed:false};
    }catch(e){try{await db.execAsync("ROLLBACK");}catch{/* preserve original failure */}throw e;}

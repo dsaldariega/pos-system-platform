@@ -506,3 +506,16 @@ test("barcode aliases preserve leading zeros, reject conflicts and restore with 
   assert.equal(findBarcodeProduct(await createCanonicalSession(b.db,"b").catalog(),"001234").status,"matched");
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("food checkout creates one kitchen ticket and preserves preparation status on recovery",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Cafe','milk-tea-coffee','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"TEA",name:"Tea",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:3,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+ const order={requestId:"kitchen",tenderCentavos:5000,lines:[{productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:5000,mode:"quantity" as const}]};
+ const receipt=await s.checkout(order);await s.checkout(order);assert.equal((await s.kitchenQueue()).length,1);
+ await s.advanceKitchen(receipt.id,"received");await s.advanceKitchen(receipt.id,"preparing");
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,27);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.kitchenQueue())[0].status,"ready");await restored.advanceKitchen(receipt.id,"ready");assert.equal((await restored.kitchenQueue()).length,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

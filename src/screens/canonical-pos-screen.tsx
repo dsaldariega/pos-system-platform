@@ -1,3 +1,4 @@
+import {KitchenDialog} from "../features/pos/kitchen-dialog";
 import {SerialManager} from "../features/inventory/serial-manager";
 import {ModifierEditor} from "../features/inventory/modifier-editor";
 import {quotePreparedModifiers} from "../domain/preparation";
@@ -63,6 +64,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [adjust,setAdjust]=useState<OperationalProduct|null>(null);
  const [batchOpen,setBatchOpen]=useState<OperationalProduct|null>(null);
  const [recipeOpen,setRecipeOpen]=useState<OperationalProduct|null>(null);
+ const [kitchenOpen,setKitchenOpen]=useState(false);
  const [serialOpen,setSerialOpen]=useState<OperationalProduct|null>(null);
  const [modifierOpen,setModifierOpen]=useState<OperationalProduct|null>(null);
  const [orderDialogOpen,setOrderDialogOpen]=useState(false);
@@ -116,12 +118,12 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  let pendingTotal:number|null=null;
  if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=items.find(p=>p.id===l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");const base=quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;const mod=quotePreparedModifiers(p.modifiers??[],l.modifierSelections??[],p.id,l.inputUnits);if((p.modifiers?.length||l.expectedModifierConfiguration!==undefined)&&(mod.configuration!==l.expectedModifierConfiguration||mod.extraCentavos!==l.expectedModifierExtraCentavos))throw Error("Unavailable pending modifier quote");return sumCentavos([base,mod.extraCentavos]);}));}catch{pendingTotal=null;}}
  async function cancelPending(){if(lock.current||!pending.current)return;lock.current=true;setBusy(true);try{await session.resolve(pending.current.id,true);pending.current=null;cartRef.current=[];setCart([]);setTender("");removal.discard();setError("");setMessage("Unconfirmed checkout cancelled.");}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
- function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||variantOpen||!!batchOpen||!!recipeOpen||!!modifierOpen||!!serialOpen||(t!=="POS"&&cart.length>0);}
+ function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||variantOpen||!!batchOpen||!!recipeOpen||!!modifierOpen||!!serialOpen||kitchenOpen||(t!=="POS"&&cart.length>0);}
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
  return <View style={{flex:1,backgroundColor:C.bg}}>
  <View style={{backgroundColor:C.white,borderBottomWidth:1,borderColor:C.border,paddingHorizontal:10,paddingVertical:6,flexDirection:"row",alignItems:"center",gap:8}}>
  <View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={1} style={{color:C.muted,fontSize:13,fontWeight:"700"}}>{business.profile.name}</Text><Text numberOfLines={1} style={{color:C.text,fontWeight:"900",fontSize:wide?20:16}}>{OPERATIONAL_TITLES[tab]}</Text></View>
- <SalesComparisonIndicator state={metrics.state} onRetry={metrics.refresh} compact={!wide}/><StockAlertIndicator count={stockAlerts.length} loading={initializing} compact={!wide} disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setAlertsOpen(true)}/>
+ {capabilities.recipeInventory?<Button compact secondary label="Kitchen" disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setKitchenOpen(true)}/>:null}<SalesComparisonIndicator state={metrics.state} onRetry={metrics.refresh} compact={!wide}/><StockAlertIndicator count={stockAlerts.length} loading={initializing} compact={!wide} disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setAlertsOpen(true)}/>
  <HeaderAction icon="settings" label="Settings" disabled={frozen||cart.length>0} onPress={()=>setSettings(true)}/><HeaderAction icon="appearance" label="Appearance" disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><HeaderAction icon={mode==="dark"?"sun":"moon"} label={mode==="dark"?"Switch to light mode":"Switch to dark mode"} disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next={...currentAppearance,mode:mode==="dark"?"light" as const:"dark" as const};void saveAppearance(session.businessId,next).then(()=>setAppearance(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/>
  </View>
  <View style={{flex:1,flexDirection:wide?"row":"column",minHeight:0}}>
@@ -144,6 +146,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  {!wide?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide={false} disabled={navDisabled}/>:null}
  {alertsOpen?<StockAlertsDialog alerts={stockAlerts} expiry={capabilities.batchExpiry} today={today} onClose={()=>setAlertsOpen(false)} onInventory={cart.length||frozen?undefined:()=>{setAlertsOpen(false);setTab("Inventory");}}/>:null}
  {csvOpen?<RetailCsvDialog weight={capabilities.stockUnits.includes("gram")&&!capabilities.stockUnits.includes("piece")} metadata={capabilities.batchExpiry} session={session} items={items} onClose={()=>setCsvOpen(false)} onSaved={async()=>{try{await reload();setMessage("Inventory import saved.");}catch{setBlocked(true);setError("Import saved. Reopen POS to refresh inventory.");}}}/>:null}
+ {kitchenOpen?<KitchenDialog session={session} onClose={()=>setKitchenOpen(false)}/>:null}
  {serialOpen?<SerialManager key={serialOpen.id} session={session} product={serialOpen} onClose={()=>setSerialOpen(null)} onSaved={async()=>{try{await reload();setMessage("Serial inventory saved.");}catch{setBlocked(true);setError("Serial inventory saved. Reopen POS to refresh.");}}}/>:null}
  {modifierOpen?<ModifierEditor key={modifierOpen.id} product={modifierOpen} items={items} onClose={()=>setModifierOpen(null)} onSave={async groups=>{await session.inventory.saveModifiers(session.businessId,modifierOpen.id,groups);try{await reload();setMessage("Modifiers saved.");}catch{setBlocked(true);setError("Modifiers saved. Reopen POS to refresh inventory.");}}}/>:null}
  {recipeOpen?<RecipeProductionDialog key={recipeOpen.id} product={recipeOpen} items={items} session={session} onClose={()=>setRecipeOpen(null)} onProduced={async()=>{try{await reload();setMessage("Preparation saved.");}catch{setBlocked(true);setError("Preparation saved. Reopen POS to refresh inventory.");}}}/>:null}

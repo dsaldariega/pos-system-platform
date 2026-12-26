@@ -204,3 +204,7 @@ Operational header and dashboard comparisons use net sales (gross receipt amount
 ## v1.1.0 Phase 5N — Barcode aliases
 
 Schema 26 adds up to twenty independent barcode aliases per sellable product, preserving leading zeros. Existing SKU lookup remains supported. Business-scoped case-insensitive uniqueness and SKU collision triggers protect manual creation, editing and CSV imports. Archived products retain code reservations. The product editor manages aliases and catalog activity captures changes. Exact cashier matching searches the entire active sellable catalog, independent of filters, and uses the ordinary selling option flow. Keyboard-wedge scanners with Enter are supported; native camera scanning and option-specific barcodes are not included. Full JSON backup schema 26 preserves aliases; CSV does not import or export aliases. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5O — Kitchen queue
+
+Schema 27 records a single paid-sale kitchen ticket atomically for recipe-enabled food profiles with at least one non-service line. The local queue shows immutable receipt lines and advances received → preparing → ready → completed; retries do not create duplicate tickets. Completed tickets remain in backups. No unpaid orders, printer, multi-device kitchen display, order types or automatic refund cancellation in this increment. Regression definitions added, not executed.
