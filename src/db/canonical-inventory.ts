@@ -207,6 +207,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const reference="PROD-"+runId;
     if(await db.getFirstAsync("SELECT id FROM stock_movements WHERE business_id=? AND reference=?",[businessId,reference]))throw Error("Production reference already exists.");
     const today=localDateKey(new Date());
+    if(batch?.expiry&&( !validDateKey(batch.expiry)||batch.expiry<today))throw Error("Finished-product expiry must be current or future.");
     for(const i of plan.ingredients){
      const ingredient=await getProduct(businessId,i.productId);
      if(await isBatchTracked(db,businessId,i.productId)){
