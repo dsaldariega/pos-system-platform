@@ -1,6 +1,6 @@
 import {isAvailableTemplate,type BusinessTemplateId} from "./types";
 import type {StockUnit} from "../domain/selling";
-export type SellingMode="PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT";
+export type SellingMode="PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT"|"METER"|"LITER";
 export interface TemplateCapabilities{
  stockUnits:readonly StockUnit[];
  sellingModes:readonly SellingMode[];

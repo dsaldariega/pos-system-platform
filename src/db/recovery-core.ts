@@ -29,9 +29,10 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  const hasVariants=variants.families.length>0;
  const batches=await readBatchTables(db,profiles[0].id),hasBatches=batchNames.some(t=>batches[t].length);
  if(hasBatches){if(engine!=="universal")throw Error("Unexpected legacy batch records.");validateBatchTables(batches,profiles[0].id,universal.universal_products,universal.universal_sale_items);}
+ const hasMeasured=universal.universal_products.some(p=>p.stock_unit==="millimeter"||p.stock_unit==="milliliter");
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasMeasured?17:hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
  // Device-local shortcuts must not point at a restored or replaced catalog.
@@ -48,7 +49,7 @@ async function integrity(db:CheckoutDatabase){
  if(checks.length!==1||checks[0].integrity_check!=="ok")throw Error("Recovery integrity validation failed.");
  if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");
 }
-export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16?"universal":"legacy";}
+export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16||b.schemaVersion===17?"universal":"legacy";}
 export function assertRestoreIdentity(b:Backup,current:Row[],businessId:string|null){
  const p=b.tables.business_profiles[0],engine=backupEngine(b);
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");

@@ -14,14 +14,16 @@ export function assertCatalogCapabilities(templateId:string,p:CatalogCapabilitie
  if(!caps.batchExpiry&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for this template.");
  if(p.expiryDate&&!validDateKey(p.expiryDate))throw Error("Expiry must be a valid YYYY-MM-DD date.");
  if(p.stockUnit==="gram")assertAgriVetOptions(p.options,p.allowValueSale);
- else assertPieceTemplateOptions(templateId,p.options);
+ else if(p.stockUnit==="piece")assertPieceTemplateOptions(templateId,p.options);
+ else{if(p.options.length!==1||p.allowValueSale)throw Error("Measured inventory requires one selling option.");assertCheckoutCapability(templateId,p.options[0],"quantity");}
 }
 export function assertCheckoutCapability(templateId:string,option:SellingOption,mode:"quantity"|"value"){
  const caps=getAvailableCapabilities(templateId);
  validateSellingOption(option);
  if(!caps.stockUnits.includes(option.stockUnit))throw Error("Inventory unit is unavailable for this template.");
- const sellingMode=mode==="value"?"PESO":option.stockUnit==="piece"?(option.id==="piece"?"PIECE":"PACK"):option.id==="kilo"?"KILO":option.id==="sack"?"SACK":null;
+ const sellingMode=mode==="value"?"PESO":option.stockUnit==="piece"?(option.id==="piece"?"PIECE":"PACK"):option.id==="kilo"?"KILO":option.id==="sack"?"SACK":option.stockUnit==="millimeter"&&option.id==="meter"?"METER":option.stockUnit==="milliliter"&&option.id==="liter"?"LITER":null;
  if(!sellingMode||!caps.sellingModes.includes(sellingMode))throw Error("Selling option is unavailable for this template.");
  if(option.stockUnit==="gram")assertAgriVetOptions([option],mode==="value");
- else if(mode!=="quantity"||(option.id==="piece"?option.stockPerOption!==1:option.stockPerOption<2))throw Error("Invalid piece selling option.");
+ else if(option.stockUnit==="piece"){if(mode!=="quantity"||(option.id==="piece"?option.stockPerOption!==1:option.stockPerOption<2))throw Error("Invalid piece selling option.");}
+ else if(mode!=="quantity"||option.quantityScale!==1000||option.stockPerOption!==1000||option.id!==(option.stockUnit==="millimeter"?"meter":"liter"))throw Error("Invalid measured selling option.");
 }

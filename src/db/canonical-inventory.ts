@@ -8,7 +8,7 @@ import {buildRetailOptions} from "../templates/retail-options";
 import {assertCatalogCapabilities} from "../templates/catalog-capabilities";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {readEngine} from "./engine-selection";
-import {validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
+import {isStockUnit,validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
 import {applyStockMovement,type MovementKind} from "../domain/stock-movement";
 import {createWriteQueue} from "./write-queue";
 export type CatalogDraft={sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
@@ -16,7 +16,7 @@ type ProductRow={id:number;stock_unit:StockUnit;stock_units:number;archived:numb
 export function validateCatalogDraft(p:CatalogDraft){
  if(p.expiryDate!==undefined&&p.expiryDate!==null&&!validDateKey(p.expiryDate))throw Error("Expiry must be a valid YYYY-MM-DD date.");
  if(!p.sku.trim()||!p.name.trim()||!p.category.trim()||p.category.trim().toLowerCase()==="all")throw Error("SKU, name and category are required.");
- if(!["gram","piece"].includes(p.stockUnit)||![p.openingStock,p.lowStock].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid stock quantity.");
+ if(!isStockUnit(p.stockUnit)||![p.openingStock,p.lowStock].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid stock quantity.");
  if(!p.options.length||new Set(p.options.map(o=>o.id)).size!==p.options.length)throw Error("At least one unique selling option is required.");
  for(const o of p.options){validateSellingOption(o);if(o.stockUnit!==p.stockUnit)throw Error("Selling option unit mismatch.");}
  if(p.allowValueSale&&(p.stockUnit!=="gram"||!p.options.some(o=>o.id==="kilo"&&o.stockPerOption===1000)))throw Error("Value selling requires a kilo option.");

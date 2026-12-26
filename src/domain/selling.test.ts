@@ -1,3 +1,4 @@
+import {measuredOption,formatStock} from "./selling";
 import {toBaseMeasurement,quoteMeasuredQuantity} from "./measurement";
 import {allocateStockLots} from "./batch-allocation";
 import {quoteAgriVetOption,quoteOperationalOption} from "./agrivet-selling";
@@ -59,4 +60,12 @@ test("lot date policy explicitly handles expiry today",()=>{
  const lot={id:"today",quantity:5,expiryDate:"2026-12-26",receivedAt:"2026-12-01"};
  assert.deepEqual(allocateStockLots([lot],1,"2026-12-26"),[{lotId:"today",quantity:1}]);
  assert.throws(()=>allocateStockLots([lot],1,"2026-12-26",{excludeDueToday:true}),/Insufficient/);
+});
+
+test("canonical measured selling uses exact millimeters and milliliters",()=>{
+ const meter=measuredOption("millimeter",8000),liter=measuredOption("milliliter",1200);
+ assert.equal(quoteSellingOption(meter,1250).stockUnits,1250);assert.equal(quoteSellingOption(meter,1250).lineTotalCentavos,10000);
+ assert.equal(quoteSellingOption(liter,750).stockUnits,750);assert.equal(quoteSellingOption(liter,750).lineTotalCentavos,900);
+ assert.equal(formatStock(1250,"millimeter"),"1.25 m");assert.equal(formatStock(750,"milliliter"),"0.75 L");
+ assert.throws(()=>quoteSellingOption({...meter,stockPerOption:1},1));
 });

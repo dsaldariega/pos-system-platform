@@ -141,3 +141,7 @@ Schema 16 adds opt-in per-SKU tracking, independent lot balances and lot movemen
 ## v1.1.0 Phase 5D.2 — Native batch workflow
 
 The inventory action opens a batch management dialog for eligible profiles, explicitly enrolls existing stock, receives new lots, and records lot-specific deductions or damage. Tracked products use this dialog instead of generic stock adjustment. The catalog keeps physical quantities and exposes lot metadata so POS cart availability excludes expired tracked lots; header alerts include lot expiry warnings. Legacy untracked SKU expiry metadata remains informational. Batch enrollment is irreversible in this increment, historical unknown lots remain eligible last, and CSV stock replacement of tracked products is rejected. No native or automated tests executed.
+
+## v1.1.0 Phase 5E.1 — Persisted measurement foundation
+
+Database schema 17 widens canonical stock-unit constraints to millimeter and milliliter. Existing databases are snapshotted and migrated with bidirectional row comparison, preserved indexes/triggers and foreign-key integrity checks. Length and volume quotes use exact integer base units and centavos; no existing weight rounding changes. Backup format 17 supports new units and optional batch/variant records; previous formats remain readable. Existing capability profiles do not enable new units until the shared editor and display paths are integrated. Regression definitions added, not executed.
