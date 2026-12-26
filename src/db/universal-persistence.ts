@@ -1,3 +1,4 @@
+import {deleteIngredientRows} from "./ingredient-inventory";
 import {deletePreparationTables} from "./preparation";
 import {deleteBatchTables} from "./batch-inventory";
 import {deleteVariantTables} from "./variant-family";
@@ -22,6 +23,7 @@ export async function insertUniversalTables(db:CheckoutDatabase,businessId:strin
 }
 export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){
  await deletePreparationTables(db,businessId);
+ await deleteIngredientRows(db,businessId);
  await deleteBatchTables(db,businessId);
  await deleteVariantTables(db,businessId);
  for(const table of [...universalNames].reverse())await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[businessId]);
@@ -63,6 +65,7 @@ export function createUniversalPersistence(db:CheckoutDatabase){
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM variant_families WHERE business_id=?",[businessId]))?.n)throw Error("Variant records require complete business restore.");
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM batch_tracking WHERE business_id=?",[businessId]))?.n)throw Error("Batch records require complete business restore.");
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM product_preparation WHERE business_id=?",[businessId]))?.n||(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM production_runs WHERE business_id=?",[businessId]))?.n)throw Error("Preparation records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM ingredient_products WHERE business_id=?",[businessId]))?.n)throw Error("Ingredient records require complete business restore.");
     await deleteUniversalTables(db,businessId);
     await insertUniversalTables(db,businessId,snapshot);
     return readUniversalTables(db,businessId);

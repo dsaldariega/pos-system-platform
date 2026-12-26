@@ -11,7 +11,7 @@ export type CapabilityProfile={engine:Engine|null;available:TemplateCapabilities
 const none:TemplateCapabilities={stockUnits:[],sellingModes:[],batchExpiry:false,variants:false,modifiers:false,recipeInventory:false,barcode:false,orderTypes:false};
 const agrivet:TemplateCapabilities={...none,stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true};
 const retail:TemplateCapabilities={...none,stockUnits:["piece","millimeter","milliliter"],sellingModes:["PIECE","PACK","METER","LITER"],batchExpiry:true,variants:true};
-const menu:TemplateCapabilities={...none,stockUnits:["piece","milliliter"],sellingModes:["PIECE","LITER"],variants:true,batchExpiry:true,recipeInventory:true,modifiers:true};
+const menu:TemplateCapabilities={...none,stockUnits:["piece","gram","milliliter"],sellingModes:["PIECE","LITER"],variants:true,batchExpiry:true,recipeInventory:true,modifiers:true};
 const food:TemplateCapabilities={...menu,stockUnits:["piece","gram","milliliter"],sellingModes:["PIECE","LITER","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,orderTypes:true};
 /** Single capability source. Planned features are never authorization to perform an operation. */
 export const CAPABILITY_PROFILES:Readonly<Record<BusinessTemplateId,CapabilityProfile>>={

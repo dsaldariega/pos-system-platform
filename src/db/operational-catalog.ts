@@ -5,7 +5,7 @@ import {localDateKey} from "../features/pos/report-period";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {SellingOption,StockUnit} from "../domain/selling";
 import {readEngine} from "./engine-selection";
-export type OperationalProduct={modifiers?:readonly ModifierGroup[];lots?:readonly LotRow[];variantFamily?:{id:number;name:string;attributes:Readonly<Record<string,string>>};id:number;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;stockQuantity:number;lowStockQuantity:number;quantityScale:number;allowValueSale:boolean;options:readonly SellingOption[]};
+export type OperationalProduct={ingredientOnly?:boolean;modifiers?:readonly ModifierGroup[];lots?:readonly LotRow[];variantFamily?:{id:number;name:string;attributes:Readonly<Record<string,string>>};id:number;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;stockQuantity:number;lowStockQuantity:number;quantityScale:number;allowValueSale:boolean;options:readonly SellingOption[]};
 type CanonicalRow={id:number;sku:string;name:string;category:string;subcategory:string;image_uri:string|null;batch_number:string|null;expiry_date:string|null;stock_unit:StockUnit;stock_units:number;low_stock_units:number;allow_value_sale:number};
 type OptionRow={product_id:number;id:string;label:string;stock_unit:StockUnit;stock_per_option:number;price_centavos:number;quantity_scale:number};
 /** Canonical catalog read adapter for future shared UI; never falls back to legacy stock. */
@@ -22,9 +22,11 @@ export async function readCanonicalCatalog(db:CheckoutDatabase,businessId:string
  for(const p of products){const list=lotsByProduct.get(p.id);if(list&&list.reduce((n,l)=>n+l.quantity,0)!==p.stock_units)throw Error("Batch stock does not reconcile with inventory.");}
  const configurations=await db.getAllAsync<{product_id:number;modifiers_json:string}>("SELECT product_id,modifiers_json FROM product_preparation WHERE business_id=?",[businessId]);
  const modifiers=new Map(configurations.map(v=>[v.product_id,validateModifierGroups(JSON.parse(v.modifiers_json),v.product_id)]));
+ const ingredientRows=await db.getAllAsync<{product_id:number}>("SELECT product_id FROM ingredient_products WHERE business_id=?",[businessId]);
+ const ingredientIds=new Set(ingredientRows.map(row=>row.product_id));
  const grouped=new Map<number,SellingOption[]>();
  for(const o of options){const list=grouped.get(o.product_id)??[];list.push({id:o.id,label:o.label,stockUnit:o.stock_unit,stockPerOption:o.stock_per_option,priceCentavos:o.price_centavos,quantityScale:o.quantity_scale});grouped.set(o.product_id,list);}
- return products.map(p=>({modifiers:modifiers.get(p.id)??[],...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:stockScale(p.stock_unit),allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]}));
+ return products.map(p=>({ingredientOnly:ingredientIds.has(p.id),modifiers:modifiers.get(p.id)??[],...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:stockScale(p.stock_unit),allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]}));
 }
 
 /** Physical stock is retained for inventory; the cart sees only eligible stock. */

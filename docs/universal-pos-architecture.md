@@ -165,3 +165,7 @@ Food profiles support required/optional modifier groups, free choices and per-it
 ## v1.1.0 Phase 5G.2 — Modifier editor
 
 The shared inventory offers Modifiers for piece products in enabled food profiles. The editor supports up to 20 groups, 50 choices per group, required/optional selection limits and free or paid options. Changes are validated and saved in the existing preparation transaction, with catalog refresh after commit. Ingredient-linked choices remain unavailable. No database schema change or local tests performed. Ingredient-only roles, gram ingredients and direct made-to-order recipe consumption are separate increments.
+
+## v1.1.0 Phase 5H.1 — Ingredient-only inventory
+
+Schema 19 adds an explicit ingredient role for new food inventory items. Ingredient-only products have no selling options, remain in inventory and recipes, and cannot be sold directly by the cashier or checkout API. Food ingredient stock supports pieces, grams and milliliters. Product role and stock dimension are immutable in this increment; existing sellable products are not silently converted. Ingredient records are included in backup schema 19, and piece CSV excludes them. Batch production consumes these stocks through the existing ledger. Direct made-to-order and ingredient-linked modifiers are not activated yet. Tests added, not executed.

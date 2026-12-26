@@ -8,6 +8,7 @@ export type CanonicalCartLine={product:OperationalProduct;optionLabel:string;mod
 export function canonicalTotal(cart:readonly CanonicalCartLine[]){return sumCentavos(cart.map(l=>l.quote.lineTotalCentavos));}
 export function remainingCanonicalStock(cart:readonly CanonicalCartLine[],p:OperationalProduct){return sellableStock(p)-cart.filter(l=>l.product.id===p.id).reduce((a,l)=>a+l.quote.stockUnits,0);}
 export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:OperationalProduct,optionId:string,input:number,mode:"quantity"|"value"="quantity",selections:readonly ModifierSelection[]=[]):CanonicalCartLine[]{
+ if(product.ingredientOnly)throw Error("Ingredient-only product cannot be sold.");
  const option=product.options.find(o=>o.id===optionId);
  if(!option||option.stockUnit!==product.stockUnit)throw Error("Selling option unavailable.");
  if(mode==="value"&&(!product.allowValueSale||optionId!=="kilo"))throw Error("Value selling unavailable.");
@@ -27,7 +28,7 @@ export function checkoutLines(cart:readonly CanonicalCartLine[]):CheckoutLine[]{
 /** Only a single, unambiguous whole-piece option can bypass the selection dialog. */
 export function directSellingOption(product:OperationalProduct){
  const o=product.options[0];
- return !product.modifiers?.length&&product.stockUnit==="piece"&&!product.allowValueSale&&product.options.length===1&&o?.stockUnit==="piece"&&o.stockPerOption===1&&o.quantityScale===1?o:undefined;
+ return !product.ingredientOnly&&!product.modifiers?.length&&product.stockUnit==="piece"&&!product.allowValueSale&&product.options.length===1&&o?.stockUnit==="piece"&&o.stockPerOption===1&&o.quantityScale===1?o:undefined;
 }
 function sameOption(a:CanonicalCartLine,product:OperationalProduct,optionId:string){
  const old=a.product.options.find(o=>o.id===optionId),next=product.options.find(o=>o.id===optionId);

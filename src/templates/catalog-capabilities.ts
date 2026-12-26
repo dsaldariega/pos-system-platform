@@ -4,7 +4,7 @@ import {assertPieceTemplateOptions} from "./retail-options";
 import {validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
 import {validDateKey} from "../features/pos/report-period";
 
-type CatalogCapabilitiesInput={stockUnit:StockUnit;options:readonly SellingOption[];allowValueSale:boolean;batchNumber?:string|null;expiryDate?:string|null};
+type CatalogCapabilitiesInput={ingredientOnly?:boolean;stockUnit:StockUnit;options:readonly SellingOption[];allowValueSale:boolean;batchNumber?:string|null;expiryDate?:string|null};
 /** Shared policy for setup, catalog writes and backup imports. */
 export function assertCatalogCapabilities(templateId:string,p:CatalogCapabilitiesInput){
  const caps=getAvailableCapabilities(templateId);
@@ -13,7 +13,9 @@ export function assertCatalogCapabilities(templateId:string,p:CatalogCapabilitie
  if(p.allowValueSale&&!caps.sellingModes.includes("PESO"))throw Error("Value selling is unavailable for this template.");
  if(!caps.batchExpiry&&(p.batchNumber||p.expiryDate))throw Error("Batch and expiry are not enabled for this template.");
  if(p.expiryDate&&!validDateKey(p.expiryDate))throw Error("Expiry must be a valid YYYY-MM-DD date.");
- if(p.stockUnit==="gram")assertAgriVetOptions(p.options,p.allowValueSale);
+ if(p.ingredientOnly){if(!caps.recipeInventory||p.options.length||p.allowValueSale)throw Error("Ingredient-only stock is unavailable or has selling options.");return;}
+ if(!p.options.length)throw Error("Selling options required.");
+ if(p.stockUnit==="gram"){if(p.options.some(o=>!caps.sellingModes.includes(o.id==="kilo"?"KILO":"SACK")))throw Error("Gram-based stock is ingredient-only for this template.");assertAgriVetOptions(p.options,p.allowValueSale);}
  else if(p.stockUnit==="piece")assertPieceTemplateOptions(templateId,p.options);
  else{if(p.options.length!==1||p.allowValueSale)throw Error("Measured inventory requires one selling option.");assertCheckoutCapability(templateId,p.options[0],"quantity");}
 }

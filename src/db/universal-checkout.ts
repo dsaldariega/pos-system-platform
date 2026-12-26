@@ -1,3 +1,4 @@
+import {isIngredientOnly} from "./ingredient-inventory";
 import {quotePreparedModifiers,type ModifierSelection} from "../domain/preparation";
 import {readPreparation} from "./preparation";
 import {getAvailableCapabilities} from "../templates/capabilities";
@@ -48,7 +49,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const balances=new Map<number,number>();
     for(const line of r.lines){
      const product=await db.getFirstAsync<ProductRow>("SELECT name,category,stock_unit,stock_units,archived,allow_value_sale FROM universal_products WHERE business_id=? AND id=?",[r.businessId,line.productId]);
-     if(!product||product.archived)throw Error("Product unavailable.");
+     if(!product||product.archived||await isIngredientOnly(db,r.businessId,line.productId))throw Error("Product unavailable for direct sale.");
      const row=await db.getFirstAsync<OptionRow>("SELECT id,label,stock_unit,stock_per_option,price_centavos,quantity_scale FROM selling_options WHERE business_id=? AND product_id=? AND id=?",[r.businessId,line.productId,line.optionId]);
      if(!row||row.stock_unit!==product.stock_unit||row.price_centavos!==line.expectedPriceCentavos||(line.expectedStockPerOption!==undefined&&row.stock_per_option!==line.expectedStockPerOption)||(line.expectedQuantityScale!==undefined&&row.quantity_scale!==line.expectedQuantityScale))throw Error("Selling option or price changed.");
      const option:SellingOption={id:row.id,label:row.label,stockUnit:row.stock_unit,stockPerOption:row.stock_per_option,priceCentavos:row.price_centavos,quantityScale:row.quantity_scale};

@@ -1,3 +1,4 @@
+import {isIngredientOnly} from "./ingredient-inventory";
 import {allocateStockLots} from "../domain/batch-allocation";
 import {localDateKey} from "../features/pos/report-period";
 import {planProduction,type Recipe,type ModifierGroup} from "../domain/preparation";
@@ -15,13 +16,13 @@ import {readEngine} from "./engine-selection";
 import {isStockUnit,validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
 import {applyStockMovement,type MovementKind} from "../domain/stock-movement";
 import {createWriteQueue} from "./write-queue";
-export type CatalogDraft={sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
+export type CatalogDraft={ingredientOnly?:boolean;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
 type ProductRow={id:number;stock_unit:StockUnit;stock_units:number;archived:number;batch_number?:string|null;expiry_date?:string|null};
 export function validateCatalogDraft(p:CatalogDraft){
  if(p.expiryDate!==undefined&&p.expiryDate!==null&&!validDateKey(p.expiryDate))throw Error("Expiry must be a valid YYYY-MM-DD date.");
  if(!p.sku.trim()||!p.name.trim()||!p.category.trim()||p.category.trim().toLowerCase()==="all")throw Error("SKU, name and category are required.");
  if(!isStockUnit(p.stockUnit)||![p.openingStock,p.lowStock].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid stock quantity.");
- if(!p.options.length||new Set(p.options.map(o=>o.id)).size!==p.options.length)throw Error("At least one unique selling option is required.");
+ if((!p.ingredientOnly&&!p.options.length)||p.ingredientOnly&&(p.options.length>0||p.allowValueSale)||new Set(p.options.map(o=>o.id)).size!==p.options.length)throw Error("At least one unique selling option is required.");
  for(const o of p.options){validateSellingOption(o);if(o.stockUnit!==p.stockUnit)throw Error("Selling option unit mismatch.");}
  if(p.allowValueSale&&(p.stockUnit!=="gram"||!p.options.some(o=>o.id==="kilo"&&o.stockPerOption===1000)))throw Error("Value selling requires a kilo option.");
 }
@@ -61,6 +62,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const cat=await category(businessId,p.category);
     await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
     await options(businessId,id,p.options);
+    if(p.ingredientOnly)await db.runAsync("INSERT INTO ingredient_products(business_id,product_id) VALUES(?,?)",[businessId,id]);
     if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
     await recordCatalogChange(db,businessId,id,null,reference);
     return id;
@@ -112,6 +114,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
      const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
      if(mode==="add"&&old)throw Error("SKU already exists: "+p.sku);
      if(mode==="update"&&(!old||old.archived||old.stock_unit!=="piece"))throw Error("Active SKU not found: "+p.sku);
+     if(old&&await isIngredientOnly(db,businessId,old.id))throw Error("Use ingredient inventory to update "+p.sku);
      const cat=await category(businessId,p.category);
      if(old){
       const before=await catalogSnapshot(db,businessId,old.id);
@@ -164,6 +167,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
+    if(await isIngredientOnly(db,businessId,id)!==!!p.ingredientOnly)throw Error("Product role cannot change after creation.");
     const before=await catalogSnapshot(db,businessId,id);
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(!profile)throw Error("Business unavailable.");

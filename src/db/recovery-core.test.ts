@@ -305,3 +305,19 @@ test("prepared modifiers require selection, preserve surcharge history and repla
   assert.equal((await snapshotBackup(a.db,async()=>"")).schemaVersion,18);
  }finally{a.sqlite.close();}
 });
+
+test("ingredient-only grams have no selling options and survive production and recovery",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Cafe','milk-tea-coffee','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b");
+  const flour=await s.inventory.create("b",{ingredientOnly:true,sku:"FLOUR",name:"Flour",category:"Ingredients",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:1000,lowStock:100,allowValueSale:false,options:[]});
+  const cake=await s.inventory.create("b",{sku:"CAKE",name:"Cake",category:"Snacks",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:0,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:8000,quantityScale:1}]});
+  await assert.rejects(s.checkout({requestId:"raw-sale",tenderCentavos:100,lines:[{productId:flour,optionId:"kilo",inputUnits:1000,expectedPriceCentavos:100,mode:"quantity"}]}),/unavailable/);
+  await s.inventory.saveRecipe("b",cake,{ingredients:[{productId:flour,quantity:250}]});
+  await s.inventory.produce("b",cake,2);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,19);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=await createCanonicalSession(b.db,"b").catalog(),raw=restored.find(p=>p.id===flour)!;
+  assert.equal(raw.ingredientOnly,true);assert.equal(raw.options.length,0);assert.equal(raw.stockQuantity,500);assert.equal(restored.find(p=>p.id===cake)?.stockQuantity,2);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

@@ -1,3 +1,4 @@
+import {isIngredientOnly} from "./ingredient-inventory";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {Row} from "./backup-format";
@@ -27,7 +28,7 @@ export async function readPreparation(db:CheckoutDatabase,b:string,p:number):Pro
 }
 export async function savePreparation(db:CheckoutDatabase,b:string,p:number,recipe:Recipe|null,groups:readonly ModifierGroup[]){
  const output=await db.getFirstAsync<{stock_unit:string;archived:number}>("SELECT stock_unit,archived FROM universal_products WHERE business_id=? AND id=?",[b,p]);
- if(!output||output.archived||output.stock_unit!=="piece")throw Error("Preparation requires an active piece-based finished product.");
+ if(!output||output.archived||output.stock_unit!=="piece"||await isIngredientOnly(db,b,p))throw Error("Preparation requires an active piece-based finished product.");
  const normalized=recipe?{ingredients:validateIngredients(recipe.ingredients,p)}:null,modifiers=validateModifierGroups(groups,p);
  if(modifiers.some(g=>g.choices.some(c=>(c.ingredients?.length??0)>0)))throw Error("Ingredient-linked modifiers are not supported yet.");
  const ids=new Set([...(normalized?.ingredients??[]),...modifiers.flatMap(g=>g.choices.flatMap(c=>c.ingredients??[]))].map(i=>i.productId));
