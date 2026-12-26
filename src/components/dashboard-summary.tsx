@@ -11,8 +11,8 @@ export function DashboardSummary({metrics,money}:{metrics:DashboardMetrics|null;
  const basis=contentWidth>=920?"18%":contentWidth>=610?"30%":"46%";
  const health=metrics?stockHealth(metrics.out,metrics.low,metrics.products):"healthy";
  const cards=[
- {label:"Today’s sales",value:metrics?money(metrics.today):"—",prior:metrics?"Yesterday · "+money(metrics.yesterday):"Preparing comparison",comparison:metrics?salesPercentage(metrics.today,metrics.yesterday):null,sales:true,color:C.text},
- {label:"Monthly sales",value:metrics?money(metrics.month):"—",prior:metrics?"Previous month · "+money(metrics.previousMonth):"Preparing comparison",comparison:metrics?salesPercentage(metrics.month,metrics.previousMonth):null,sales:true,color:C.text},
+ {label:"Today’s gross sales",value:metrics?money(metrics.today):"—",prior:metrics?"Yesterday · "+money(metrics.yesterday):"Preparing comparison",comparison:metrics?salesPercentage(metrics.today,metrics.yesterday):null,sales:true,color:C.text},
+ {label:"Monthly gross sales",value:metrics?money(metrics.month):"—",prior:metrics?"Previous month · "+money(metrics.previousMonth):"Preparing comparison",comparison:metrics?salesPercentage(metrics.month,metrics.previousMonth):null,sales:true,color:C.text},
  {label:"Transactions",value:metrics?String(metrics.count):"—",prior:"Recorded sales today",color:C.text},
  {label:"Out of stock",value:metrics?String(metrics.out):"—",prior:"Products with zero stock",color:metrics?.out?C.red:C.text},
  {label:"Low stock products",value:metrics?String(metrics.low):"—",prior:metrics?metrics.out+" out · "+metrics.low+" low · "+metrics.products+" total":"Products monitored",color:health==="critical"?C.red:health==="restock"?C.warning:C.success}

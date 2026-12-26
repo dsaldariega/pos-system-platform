@@ -387,3 +387,25 @@ test("service sales use the shared checkout without creating inventory movements
   const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog()).find(p=>p.id===id)?.service,true);assert.equal((await restored.checkout(order)).replayed,true);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("receipt-linked refunds preserve original sale, restore eligible stock once and survive recovery",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),draft={sku:"P",name:"Product",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece" as const,openingStock:5,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece" as const,stockPerOption:1,priceCentavos:5000,quantityScale:1}]};
+  const id=await s.inventory.create("b",draft),service=await s.inventory.create("b",{...draft,sku:"S",name:"Delivery",service:true,openingStock:0,lowStock:0});
+  const sale=await s.checkout({requestId:"refund-sale",tenderCentavos:15000,lines:[{productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:5000,mode:"quantity"},{productId:service,optionId:"piece",inputUnits:1,expectedPriceCentavos:5000,mode:"quantity"}]});
+  const before=await s.refundLines(sale.id);assert.equal(before[0].canRestock,true);assert.equal(before[1].canRestock,false);
+  await assert.rejects(s.refund({saleId:sale.id,requestId:"bad-service",reason:"Cancel",lines:[{lineNo:2,restock:true}]}),/cannot be returned/);
+  const req={saleId:sale.id,requestId:"rf1",reason:"Returned in sellable condition",lines:[{lineNo:1,restock:true}]};
+  const receipt=await s.refund(req);assert.equal(receipt.totalCentavos,10000);assert.equal((await s.refund(req)).replayed,true);
+  await assert.rejects(s.refund({...req,requestId:"duplicate"}),/already refunded/);
+  await s.refund({saleId:sale.id,requestId:"rf2",reason:"Delivery cancelled",lines:[{lineNo:2,restock:false}]});
+  assert.equal((await s.catalog()).find(p=>p.id===id)?.stockQuantity,5);
+  assert.equal((await s.refundSummary("","")).totalCentavos,15000);
+  assert.equal(a.sqlite.prepare("SELECT total_centavos FROM universal_sales WHERE id=?").get(sale.id)?.total_centavos,15000);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,23);assert.equal(backup.refunds?.refunds.length,2);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.refund(req)).replayed,true);assert.equal((await restored.catalog()).find(p=>p.id===id)?.stockQuantity,5);
+  assert.equal((await restored.refundSummary("","")).totalCentavos,15000);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
