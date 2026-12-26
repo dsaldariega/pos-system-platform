@@ -218,3 +218,26 @@ test("variant families use independent canonical stock and survive complete rest
   assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM variant_members").get()?.n,0);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("tracked batches reconcile stock, enforce FEFO, replay safely and restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b");
+  const id=await s.inventory.create("b",{sku:"W",name:"Water",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:2,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+  await s.inventory.enableBatches("b",id);
+  await s.inventory.receiveBatch("b",id,10,"LATE","2099-12-31","delivery");
+  await s.inventory.receiveBatch("b",id,4,"EARLY","2099-01-01","delivery");
+  await s.inventory.receiveBatch("b",id,20,"EXPIRED","2000-01-01","delivery");
+  await assert.rejects(s.inventory.adjust("b",id,"restock",1,"test"),/batch stock management/);
+  const order={requestId:"batch-sale",tenderCentavos:10500,lines:[{productId:id,optionId:"piece",inputUnits:7,expectedPriceCentavos:1500,mode:"quantity" as const}]};
+  await s.checkout(order);assert.equal((await s.checkout(order)).replayed,true);
+  assert.deepEqual(a.sqlite.prepare("SELECT quantity FROM stock_lots ORDER BY id").all().map(v=>v.quantity),[2,7,0,20]);
+  await assert.rejects(s.checkout({...order,requestId:"too-many",tenderCentavos:30000,lines:[{...order.lines[0],inputUnits:20}]}),/Insufficient eligible lot stock/);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,16);
+  assert.equal(backup.batches?.lot_movements.filter(m=>m.kind==="sale").length,2);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  assert.equal((await createCanonicalSession(b.db,"b").catalog())[0].stockQuantity,29);
+  await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
+  assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM stock_lots").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

@@ -1,3 +1,4 @@
+import {isBatchTracked,enableBatchTracking,addLot,deductLot,assertLotBalance} from "./batch-inventory";
 import {buildVariantCombinations,buildVariantSkuDrafts,type VariantAxis,type VariantSkuInput} from "../templates/variant-drafts";
 import {getAvailableCapabilities} from "../templates/capabilities";
 import {catalogSnapshot,recordCatalogChange} from "./catalog-activity";
@@ -43,7 +44,8 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
  async function options(businessId:string,id:number,values:readonly SellingOption[]){
   for(const o of values)await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,?,?,?,?,?,?)",[businessId,id,o.id,o.label,o.stockUnit,o.stockPerOption,o.priceCentavos,o.quantityScale]);
  }
- async function movement(businessId:string,p:ProductRow,kind:MovementKind,delta:number,reference:string){
+ async function movement(businessId:string,p:ProductRow,kind:MovementKind,delta:number,reference:string,lotHandled=false){
+  if(!lotHandled&&await isBatchTracked(db,businessId,p.id))throw Error("Use batch stock management for this product.");
   const next=applyStockMovement(p.stock_units,{businessId,productId:p.id,unit:p.stock_unit,kind,delta,reference});
   await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[next,businessId,p.id]);
   await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[businessId,p.id,p.stock_unit,kind,delta,next,reference]);return next;
@@ -165,6 +167,31 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,p.batchNumber===undefined?old.batch_number??null:p.batchNumber?.trim()||null,p.expiryDate===undefined?old.expiry_date??null:p.expiryDate,businessId,id]);
     await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);await options(businessId,id,p.options);
     await recordCatalogChange(db,businessId,id,before,"Manual edit");
+   });
+  },
+  enableBatches(businessId:string,id:number){
+   return transaction(businessId,async()=>{
+    const p=await getProduct(businessId,id),profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(!profile||!getAvailableCapabilities(profile.template_id).batchExpiry)throw Error("Batch tracking is unavailable for this template.");
+    await enableBatchTracking(db,businessId,id,p.stock_units);
+   });
+  },
+  receiveBatch(businessId:string,id:number,quantity:number,batchNumber:string,expiryDate:string|null,reference:string){
+   return transaction(businessId,async()=>{
+    const p=await getProduct(businessId,id);if(!await isBatchTracked(db,businessId,id))throw Error("Enable batch tracking first.");
+    await assertLotBalance(db,businessId,id,p.stock_units);
+    await addLot(db,businessId,id,quantity,batchNumber,expiryDate,"restock",reference);
+    const next=await movement(businessId,p,"restock",quantity,reference,true);
+    await assertLotBalance(db,businessId,id,next);return next;
+   });
+  },
+  deductBatch(businessId:string,id:number,lotId:number,quantity:number,kind:"adjustment"|"damage",reference:string){
+   return transaction(businessId,async()=>{
+    const p=await getProduct(businessId,id);if(!await isBatchTracked(db,businessId,id)||!["adjustment","damage"].includes(kind))throw Error("Invalid batch deduction.");
+    await assertLotBalance(db,businessId,id,p.stock_units);
+    await deductLot(db,businessId,id,lotId,quantity,kind==="damage"?"damage":"deduction",reference);
+    const next=await movement(businessId,p,kind,-quantity,reference,true);
+    await assertLotBalance(db,businessId,id,next);return next;
    });
   },
   adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string){

@@ -1,3 +1,4 @@
+import {batchNames,readBatchTables,validateBatchTables,insertBatchTables} from "./batch-inventory";
 import {readVariantTables,validateVariantTables,insertVariantTables,deleteVariantTables} from "./variant-family";
 import {CATALOG_ACTIVITY_COLUMNS} from "./catalog-activity";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -26,9 +27,11 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  if(engine==="legacy"&&(variants.families.length||variants.members.length))throw Error("Unexpected variant records in legacy backup.");
  if(variants.families.length||variants.members.length)validateVariantTables(variants,profiles[0].id,universal.universal_products);
  const hasVariants=variants.families.length>0;
+ const batches=await readBatchTables(db,profiles[0].id),hasBatches=batchNames.some(t=>batches[t].length);
+ if(hasBatches){if(engine!=="universal")throw Error("Unexpected legacy batch records.");validateBatchTables(batches,profiles[0].id,universal.universal_products,universal.universal_sale_items);}
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasVariants?15:13):hasCanonical?4:2,...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
  // Device-local shortcuts must not point at a restored or replaced catalog.
@@ -45,7 +48,7 @@ async function integrity(db:CheckoutDatabase){
  if(checks.length!==1||checks[0].integrity_check!=="ok")throw Error("Recovery integrity validation failed.");
  if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");
 }
-export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15?"universal":"legacy";}
+export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16?"universal":"legacy";}
 export function assertRestoreIdentity(b:Backup,current:Row[],businessId:string|null){
  const p=b.tables.business_profiles[0],engine=backupEngine(b);
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
@@ -64,7 +67,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  for(const uri of Object.keys(b.images))image(uri);
  if(businessId===null){
   if(current.length)throw Error("Fresh restore requires an unconfigured business.");
-  for(const table of [...names,...universalNames,"catalog_activity","variant_members","variant_families"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
+  for(const table of [...names,...universalNames,...batchNames,"catalog_activity","variant_members","variant_families"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
   await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,created_at) VALUES(?,?,?,?,?,?,?,?)",[target,p.name,image(p.logo_uri),p.address,p.contact,p.template_id,p.currency,p.created_at]);
   await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[target,s.template_version,s.layout_id,s.appearance_json]);
  }else{
@@ -81,6 +84,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  }
  if(engine==="universal"&&b.universal)await insertUniversalTables(db,target,{...b.universal,universal_products:b.universal.universal_products.map(row=>({...row,image_uri:image(row.image_uri)}))});
  if(b.variants)await insertVariantTables(db,b.variants);
+ if(b.batches)await insertBatchTables(db,b.batches);
  for(const row of b.catalogActivity??[])await db.runAsync("INSERT INTO catalog_activity("+CATALOG_ACTIVITY_COLUMNS.join(",")+") VALUES("+CATALOG_ACTIVITY_COLUMNS.map(()=>"?").join(",")+")",CATALOG_ACTIVITY_COLUMNS.map(c=>row[c]));
  await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
  await integrity(db);
@@ -91,6 +95,8 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  if(engine==="universal"){
   const tables=await readUniversalTables(db,target),saved=await readVariantTables(db,target);
   validateVariantTables(saved,target,tables.universal_products);
+  const restoredBatches=validateBatchTables(await readBatchTables(db,target),target,tables.universal_products,tables.universal_sale_items);
+  for(const name of batchNames)if(restoredBatches[name].length!==(b.batches?.[name].length??0))throw Error("Batch recovery count mismatch.");
   if(saved.families.length!==(b.variants?.families.length??0)||saved.members.length!==(b.variants?.members.length??0))throw Error("Variant recovery count mismatch.");
  }
 }

@@ -1,3 +1,4 @@
+import {validateBatchTables,type BatchTables} from "./batch-inventory";
 import {validateVariantTables,type VariantTables} from "./variant-family";
 import {getAvailableCapabilities} from "../templates/capabilities";
 import {validateCatalogActivity} from "./catalog-activity";
@@ -17,11 +18,11 @@ export const BACKUP_TABLES = {
 } as const;
 export type TableName=keyof typeof BACKUP_TABLES;
 export type Row=Record<string,string|number|null>;
-export type Backup={format:"unipos-backup",version:1,schemaVersion:2|3|4|6|8|13|15,variants?:VariantTables,catalogActivity?:Row[],operationalEngine?:"legacy"|"universal",universal?:UniversalBackupTables,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
+export type Backup={format:"unipos-backup",version:1,schemaVersion:2|3|4|6|8|13|15|16,batches?:BatchTables,variants?:VariantTables,catalogActivity?:Row[],operationalEngine?:"legacy"|"universal",universal?:UniversalBackupTables,createdAt:string,tables:Record<TableName,Row[]>,images:Record<string,string>,omittedImages?:{kind:"logo"|"product";name:string}[]};
 export function validateBackup(value:unknown):Backup{
  if(!value||typeof value!=="object")throw Error("Invalid backup.");
  const b=value as Backup;
- if(b.format!=="unipos-backup"||b.version!==1||![2,3,4,6,8,13,15].includes(b.schemaVersion)||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
+ if(b.format!=="unipos-backup"||b.version!==1||![2,3,4,6,8,13,15,16].includes(b.schemaVersion)||!b.tables||!b.images||typeof b.images!=="object")throw Error("Unsupported backup format.");
  for(const [table,columns] of Object.entries(BACKUP_TABLES)){
   const rows=b.tables[table as TableName];
   if(!Array.isArray(rows))throw Error("Missing table: "+table);
@@ -47,19 +48,19 @@ export function validateBackup(value:unknown):Backup{
  for(const row of b.tables.sale_items){if(!["KILO","SACK","PESO"].includes(String(row.sale_mode)))throw Error("Invalid sale mode.");for(const key of ["quantity_kg","unit_price","line_total"])if(typeof row[key]!=="number"||Number(row[key])<=0)throw Error("Invalid sale line.");}
  for(const row of [...profiles,...b.tables.products]){const uri=row.logo_uri??row.image_uri;if(uri!==null&&uri!==undefined&&(typeof uri!=="string"||!Object.prototype.hasOwnProperty.call(b.images,uri)))throw Error("Missing backup image.");}
  for(const data of Object.values(b.images))if(typeof data!=="string"||!data.length||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))throw Error("Invalid image data.");
- if((b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15))){if(b.operationalEngine!=="universal")throw Error("Invalid backup engine.");}
+ if((b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16))){if(b.operationalEngine!=="universal")throw Error("Invalid backup engine.");}
  else if(b.operationalEngine!==undefined||p.template_id!=="agrivet")throw Error("Invalid legacy backup engine or template.");
- if(b.schemaVersion===3||b.schemaVersion===4||(b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15))){
+ if(b.schemaVersion===3||b.schemaVersion===4||(b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16))){
   if(b.schemaVersion===3&&b.universal){
    if(!Array.isArray(b.universal.universal_products)||!Array.isArray(b.universal.universal_sales))throw Error("Invalid universal backup tables.");
    b.universal={...b.universal,universal_products:b.universal.universal_products.map(p=>({...p,subcategory:"",image_uri:null,batch_number:null,expiry_date:null,allow_value_sale:0})),universal_sales:b.universal.universal_sales.map(s=>({...s,request_payload:null}))};
    b.schemaVersion=4;
   }
-  if(b.schemaVersion!==8&&(b.schemaVersion!==13&&b.schemaVersion!==15)&&b.universal&&Array.isArray(b.universal.universal_sale_items))b.universal={...b.universal,universal_sale_items:b.universal.universal_sale_items.map(row=>Object.prototype.hasOwnProperty.call(row,"category_snapshot")?row:{...row,category_snapshot:null})};
+  if(b.schemaVersion!==8&&(b.schemaVersion!==13&&b.schemaVersion!==15&&b.schemaVersion!==16)&&b.universal&&Array.isArray(b.universal.universal_sale_items))b.universal={...b.universal,universal_sale_items:b.universal.universal_sale_items.map(row=>Object.prototype.hasOwnProperty.call(row,"category_snapshot")?row:{...row,category_snapshot:null})};
   const canonical=validateUniversalTables(b.universal,id);
-  if((b.schemaVersion===13||b.schemaVersion===15))validateCatalogActivity(b.catalogActivity,id,canonical.universal_products);
-  if((b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15))&&isPieceTemplate(p.template_id)&&(b.tables.products.length||b.tables.sales.length||b.tables.sale_items.length||b.tables.audit_logs.length||canonical.universal_products.some(row=>row.stock_unit!=="piece"||row.allow_value_sale!==0)))throw Error("Retail backup contains incompatible records.");
-  if(b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15)){
+  if((b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16))validateCatalogActivity(b.catalogActivity,id,canonical.universal_products);
+  if((b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16))&&isPieceTemplate(p.template_id)&&(b.tables.products.length||b.tables.sales.length||b.tables.sale_items.length||b.tables.audit_logs.length||canonical.universal_products.some(row=>row.stock_unit!=="piece"||row.allow_value_sale!==0)))throw Error("Retail backup contains incompatible records.");
+  if(b.schemaVersion===6||b.schemaVersion===8||(b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16)){
    const optionsByProduct=new Map<number,SellingOption[]>();
    for(const o of canonical.selling_options){const list=optionsByProduct.get(Number(o.product_id))??[];list.push({id:String(o.id),label:String(o.label),stockUnit:o.stock_unit==="gram"?"gram":"piece",stockPerOption:Number(o.stock_per_option),priceCentavos:Number(o.price_centavos),quantityScale:Number(o.quantity_scale)});optionsByProduct.set(Number(o.product_id),list);}
    for(const product of canonical.universal_products){
@@ -67,11 +68,13 @@ export function validateBackup(value:unknown):Backup{
     assertCatalogCapabilities(String(p.template_id),{stockUnit:product.stock_unit==="gram"?"gram":"piece",options,allowValueSale:product.allow_value_sale===1,batchNumber:typeof product.batch_number==="string"?product.batch_number:null,expiryDate:typeof product.expiry_date==="string"?product.expiry_date:null});
    }
   }
-  if(b.schemaVersion===15){if(!getAvailableCapabilities(String(p.template_id)).variants)throw Error("Variants are unavailable for this template.");validateVariantTables(b.variants,id,canonical.universal_products);}
+  if(b.schemaVersion===15||b.schemaVersion===16&&b.variants!==undefined){if(!getAvailableCapabilities(String(p.template_id)).variants)throw Error("Variants are unavailable for this template.");validateVariantTables(b.variants,id,canonical.universal_products);}
+  if(b.schemaVersion===16){if(!getAvailableCapabilities(String(p.template_id)).batchExpiry)throw Error("Batch tracking unavailable for template.");validateBatchTables(b.batches,id,canonical.universal_products,canonical.universal_sale_items);}
   for(const p of canonical.universal_products)if(typeof p.image_uri==="string"&&!Object.prototype.hasOwnProperty.call(b.images,p.image_uri))throw Error("Missing universal backup image.");
  }
  else if(b.universal!==undefined)throw Error("Legacy backup cannot contain universal tables.");
- if((b.schemaVersion!==13&&b.schemaVersion!==15)&&b.catalogActivity!==undefined)throw Error("Catalog activity requires backup schema 13.");
- if(b.schemaVersion!==15&&b.variants!==undefined)throw Error("Variant records require backup schema 15.");
+ if((b.schemaVersion!==13&&b.schemaVersion!==15&&b.schemaVersion!==16)&&b.catalogActivity!==undefined)throw Error("Catalog activity requires backup schema 13.");
+ if(b.schemaVersion!==15&&b.schemaVersion!==16&&b.variants!==undefined)throw Error("Variant records require backup schema 15.");
+ if(b.schemaVersion!==16&&b.batches!==undefined)throw Error("Batch records require backup schema 16.");
  return b;
 }

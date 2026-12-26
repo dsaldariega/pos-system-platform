@@ -1,3 +1,5 @@
+import {allocateTrackedSale} from "./batch-inventory";
+import {localDateKey} from "../features/pos/report-period";
 import {assertCheckoutCapability} from "../templates/catalog-capabilities";
 import {quoteOperationalOption} from "../domain/agrivet-selling";
 import {sumCentavos,changeCentavos,type StockUnit,type SellingOption} from "../domain/selling";
@@ -59,8 +61,10 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const id=next?.id??1;if(!Number.isSafeInteger(id)||id<=0)throw Error("Invoice sequence exhausted.");
     const invoice="UP-"+String(id).padStart(8,"0");
     await db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload) VALUES(?,?,?,?,?,?,?,?)",[r.businessId,id,r.requestId,invoice,total,r.tenderCentavos,change,payload]);
+    const saleDay=localDateKey(new Date());
     for(const [i,p] of pending.entries()){
      await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,p.option.label,p.product.stock_unit,p.stockUnits,p.option.priceCentavos,p.lineTotalCentavos,p.product.category]);
+     await allocateTrackedSale(db,r.businessId,p.line.productId,p.stockUnits,p.balanceAfter+p.stockUnits,invoice,id,i+1,saleDay);
      await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[p.balanceAfter,r.businessId,p.line.productId]);
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[r.businessId,p.line.productId,p.product.stock_unit,"sale",-p.stockUnits,p.balanceAfter,invoice]);
     }
