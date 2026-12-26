@@ -1,3 +1,4 @@
+import {serialConfig,normalizeSerial} from "./serial-inventory";
 import {isService} from "./service-products";
 import {isMadeToOrder,setMadeToOrder} from "./made-to-order";
 import {isIngredientOnly} from "./ingredient-inventory";
@@ -52,7 +53,8 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
  async function options(businessId:string,id:number,values:readonly SellingOption[]){
   for(const o of values)await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,?,?,?,?,?,?)",[businessId,id,o.id,o.label,o.stockUnit,o.stockPerOption,o.priceCentavos,o.quantityScale]);
  }
- async function movement(businessId:string,p:ProductRow,kind:MovementKind,delta:number,reference:string,lotHandled=false){
+ async function movement(businessId:string,p:ProductRow,kind:MovementKind,delta:number,reference:string,lotHandled=false,serialHandled=false){
+  if(!serialHandled&&await serialConfig(db,businessId,p.id))throw Error("Use serial inventory to receive stock.");
   if(await isService(db,businessId,p.id))throw Error("Services do not hold inventory.");
   if(await isMadeToOrder(db,businessId,p.id))throw Error("Made-to-order products do not hold finished stock.");
   if(!lotHandled&&await isBatchTracked(db,businessId,p.id))throw Error("Use batch stock management for this product.");
@@ -120,7 +122,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
      const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
      if(mode==="add"&&old)throw Error("SKU already exists: "+p.sku);
      if(mode==="update"&&(!old||old.archived||old.stock_unit!=="piece"))throw Error("Active SKU not found: "+p.sku);
-     if(old&&(await isService(db,businessId,old.id)||await isMadeToOrder(db,businessId,old.id)||await isIngredientOnly(db,businessId,old.id)))throw Error("Use ingredient inventory to update "+p.sku);
+     if(old&&(await serialConfig(db,businessId,old.id)||await isService(db,businessId,old.id)||await isMadeToOrder(db,businessId,old.id)||await isIngredientOnly(db,businessId,old.id)))throw Error("Use ingredient inventory to update "+p.sku);
      const cat=await category(businessId,p.category);
      if(old){
       const before=await catalogSnapshot(db,businessId,old.id);
@@ -172,7 +174,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   edit(businessId:string,id:number,draft:CatalogDraft){
    const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
-    const old=await getProduct(businessId,id);if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
+    const old=await getProduct(businessId,id);if(await serialConfig(db,businessId,id)&&(p.batchNumber||p.expiryDate||p.options.length!==1||p.options[0].id!=="piece"||p.options[0].stockPerOption!==1||p.options[0].quantityScale!==1))throw Error("Serial products require individual pieces without batch metadata.");if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
     if(await isService(db,businessId,id)!==!!p.service||await isIngredientOnly(db,businessId,id)!==!!p.ingredientOnly)throw Error("Product role cannot change after creation.");
     const before=await catalogSnapshot(db,businessId,id);
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
@@ -184,6 +186,14 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await recordCatalogChange(db,businessId,id,before,"Manual edit");
    });
   },
+  enrollSerials(businessId:string,id:number,values:readonly string[],days:number){
+   const serials=values.map(normalizeSerial);
+   if(!Number.isSafeInteger(days)||days<0||days>3650||serials.length>5000||new Set(serials).size!==serials.length)throw Error("Invalid serial enrollment.");
+   return transaction(businessId,async()=>{const p=await getProduct(businessId,id),opts=await db.getAllAsync<{id:string;stock_per_option:number;quantity_scale:number}>("SELECT id,stock_per_option,quantity_scale FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);
+    if(p.stock_unit!=="piece"||p.batch_number||p.expiry_date||serials.length!==p.stock_units||await serialConfig(db,businessId,id)||await isService(db,businessId,id)||await isIngredientOnly(db,businessId,id)||await isMadeToOrder(db,businessId,id)||await isBatchTracked(db,businessId,id)||await db.getFirstAsync("SELECT product_id FROM product_preparation WHERE business_id=? AND product_id=?",[businessId,id])||opts.length!==1||opts[0].id!=="piece"||opts[0].stock_per_option!==1||opts[0].quantity_scale!==1)throw Error("Serial tracking requires individual ordinary pieces and exactly one serial per existing unit.");
+    await db.runAsync("INSERT INTO serial_configs(business_id,product_id,warranty_days) VALUES(?,?,?)",[businessId,id,days]);for(const serial of serials)await db.runAsync("INSERT INTO serial_units(business_id,product_id,serial) VALUES(?,?,?)",[businessId,id,serial]);});
+  },
+  receiveSerials(businessId:string,id:number,values:readonly string[]){const serials=values.map(normalizeSerial);if(!serials.length||serials.length>5000||new Set(serials).size!==serials.length)throw Error("Enter distinct serial numbers.");return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(!await serialConfig(db,businessId,id))throw Error("Enable serial tracking first.");for(const serial of serials)await db.runAsync("INSERT INTO serial_units(business_id,product_id,serial) VALUES(?,?,?)",[businessId,id,serial]);return movement(businessId,p,"restock",serials.length,"Serial receipt",false,true);});},
   saveRecipe(businessId:string,id:number,recipe:Recipe|null,madeToOrder?:boolean){
    const input=recipe?JSON.parse(JSON.stringify(recipe)) as Recipe:null;
    return transaction(businessId,async()=>{
@@ -242,6 +252,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const p=await getProduct(businessId,id),profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(!profile||!getAvailableCapabilities(profile.template_id).batchExpiry)throw Error("Batch tracking is unavailable for this template.");
     if(await isService(db,businessId,id)||await isMadeToOrder(db,businessId,id))throw Error("Non-stock products cannot track finished batches.");
+    if(await serialConfig(db,businessId,id))throw Error("Serial products cannot track batches.");
     await enableBatchTracking(db,businessId,id,p.stock_units);
    });
   },

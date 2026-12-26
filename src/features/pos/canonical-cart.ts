@@ -4,19 +4,20 @@ import {quoteOperationalOption} from "../../domain/agrivet-selling";
 import type {OperationalProduct} from "../../db/operational-catalog";
 import {sumCentavos,type SaleQuote} from "../../domain/selling";
 import type {CheckoutLine} from "../../db/universal-checkout";
-export type CanonicalCartLine={product:OperationalProduct;optionLabel:string;mode:"quantity"|"value";quote:SaleQuote;modifierSelections?:readonly ModifierSelection[];modifierConfiguration?:string;modifierExtraCentavos?:number;modifierLabel?:string;recipeConfiguration?:string;ingredientRequirements?:readonly RecipeIngredient[]};
+export type CanonicalCartLine={product:OperationalProduct;optionLabel:string;mode:"quantity"|"value";quote:SaleQuote;modifierSelections?:readonly ModifierSelection[];modifierConfiguration?:string;modifierExtraCentavos?:number;modifierLabel?:string;recipeConfiguration?:string;ingredientRequirements?:readonly RecipeIngredient[];serials?:readonly string[]};
 export function canonicalTotal(cart:readonly CanonicalCartLine[]){return sumCentavos(cart.map(l=>l.quote.lineTotalCentavos));}
 function reservedIngredients(cart:readonly CanonicalCartLine[]){const totals=new Map<number,number>();for(const line of cart)for(const i of line.ingredientRequirements??[]){const n=(totals.get(i.productId)??0)+i.quantity;if(!Number.isSafeInteger(n))throw Error("Ingredient quantity overflow.");totals.set(i.productId,n);}return totals;}
 export function remainingCanonicalStock(cart:readonly CanonicalCartLine[],p:OperationalProduct){
  if(p.madeToOrder){const reserved=reservedIngredients(cart);return p.recipe?.ingredients.length?Math.max(0,Math.min(...p.recipe.ingredients.map(i=>Math.floor(((p.ingredientAvailability?.[i.productId]??0)-(reserved.get(i.productId)??0))/i.quantity)))):0;}
  return sellableStock(p)-cart.filter(l=>l.product.id===p.id).reduce((a,l)=>a+l.quote.stockUnits,0);
 }
-export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:OperationalProduct,optionId:string,input:number,mode:"quantity"|"value"="quantity",selections:readonly ModifierSelection[]=[]):CanonicalCartLine[]{
+export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:OperationalProduct,optionId:string,input:number,mode:"quantity"|"value"="quantity",selections:readonly ModifierSelection[]=[],serials:readonly string[]=[]):CanonicalCartLine[]{
  if(product.ingredientOnly)throw Error("Ingredient-only product cannot be sold.");
  const option=product.options.find(o=>o.id===optionId);
  if(!option||option.stockUnit!==product.stockUnit)throw Error("Selling option unavailable.");
  if(mode==="value"&&(!product.allowValueSale||optionId!=="kilo"))throw Error("Value selling unavailable.");
  const quote=quoteOperationalOption(option,input,mode,product.stockUnit==="gram");
+ if(product.serialTracking){const used=new Set(cart.filter(l=>l.product.id===product.id).flatMap(l=>l.serials??[]));if(serials.length!==quote.stockUnits||new Set(serials).size!==serials.length||serials.some(s=>used.has(s)||!product.serialTracking!.available.includes(s)))throw Error("Select available serial numbers.");}else if(serials.length)throw Error("Serial tracking unavailable.");
  const groups=product.modifiers??[];
  if(groups.length&&(mode!=="quantity"||option.stockUnit!=="piece"||option.stockPerOption!==1))throw Error("Modifiers require individual pieces.");
  const mod=quotePreparedModifiers(groups,selections,product.id,input);
@@ -27,20 +28,20 @@ export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:Op
  quote.lineTotalCentavos=sumCentavos([quote.lineTotalCentavos,mod.extraCentavos]);
  if(quote.stockUnits>remainingCanonicalStock(cart,product))throw Error("Insufficient stock.");
  // Keep individual quotes instead of merging and changing rounded totals.
- const next=[...cart,{product,optionLabel:option.label,mode,quote,recipeConfiguration:recipeSnapshot,ingredientRequirements,...(groups.length?{modifierSelections:selections.map(s=>({groupId:s.groupId,choiceIds:[...s.choiceIds]})),modifierConfiguration:mod.configuration,modifierExtraCentavos:mod.extraCentavos,modifierLabel:mod.label}:{})}];canonicalTotal(next);return next;
+ const next=[...cart,{product,optionLabel:option.label,mode,quote,serials:product.serialTracking?[...serials]:undefined,recipeConfiguration:recipeSnapshot,ingredientRequirements,...(groups.length?{modifierSelections:selections.map(s=>({groupId:s.groupId,choiceIds:[...s.choiceIds]})),modifierConfiguration:mod.configuration,modifierExtraCentavos:mod.extraCentavos,modifierLabel:mod.label}:{})}];canonicalTotal(next);return next;
 }
 export function checkoutLines(cart:readonly CanonicalCartLine[]):CheckoutLine[]{
- return cart.map(l=>({productId:l.product.id,optionId:l.quote.optionId,inputUnits:l.quote.inputUnits,expectedPriceCentavos:l.quote.priceCentavos,expectedStockPerOption:l.product.options.find(o=>o.id===l.quote.optionId)?.stockPerOption,expectedQuantityScale:l.product.options.find(o=>o.id===l.quote.optionId)?.quantityScale,mode:l.mode,...(l.recipeConfiguration===undefined?{}:{expectedRecipeConfiguration:l.recipeConfiguration}),...(l.modifierConfiguration!==undefined?{modifierSelections:l.modifierSelections,expectedModifierConfiguration:l.modifierConfiguration,expectedModifierExtraCentavos:l.modifierExtraCentavos}:{})}));
+ return cart.map(l=>({productId:l.product.id,optionId:l.quote.optionId,inputUnits:l.quote.inputUnits,expectedPriceCentavos:l.quote.priceCentavos,expectedStockPerOption:l.product.options.find(o=>o.id===l.quote.optionId)?.stockPerOption,expectedQuantityScale:l.product.options.find(o=>o.id===l.quote.optionId)?.quantityScale,mode:l.mode,...(l.product.serialTracking?{serials:l.serials,expectedWarrantyDays:l.product.serialTracking.warrantyDays}:{}),...(l.recipeConfiguration===undefined?{}:{expectedRecipeConfiguration:l.recipeConfiguration}),...(l.modifierConfiguration!==undefined?{modifierSelections:l.modifierSelections,expectedModifierConfiguration:l.modifierConfiguration,expectedModifierExtraCentavos:l.modifierExtraCentavos}:{})}));
 }
 
 /** Only a single, unambiguous whole-piece option can bypass the selection dialog. */
 export function directSellingOption(product:OperationalProduct){
  const o=product.options[0];
- return !product.ingredientOnly&&!product.madeToOrder&&!product.modifiers?.length&&product.stockUnit==="piece"&&!product.allowValueSale&&product.options.length===1&&o?.stockUnit==="piece"&&o.stockPerOption===1&&o.quantityScale===1?o:undefined;
+ return !product.serialTracking&&!product.ingredientOnly&&!product.madeToOrder&&!product.modifiers?.length&&product.stockUnit==="piece"&&!product.allowValueSale&&product.options.length===1&&o?.stockUnit==="piece"&&o.stockPerOption===1&&o.quantityScale===1?o:undefined;
 }
 function sameOption(a:CanonicalCartLine,product:OperationalProduct,optionId:string){
  const old=a.product.options.find(o=>o.id===optionId),next=product.options.find(o=>o.id===optionId);
- return !a.recipeConfiguration&&!product.madeToOrder&&!a.modifierConfiguration&&!product.modifiers?.length&&a.product.id===product.id&&a.quote.optionId===optionId&&a.mode==="quantity"&&old&&next&&old.priceCentavos===next.priceCentavos&&old.stockPerOption===next.stockPerOption&&old.quantityScale===next.quantityScale&&old.label===next.label&&old.stockUnit==="piece"&&next.stockUnit==="piece";
+ return !product.serialTracking&&!a.product.serialTracking&&!a.recipeConfiguration&&!product.madeToOrder&&!a.modifierConfiguration&&!product.modifiers?.length&&a.product.id===product.id&&a.quote.optionId===optionId&&a.mode==="quantity"&&old&&next&&old.priceCentavos===next.priceCentavos&&old.stockPerOption===next.stockPerOption&&old.quantityScale===next.quantityScale&&old.label===next.label&&old.stockUnit==="piece"&&next.stockUnit==="piece";
 }
 /** Whole-piece options can merge exactly. Never merge rounded weight or value quotes. */
 export function addCanonicalPieces(cart:readonly CanonicalCartLine[],product:OperationalProduct,optionId:string,quantity:number):CanonicalCartLine[]{
@@ -74,6 +75,7 @@ export function setCanonicalLineInput(cart:readonly CanonicalCartLine[],index:nu
  if(!old||!next||old.priceCentavos!==next.priceCentavos||old.stockPerOption!==next.stockPerOption||old.quantityScale!==next.quantityScale||old.stockUnit!==next.stockUnit||old.label!==next.label)throw Error("Selling option changed. Remove and add the product again.");
  if(!Number.isSafeInteger(input)||input<0)throw Error("Invalid selling quantity.");
  const rest=cart.filter((_,i)=>i!==index);if(input===0)return rest;
+ if(line.product.serialTracking||product.serialTracking)throw Error("Remove and select serial numbers again to change quantity.");
  if(line.recipeConfiguration!==(product.madeToOrder&&product.recipe?recipeConfiguration(product.recipe,product.id):undefined))throw Error("Preparation method or recipe changed. Remove and add the product again.");
  if(line.modifierConfiguration!==undefined&&JSON.stringify(product.modifiers??[])!==line.modifierConfiguration)throw Error("Modifiers changed. Remove and add this product again.");
  const updated=appendCanonicalLine(rest,product,line.quote.optionId,input,line.mode,line.modifierSelections);

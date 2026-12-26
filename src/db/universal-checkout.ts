@@ -1,3 +1,4 @@
+import {checkSerialSelection,assignSerials} from "./serial-inventory";
 import {isService} from "./service-products";
 import {assertServiceOption} from "../templates/catalog-capabilities";
 import {consumeModifierIngredients} from "./modifier-consumption";
@@ -22,7 +23,7 @@ export interface CheckoutDatabase extends MigrationDatabase {
  getFirstAsync<T>(sql:string):Promise<T|null>;
  getFirstAsync<T>(sql:string,params:SqlValue[]):Promise<T|null>;
 }
-export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;modifierSelections?:readonly ModifierSelection[];expectedModifierConfiguration?:string;expectedModifierExtraCentavos?:number;expectedRecipeConfiguration?:string;mode:"quantity"|"value"};
+export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;modifierSelections?:readonly ModifierSelection[];expectedModifierConfiguration?:string;expectedModifierExtraCentavos?:number;expectedRecipeConfiguration?:string;serials?:readonly string[];expectedWarrantyDays?:number;mode:"quantity"|"value"};
 export type CheckoutRequest={businessId:string;requestId:string;tenderCentavos:number;lines:readonly CheckoutLine[]};
 type SaleRow={id:number;invoice_no:string;total_centavos:number;tender_centavos:number;change_centavos:number;request_payload:string|null};
 type ProductRow={name:string;category:string;stock_unit:StockUnit;stock_units:number;archived:number;allow_value_sale:number};
@@ -35,7 +36,7 @@ const receipt=(s:SaleRow,replayed:boolean):CheckoutReceipt=>({id:s.id,invoice:s.
 export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQueue(),requireActive=false){
  return (request:CheckoutRequest)=>{
   // Snapshot before queueing; callers cannot mutate a pending request.
-  const r={...request,lines:request.lines.map(l=>({...l,...(l.modifierSelections!==undefined?{modifierSelections:l.modifierSelections.map(s=>({groupId:s.groupId,choiceIds:[...s.choiceIds]}))}:{})}))};
+  const r={...request,lines:request.lines.map(l=>({...l,...(l.serials!==undefined?{serials:[...l.serials]}:{}),...(l.modifierSelections!==undefined?{modifierSelections:l.modifierSelections.map(s=>({groupId:s.groupId,choiceIds:[...s.choiceIds]}))}:{})}))};
   return enqueue(async()=>{
    if(!r.businessId.trim()||!r.requestId.trim()||!r.lines.length||r.lines.length>1000)throw Error("Invalid checkout request.");
    if(!Number.isSafeInteger(r.tenderCentavos)||r.tenderCentavos<=0)throw Error("Invalid tender.");
@@ -45,7 +46,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const profile=await db.getFirstAsync<{id:string;template_id:string}>("SELECT id,template_id FROM business_profiles WHERE id=?",[r.businessId]);
     if(!profile)throw Error("Business not found.");
     if(requireActive&&!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND operational_engine='universal'",[r.businessId])))throw Error("Universal checkout is not active.");
-    const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode,...(l.expectedStockPerOption===undefined&&l.expectedQuantityScale===undefined?[]:[l.expectedStockPerOption,l.expectedQuantityScale]),...(l.expectedModifierConfiguration===undefined&&l.modifierSelections===undefined&&l.expectedModifierExtraCentavos===undefined?[]:[{modifiers:l.modifierSelections,configuration:l.expectedModifierConfiguration,extra:l.expectedModifierExtraCentavos}]),...(l.expectedRecipeConfiguration===undefined?[]:[{recipe:l.expectedRecipeConfiguration}])])]);
+    const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode,...(l.expectedStockPerOption===undefined&&l.expectedQuantityScale===undefined?[]:[l.expectedStockPerOption,l.expectedQuantityScale]),...(l.expectedModifierConfiguration===undefined&&l.modifierSelections===undefined&&l.expectedModifierExtraCentavos===undefined?[]:[{modifiers:l.modifierSelections,configuration:l.expectedModifierConfiguration,extra:l.expectedModifierExtraCentavos}]),...(l.expectedRecipeConfiguration===undefined?[]:[{recipe:l.expectedRecipeConfiguration}]),...(l.serials===undefined&&l.expectedWarrantyDays===undefined?[]:[{serials:l.serials,warrantyDays:l.expectedWarrantyDays}])])]);
     const existing=await db.getFirstAsync<SaleRow>("SELECT id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload FROM universal_sales WHERE business_id=? AND request_id=?",[r.businessId,r.requestId]);
     // Existing request IDs are lookup-only. Never deduct stock twice. Caller must retain IDs across retries.
     if(existing){if(existing.request_payload!==payload)throw Error("Request ID already used with a different or unverifiable order.");await db.execAsync("COMMIT");return receipt(existing,true);}
@@ -74,6 +75,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      if(hasModifiers&&(line.expectedModifierConfiguration!==mod.configuration||line.expectedModifierExtraCentavos!==mod.extraCentavos))throw Error("Modifier configuration or price changed. Rebuild the order.");
      const effectivePrice=sumCentavos([option.priceCentavos,mod.extraCentavos/line.inputUnits]);
      quote.lineTotalCentavos=sumCentavos([quote.lineTotalCentavos,mod.extraCentavos]);
+     await checkSerialSelection(db,r.businessId,line.productId,quote.stockUnits,line.serials??[],line.expectedWarrantyDays);
      const balanceAfter=madeToOrder||service?0:applyStockMovement(balances.get(line.productId)??product.stock_units,{businessId:r.businessId,productId:line.productId,unit:product.stock_unit,kind:"sale",delta:-quote.stockUnits,reference:r.requestId});
      balances.set(line.productId,balanceAfter);
      pending.push({line,product,option,stockUnits:quote.stockUnits,lineTotalCentavos:quote.lineTotalCentavos,balanceAfter,modifierLabel:mod.label,effectivePrice,ingredients:mergeIngredientRequirements(recipeIngredients,mod.ingredients),madeToOrder,service});
@@ -85,7 +87,8 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     await db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload) VALUES(?,?,?,?,?,?,?,?)",[r.businessId,id,r.requestId,invoice,total,r.tenderCentavos,change,payload]);
     const saleDay=localDateKey(new Date());
     for(const [i,p] of pending.entries()){
-     await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,(p.service?"Service":p.option.label)+(p.madeToOrder?" · Made to order":"")+(p.modifierLabel?" · "+p.modifierLabel:""),p.product.stock_unit,p.stockUnits,p.effectivePrice,p.lineTotalCentavos,p.product.category]);
+     await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,(p.service?"Service":p.option.label)+(p.madeToOrder?" · Made to order":"")+(p.modifierLabel?" · "+p.modifierLabel:"")+(p.line.serials?.length?" · Serial: "+p.line.serials.join(", "):""),p.product.stock_unit,p.stockUnits,p.effectivePrice,p.lineTotalCentavos,p.product.category]);
+     await assignSerials(db,r.businessId,p.line.productId,p.line.serials??[],p.line.expectedWarrantyDays,id,i+1,saleDay);
      await consumeModifierIngredients(db,r.businessId,id,i+1,p.ingredients,saleDay,p.madeToOrder);
      if(p.madeToOrder||p.service)continue;
      await allocateTrackedSale(db,r.businessId,p.line.productId,p.stockUnits,p.balanceAfter+p.stockUnits,invoice,id,i+1,saleDay);

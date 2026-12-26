@@ -1,3 +1,4 @@
+import {serialConfig} from "./serial-inventory";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {Row} from "./backup-format";
@@ -31,6 +32,7 @@ export async function createRefundSchema(db:MigrationDatabase){
 type Sold={line_no:number;product_id:number;product_name:string;option_label:string;stock_unit:StockUnit;stock_units:number;line_total_centavos:number};
 async function eligible(db:CheckoutDatabase,b:string,saleId:number,l:Sold){
  const p=await db.getFirstAsync<{archived:number;stock_unit:StockUnit;batch_number:string|null;expiry_date:string|null}>("SELECT archived,stock_unit,batch_number,expiry_date FROM universal_products WHERE business_id=? AND id=?",[b,l.product_id]);
+ if(await serialConfig(db,b,l.product_id))return false;
  if(!p||p.archived||p.stock_unit!==l.stock_unit||p.batch_number||p.expiry_date||await isService(db,b,l.product_id)||await isMadeToOrder(db,b,l.product_id)||await isIngredientOnly(db,b,l.product_id)||await isBatchTracked(db,b,l.product_id))return false;
  if(await db.getFirstAsync("SELECT product_id FROM product_preparation WHERE business_id=? AND product_id=?",[b,l.product_id]))return false;
  if(await db.getFirstAsync("SELECT sale_id FROM modifier_consumptions WHERE business_id=? AND sale_id=? AND line_no=?",[b,saleId,l.line_no]))return false;

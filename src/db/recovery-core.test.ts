@@ -435,3 +435,35 @@ test("partial refunds reconcile quantities and preserve replay through backup",a
   assert.equal((await restored.refundSummary("","")).totalCentavos,20000);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("serialized stock and standalone deposit liabilities survive backup and replay",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"DEVICE",name:"Device",category:"Electronics",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:2,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+  await s.inventory.enrollSerials("b",id,["A1","A2"],365);
+  await assert.rejects(s.inventory.receiveSerials("b",id,["A1"]));
+  await s.inventory.receiveSerials("b",id,["A3"]);
+  const p=(await s.catalog()).find(p=>p.id===id)!;
+  assert.throws(()=>appendCanonicalLine([],p,"piece",1),/serial/i);
+  const cart=appendCanonicalLine([],p,"piece",1,"quantity",[],["A1"]);
+  const order={requestId:"serial-sale",tenderCentavos:5000,lines:checkoutLines(cart)};
+  const sale=await s.checkout(order);assert.equal((await s.checkout(order)).replayed,true);
+  await assert.rejects(s.checkout({...order,requestId:"serial-duplicate"}),/serial/i);
+  assert.equal((await s.refundLines(sale.id))[0].canRestock,false);
+  const deposit={requestId:"deposit-one",label:"Water container",quantity:3,unitCentavos:15000};
+  const issued=await s.issueDeposit(deposit);assert.equal(issued.totalCentavos,45000);
+  assert.equal((await s.issueDeposit(deposit)).replayed,true);
+  const returned={requestId:"return-one",depositId:issued.id,quantity:1};
+  assert.equal((await s.returnDeposit(returned)).totalCentavos,15000);
+  assert.equal((await s.returnDeposit(returned)).replayed,true);
+  await assert.rejects(s.returnDeposit({...returned,requestId:"excess",quantity:3}),/outstanding/);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,25);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog()).find(p=>p.id===id)?.stockQuantity,2);
+  assert.equal((await restored.serialRecords()).units.find(u=>u.serial==="A1")?.sale_id,sale.id);
+  assert.equal((await restored.depositBalances())[0].remaining,2);
+  assert.equal((await restored.checkout(order)).replayed,true);
+  assert.equal((await restored.issueDeposit(deposit)).replayed,true);
+  assert.equal((await restored.returnDeposit(returned)).replayed,true);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
