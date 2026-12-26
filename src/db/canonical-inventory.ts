@@ -1,3 +1,4 @@
+import {buildVariantCombinations,buildVariantSkuDrafts,type VariantAxis,type VariantSkuInput} from "../templates/variant-drafts";
 import {getAvailableCapabilities} from "../templates/capabilities";
 import {catalogSnapshot,recordCatalogChange} from "./catalog-activity";
 import {validDateKey} from "../features/pos/report-period";
@@ -46,6 +47,16 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   const next=applyStockMovement(p.stock_units,{businessId,productId:p.id,unit:p.stock_unit,kind,delta,reference});
   await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[next,businessId,p.id]);
   await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[businessId,p.id,p.stock_unit,kind,delta,next,reference]);return next;
+ }
+ async function insertProduct(businessId:string,p:CatalogDraft,reference:string){
+    const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
+    if(!Number.isSafeInteger(id)||id<=0)throw Error("Product ID exhausted.");
+    const cat=await category(businessId,p.category);
+    await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
+    await options(businessId,id,p.options);
+    if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
+    await recordCatalogChange(db,businessId,id,null,reference);
+    return id;
  }
  return {
   importAgriVet(businessId:string,input:readonly CatalogDraft[],mode:"add"|"update"){
@@ -120,14 +131,26 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(!profile)throw Error("Business unavailable.");
     assertCatalogCapabilities(profile.template_id,p);
-    const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
-    if(!Number.isSafeInteger(id)||id<=0)throw Error("Product ID exhausted.");
-    const cat=await category(businessId,p.category);
-    await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
-    await options(businessId,id,p.options);
-    if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
-    await recordCatalogChange(db,businessId,id,null,"Manual creation");
-    return id;
+    return insertProduct(businessId,p,"Manual creation");
+   });
+  },
+  createVariantFamily(businessId:string,parent:{name:string;category:string;subcategory?:string;imageUri?:string|null},axes:readonly VariantAxis[],inputs:Readonly<Record<string,VariantSkuInput>>){
+   const combinations=buildVariantCombinations(axes),name=parent.name.trim(),drafts=buildVariantSkuDrafts({...parent,name},combinations,inputs);
+   for(const p of drafts)validateCatalogDraft(p);
+   return transaction(businessId,async()=>{
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(!profile||!getAvailableCapabilities(profile.template_id).variants)throw Error("Variants are unavailable for this template.");
+    for(const p of drafts)assertCatalogCapabilities(profile.template_id,p);
+    const familyId=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM variant_families WHERE business_id=?",[businessId]))?.id??1;
+    if(!Number.isSafeInteger(familyId)||familyId<=0)throw Error("Variant family ID exhausted.");
+    await db.runAsync("INSERT INTO variant_families(business_id,id,name) VALUES(?,?,?)",[businessId,familyId,name]);
+    const productIds:number[]=[];
+    for(const [i,p] of drafts.entries()){
+     const id=await insertProduct(businessId,p,"Variant family creation");
+     const v=combinations[i];await db.runAsync("INSERT INTO variant_members(business_id,family_id,product_id,variant_key,attributes_json) VALUES(?,?,?,?,?)",[businessId,familyId,id,v.key,JSON.stringify(v.attributes)]);
+     productIds.push(id);
+    }
+    return {familyId,productIds};
    });
   },
   edit(businessId:string,id:number,draft:CatalogDraft){

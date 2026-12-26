@@ -124,3 +124,8 @@ Piece-based catalog CSV accepts optional batch and expiry columns, with template
 ## v1.1.0 Phase 5B.2 — Domain expansion foundations
 
 New pure domain functions define exact measurement conversions (piece, gram/kg, millimeter/cm/m and milliliter/liter), FEFO lot allocation with explicit date/unknown-expiry policy, and independent variant SKU draft generation with bounded combinations. These are deliberately not enabled in operational profiles yet. New persisted base units require a coordinated SQLite and backup migration. Lot allocation needs an atomic stock ledger and reconciliation with checkout, and variant families require durable identity and UI. Existing quote rounding and historical stock are not changed. Regression definitions added to existing test entrypoints; no tests executed.
+
+
+## v1.1.0 Phase 5C.1 — Persistent variant families
+
+Schema 15 adds two relationship tables for variant families and independent piece-based SKUs. Creation is atomic, with ordinary universal product and stock movement records. General Retail and food-service profiles enable variant creation. Backup format 15 is emitted when variant records exist; prior backup versions remain readable, and businesses without families still export format 13. Variant identity is preserved through restore and removed through reset. No separate checkout engine, pricing engine, or stock ledger is introduced. Grouped checkout selection, family edits and the native editor are separate increments. Tests added but not run.

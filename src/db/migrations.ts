@@ -1,3 +1,4 @@
+import {createVariantSchema} from "./variant-family";
 import {createLegacyReceiptSchema} from "./legacy-checkout-recovery";
 import {createCatalogActivitySchema} from "./catalog-activity";
 import {createHistoryIndexes} from "./history-query";
@@ -11,7 +12,7 @@ import { createDefaultBusinessConfiguration } from "../business/configuration";
 
 import { AGRIVET_TEMPLATE } from "../templates/registry";
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -56,9 +57,9 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
-  if(version===9||version===10||version===11||version===12||version===13){
+  if(version===9||version===10||version===11||version===12||version===13||version===14){
     await assertIntegrity(db);await snapshot();await db.execAsync("BEGIN IMMEDIATE");
-    try{await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}
+    try{await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}
     catch(error){try{await db.execAsync("ROLLBACK");}catch{}throw error;}
     return;
   }
@@ -74,7 +75,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
       await addEngineSelection(db);
     await createPendingCheckoutSchema(db);
       await widenTemplateConstraint(db);
-      await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);
+      await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);
       await assertIntegrity(db);
       await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
       await db.execAsync("COMMIT");
@@ -174,7 +175,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
     await addCutoverMetadata(db);
     await addEngineSelection(db);
     await createPendingCheckoutSchema(db);
-    await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);
+    await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);
     await assertIntegrity(db);
     await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
     await db.execAsync("COMMIT");

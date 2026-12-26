@@ -1,3 +1,4 @@
+import {deleteVariantTables} from "./variant-family";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables,validateUniversalTables,type UniversalBackupTables} from "./universal-backup";
 import type {Row} from "./backup-format";
@@ -18,6 +19,7 @@ export async function insertUniversalTables(db:CheckoutDatabase,businessId:strin
  }
 }
 export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){
+ await deleteVariantTables(db,businessId);
  for(const table of [...universalNames].reverse())await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[businessId]);
 }
 /** Atomic preparation on a dedicated staging database. Never call this on the active legacy database. */
@@ -54,6 +56,7 @@ export function createUniversalPersistence(db:CheckoutDatabase){
    const snapshot=JSON.parse(JSON.stringify(tables)) as UniversalBackupTables;
    return transaction(async()=>{
     await requireBusiness(businessId);
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM variant_families WHERE business_id=?",[businessId]))?.n)throw Error("Variant records require complete business restore.");
     await deleteUniversalTables(db,businessId);
     await insertUniversalTables(db,businessId,snapshot);
     return readUniversalTables(db,businessId);

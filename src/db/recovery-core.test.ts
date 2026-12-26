@@ -1,3 +1,4 @@
+import {buildVariantCombinations} from "../templates/variant-drafts";
 import {parseRetailCatalog,parseRetailUpdate} from "../templates/retail-csv";
 import {salesPercentage} from "../features/pos/dashboard-metrics";
 import {readSalesMetrics} from "./history-query";
@@ -190,4 +191,30 @@ test("General Retail batch metadata survives inventory CSV and backup",async()=>
   await session.inventory.importRetail(id,[{...row,batchNumber:null,expiryDate:null}],"update");
   assert.equal((await session.catalog())[0].expiryDate,null);
  }finally{a.sqlite.close();}
+});
+
+test("variant families use independent canonical stock and survive complete restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  const id="variant-store";
+  await a.db.execAsync("BEGIN IMMEDIATE");
+  await createUniversalBusinessRecords(a.db,{profile:{id,name:"Variants",templateId:"general-retail",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}});
+  await a.db.execAsync("COMMIT");
+  const session=createCanonicalSession(a.db,id),axes=[{name:"Size",values:["S","M"]}],combos=buildVariantCombinations(axes);
+  const inputs=Object.fromEntries(combos.map((v,i)=>[v.key,{sku:"SHIRT-"+i,priceCentavos:25000+i*1000,openingStock:10+i,lowStock:2}]));
+  const family=await session.inventory.createVariantFamily(id,{name:"Shirt",category:"Apparel"},axes,inputs);
+  assert.equal(family.productIds.length,2);
+  await assert.rejects(session.inventory.createVariantFamily(id,{name:"Duplicate",category:"Apparel"},axes,inputs));
+  assert.equal(a.sqlite.prepare("SELECT COUNT(*) n FROM variant_families").get()?.n,1);
+  const small=(await session.catalog()).find(p=>p.sku==="SHIRT-0")!;
+  assert.equal(small.variantFamily?.attributes.Size,"S");
+  await session.checkout({requestId:"shirt-sale",tenderCentavos:25000,lines:[{productId:small.id,optionId:"piece",inputUnits:1,expectedPriceCentavos:25000,mode:"quantity"}]});
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,15);assert.equal(backup.variants?.members.length,2);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=await createCanonicalSession(b.db,id).catalog();
+  assert.equal(restored.find(p=>p.sku==="SHIRT-0")?.stockQuantity,9);
+  assert.equal(restored.find(p=>p.sku==="SHIRT-1")?.stockQuantity,11);
+  assert.equal(restored.find(p=>p.sku==="SHIRT-1")?.variantFamily?.name,"Shirt");
+  await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,id);await b.db.execAsync("COMMIT");
+  assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM variant_members").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
 });

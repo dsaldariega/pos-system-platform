@@ -1,6 +1,6 @@
 import type {CatalogDraft} from "../db/canonical-inventory";
 import {buildRetailOptions} from "./retail-options";
-import {validateCatalogDraft} from "../db/canonical-inventory";
+import {variantKey} from "../db/variant-family";
 export type VariantAxis={name:string;values:readonly string[]};
 export type VariantCombination={key:string;label:string;attributes:Readonly<Record<string,string>>};
 /** Stable Cartesian combinations for a future variant editor. Limit the expansion before materializing. */
@@ -15,7 +15,7 @@ export function buildVariantCombinations(axes:readonly VariantAxis[],limit=100):
  }
  let rows:Record<string,string>[]=[{}];
  for(const axis of normalized)rows=rows.flatMap(row=>axis.values.map(value=>({...row,[axis.name]:value})));
- return rows.map(attributes=>({key:JSON.stringify(Object.entries(attributes).map(([k,v])=>[k.toLowerCase(),v.toLowerCase()]).sort(([a],[b])=>a.localeCompare(b))),label:Object.values(attributes).join(" / "),attributes}));
+ return rows.map(attributes=>({key:variantKey(attributes),label:Object.values(attributes).join(" / "),attributes}));
 }
 export type VariantSkuInput={sku:string;priceCentavos:number;openingStock:number;lowStock:number};
 export function buildVariantSkuDrafts(parent:{name:string;category:string;subcategory?:string;imageUri?:string|null},combinations:readonly VariantCombination[],inputs:Readonly<Record<string,VariantSkuInput>>):CatalogDraft[]{
@@ -25,6 +25,7 @@ export function buildVariantSkuDrafts(parent:{name:string;category:string;subcat
   const input=inputs[v.key];if(!input)throw Error("Every variant requires its own SKU, price and stock.");
   const sku=input.sku.trim(),key=sku.toLowerCase();if(skus.has(key))throw Error("Duplicate variant SKU.");skus.add(key);
   const draft:CatalogDraft={sku,name:parent.name.trim()+" — "+v.label,category:parent.category,subcategory:parent.subcategory??"",imageUri:parent.imageUri??null,stockUnit:"piece",openingStock:input.openingStock,lowStock:input.lowStock,allowValueSale:false,options:buildRetailOptions(input.priceCentavos,[])};
-  validateCatalogDraft(draft);return draft;
+  if(!sku||!parent.name.trim()||!parent.category.trim()||parent.category.trim().toLowerCase()==="all"||![input.openingStock,input.lowStock].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error("Invalid variant catalog draft.");
+  return draft;
  });
 }
