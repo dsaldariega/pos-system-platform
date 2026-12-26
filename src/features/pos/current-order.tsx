@@ -30,8 +30,9 @@ export function CurrentOrder({cart,compact,panelWidth,frozen,busy,blocked,initia
  function close(){if(!busy)setDialog(null);}
  let cash:number|null=null;try{cash=pendingTender??parseScaledInput(tender,100);}catch{}
  const paymentValid=!unknownTotal&&cash!==null&&cash>=total&&total>0;
- const totals=new Map<CanonicalCartLine["quote"]["stockUnit"],number>();for(const l of cart)totals.set(l.quote.stockUnit,(totals.get(l.quote.stockUnit)??0)+l.quote.stockUnits);
- const stockSummary=[...totals].map(([unit,n])=>formatStock(n,unit)).join(" · ");
+ const totals=new Map<CanonicalCartLine["quote"]["stockUnit"],number>();for(const l of cart)if(!l.product.service)totals.set(l.quote.stockUnit,(totals.get(l.quote.stockUnit)??0)+l.quote.stockUnits);
+ const serviceCount=cart.filter(l=>l.product.service).reduce((n,l)=>n+l.quote.inputUnits,0);
+ const stockSummary=[...[...totals].map(([unit,n])=>formatStock(n,unit)),...(serviceCount?[serviceCount+" service"+(serviceCount===1?"":"s")]:[])].join(" · ");
  const amount=<View style={{gap:3,flexShrink:1}}><Text style={{color:C.muted,fontSize:13,fontWeight:"800"}}>AMOUNT DUE</Text><Text adjustsFontSizeToFit numberOfLines={1} style={{color:C.green,fontSize:compact?22:28,fontWeight:"900",fontVariant:["tabular-nums"]}}>{totalLabel}</Text></View>;
  const clear=()=>Alert.alert("Clear order?","Remove all items from this order?",[{text:"Keep order",style:"cancel"},{text:"Clear order",style:"destructive",onPress:onClear}]);
  function control(l:CanonicalCartLine,index:number,direction:-1|1){

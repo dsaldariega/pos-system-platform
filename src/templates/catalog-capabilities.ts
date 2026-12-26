@@ -4,10 +4,11 @@ import {assertPieceTemplateOptions} from "./retail-options";
 import {validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
 import {validDateKey} from "../features/pos/report-period";
 
-type CatalogCapabilitiesInput={ingredientOnly?:boolean;stockUnit:StockUnit;options:readonly SellingOption[];allowValueSale:boolean;batchNumber?:string|null;expiryDate?:string|null};
+type CatalogCapabilitiesInput={service?:boolean;ingredientOnly?:boolean;stockUnit:StockUnit;options:readonly SellingOption[];allowValueSale:boolean;batchNumber?:string|null;expiryDate?:string|null};
 /** Shared policy for setup, catalog writes and backup imports. */
 export function assertCatalogCapabilities(templateId:string,p:CatalogCapabilitiesInput){
  const caps=getAvailableCapabilities(templateId);
+ if(p.service){if(!caps.services||p.ingredientOnly||p.stockUnit!=="piece"||p.allowValueSale||p.batchNumber||p.expiryDate||p.options.length!==1)throw Error("Invalid service configuration.");assertServiceOption(p.options[0]);return;}
  if(!caps.stockUnits.includes(p.stockUnit))throw Error("Inventory unit is unavailable for this template.");
  if(p.options.some(o=>o.stockUnit!==p.stockUnit))throw Error("Selling option unit mismatch.");
  if(p.allowValueSale&&!caps.sellingModes.includes("PESO"))throw Error("Value selling is unavailable for this template.");
@@ -29,3 +30,5 @@ export function assertCheckoutCapability(templateId:string,option:SellingOption,
  else if(option.stockUnit==="piece"){if(mode!=="quantity"||(option.id==="piece"?option.stockPerOption!==1:option.stockPerOption<2))throw Error("Invalid piece selling option.");}
  else if(mode!=="quantity"||option.quantityScale!==1000||option.stockPerOption!==1000||option.id!==(option.stockUnit==="millimeter"?"meter":"liter"))throw Error("Invalid measured selling option.");
 }
+
+export function assertServiceOption(option:SellingOption){validateSellingOption(option);if(option.id!=="piece"||option.stockUnit!=="piece"||option.stockPerOption!==1||option.quantityScale!==1)throw Error("Services require one whole-service selling option.");}

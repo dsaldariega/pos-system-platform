@@ -1,3 +1,4 @@
+import {isService} from "./service-products";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {Row} from "./backup-format";
@@ -10,7 +11,7 @@ export async function isMadeToOrder(db:CheckoutDatabase,b:string,p:number){retur
 export async function setMadeToOrder(db:CheckoutDatabase,b:string,p:number,enabled:boolean,recipe:Recipe|null){
  if(!enabled){await db.runAsync("DELETE FROM made_to_order_products WHERE business_id=? AND product_id=?",[b,p]);return;}
  const product=await db.getFirstAsync<{stock_unit:string;stock_units:number;archived:number}>("SELECT stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND id=?",[b,p]);
- if(!product||product.archived||product.stock_unit!=="piece"||product.stock_units!==0||await isIngredientOnly(db,b,p)||await db.getFirstAsync("SELECT product_id FROM batch_tracking WHERE business_id=? AND product_id=?",[b,p]))throw Error("Made-to-order requires an active piece product with zero finished stock and no batch tracking.");
+ if(!product||product.archived||product.stock_unit!=="piece"||product.stock_units!==0||await isIngredientOnly(db,b,p)||await isService(db,b,p)||await db.getFirstAsync("SELECT product_id FROM batch_tracking WHERE business_id=? AND product_id=?",[b,p]))throw Error("Made-to-order requires an active piece product with zero finished stock and no batch tracking.");
  if(!recipe)throw Error("Made-to-order requires a recipe.");
  for(const i of validateIngredients(recipe.ingredients,p))if(!await isIngredientOnly(db,b,i.productId)||!await db.getFirstAsync("SELECT id FROM universal_products WHERE business_id=? AND id=? AND archived=0",[b,i.productId]))throw Error("Made-to-order recipes require active ingredient-only stock.");
  await db.runAsync("INSERT OR IGNORE INTO made_to_order_products(business_id,product_id) VALUES(?,?)",[b,p]);

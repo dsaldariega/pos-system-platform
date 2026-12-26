@@ -369,3 +369,21 @@ test("made-to-order base recipes and overlapping toppings consume ingredients on
   const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.preparation(id)).madeToOrder,true);assert.equal((await restored.checkout(order)).replayed,true);assert.equal((await restored.catalog()).find(p=>p.id===raw)?.stockQuantity,500);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("service sales use the shared checkout without creating inventory movements, including AgriVet",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Feeds','agrivet','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b");
+  const id=await s.inventory.create("b",{service:true,sku:"DELIVERY",name:"Delivery",category:"Services",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:0,lowStock:0,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+  await assert.rejects(s.inventory.adjust("b",id,"restock",1,"manual"),/Services do not hold inventory/);
+  await assert.rejects(s.inventory.enableBatches("b",id),/cannot track/);
+  const p=(await s.catalog()).find(p=>p.id===id)!;assert.equal(p.service,true);
+  const cart=appendCanonicalLine([],p,"piece",2);
+  const order={requestId:"delivery",tenderCentavos:10000,lines:checkoutLines(cart)};
+  const receipt=await s.checkout(order);assert.equal(receipt.totalCentavos,10000);assert.equal((await s.checkout(order)).replayed,true);
+  assert.equal(a.sqlite.prepare("SELECT COUNT(*) n FROM stock_movements WHERE product_id=?").get(id)?.n,0);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,22);assert.equal(backup.services?.length,1);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog()).find(p=>p.id===id)?.service,true);assert.equal((await restored.checkout(order)).replayed,true);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

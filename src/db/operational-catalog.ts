@@ -6,7 +6,7 @@ import {localDateKey} from "../features/pos/report-period";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {SellingOption,StockUnit} from "../domain/selling";
 import {readEngine} from "./engine-selection";
-export type OperationalProduct={madeToOrder?:boolean;recipe?:Recipe|null;ingredientAvailability?:Readonly<Record<number,number>>;ingredientOnly?:boolean;modifiers?:readonly ModifierGroup[];lots?:readonly LotRow[];variantFamily?:{id:number;name:string;attributes:Readonly<Record<string,string>>};id:number;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;stockQuantity:number;lowStockQuantity:number;quantityScale:number;allowValueSale:boolean;options:readonly SellingOption[]};
+export type OperationalProduct={service?:boolean;madeToOrder?:boolean;recipe?:Recipe|null;ingredientAvailability?:Readonly<Record<number,number>>;ingredientOnly?:boolean;modifiers?:readonly ModifierGroup[];lots?:readonly LotRow[];variantFamily?:{id:number;name:string;attributes:Readonly<Record<string,string>>};id:number;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;stockQuantity:number;lowStockQuantity:number;quantityScale:number;allowValueSale:boolean;options:readonly SellingOption[]};
 type CanonicalRow={id:number;sku:string;name:string;category:string;subcategory:string;image_uri:string|null;batch_number:string|null;expiry_date:string|null;stock_unit:StockUnit;stock_units:number;low_stock_units:number;allow_value_sale:number};
 type OptionRow={product_id:number;id:string;label:string;stock_unit:StockUnit;stock_per_option:number;price_centavos:number;quantity_scale:number};
 /** Canonical catalog read adapter for future shared UI; never falls back to legacy stock. */
@@ -25,6 +25,8 @@ export async function readCanonicalCatalog(db:CheckoutDatabase,businessId:string
  const modifiers=new Map(configurations.map(v=>[v.product_id,validateModifierGroups(JSON.parse(v.modifiers_json),v.product_id)]));
  const ingredientRows=await db.getAllAsync<{product_id:number}>("SELECT product_id FROM ingredient_products WHERE business_id=?",[businessId]);
  const ingredientIds=new Set(ingredientRows.map(row=>row.product_id));
+ const serviceRows=await db.getAllAsync<{product_id:number}>("SELECT product_id FROM service_products WHERE business_id=?",[businessId]);
+ const serviceIds=new Set(serviceRows.map(p=>p.product_id));
  const madeRows=await db.getAllAsync<{product_id:number}>("SELECT product_id FROM made_to_order_products WHERE business_id=?",[businessId]);
  const madeIds=new Set(madeRows.map(p=>p.product_id));
  const recipes=new Map(configurations.map(p=>[p.product_id,parseRecipe(p.recipe_json,p.product_id)]));
@@ -35,11 +37,12 @@ export async function readCanonicalCatalog(db:CheckoutDatabase,businessId:string
  return products.map(p=>{const recipe=recipes.get(p.id)??null,groups=modifiers.get(p.id)??[],madeToOrder=madeIds.has(p.id);
  const relevant=new Set([...(madeToOrder?recipe?.ingredients??[]:[]),...groups.flatMap(g=>g.choices.flatMap(c=>c.ingredients??[]))].map(i=>i.productId));
  const ingredientAvailability=Object.fromEntries([...relevant].map(id=>[id,rawAvailable.get(id)??0]));
- return {madeToOrder,recipe,ingredientAvailability,ingredientOnly:ingredientIds.has(p.id),modifiers:modifiers.get(p.id)??[],...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:stockScale(p.stock_unit),allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]};});
+ return {service:serviceIds.has(p.id),madeToOrder,recipe,ingredientAvailability,ingredientOnly:ingredientIds.has(p.id),modifiers:modifiers.get(p.id)??[],...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:stockScale(p.stock_unit),allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]};});
 }
 
 /** Physical stock is retained for inventory; the cart sees only eligible stock. */
 export function sellableStock(p:OperationalProduct,today=localDateKey(new Date())):number{
+ if(p.service)return Number.MAX_SAFE_INTEGER;
  if(p.madeToOrder)return p.recipe?.ingredients.length?Math.min(...p.recipe.ingredients.map(i=>Math.floor((p.ingredientAvailability?.[i.productId]??0)/i.quantity))):0;
  return p.lots===undefined?p.stockQuantity:p.lots.reduce((sum,lot)=>sum+(lot.expiry_date===null||lot.expiry_date>=today?lot.quantity:0),0);
 }

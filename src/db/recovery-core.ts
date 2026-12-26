@@ -1,3 +1,4 @@
+import {readServiceRows,validateServiceRows,insertServiceRows} from "./service-products";
 import {readMadeToOrderRows,validateMadeToOrderRows,insertMadeToOrderRows} from "./made-to-order";
 import {readModifierConsumptions,validateModifierConsumptions,insertModifierConsumptions} from "./modifier-consumption";
 import {validateModifierGroups} from "../domain/preparation";
@@ -43,10 +44,12 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  if(hasMadeToOrder){if(engine!=="universal")throw Error("Unexpected legacy preparation mode.");validateMadeToOrderRows(madeToOrder,profiles[0].id,universal.universal_products,ingredients,preparation.configurations,batches.batch_tracking);}
  const hasLinkedModifiers=modifierConsumptions.length>0||preparation.configurations.some(row=>validateModifierGroups(JSON.parse(String(row.modifiers_json)),Number(row.product_id)).some(g=>g.choices.some(c=>(c.ingredients?.length??0)>0)));
  if(hasLinkedModifiers||hasMadeToOrder)validateModifierConsumptions(modifierConsumptions,profiles[0].id,ingredients,universal.universal_sales,universal.universal_sale_items,universal.stock_movements,hasMadeToOrder);
+ const services=await readServiceRows(db,profiles[0].id),hasServices=services.length>0;
+ if(hasServices){if(engine!=="universal")throw Error("Unexpected legacy services.");validateServiceRows(services,profiles[0].id,universal.universal_products,universal.selling_options,universal.stock_movements,[...ingredients,...madeToOrder,...batches.batch_tracking,...preparation.configurations,...variants.members]);}
  const hasMeasured=universal.universal_products.some(p=>p.stock_unit==="millimeter"||p.stock_unit==="milliliter");
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasMadeToOrder?21:hasLinkedModifiers?20:hasIngredients?19:hasPreparation?18:hasMeasured?17:hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasMadeToOrder?{madeToOrder}:{}),...(hasLinkedModifiers||hasMadeToOrder?{modifierConsumptions,ingredients}:hasIngredients?{ingredients}:{}),...(hasPreparation?{preparation}:{}),...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasServices?22:hasMadeToOrder?21:hasLinkedModifiers?20:hasIngredients?19:hasPreparation?18:hasMeasured?17:hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasServices?{services}:{}),...(hasMadeToOrder?{madeToOrder}:{}),...(hasLinkedModifiers||hasMadeToOrder?{modifierConsumptions,ingredients}:hasIngredients?{ingredients}:{}),...(hasPreparation?{preparation}:{}),...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
  // Device-local shortcuts must not point at a restored or replaced catalog.
@@ -63,7 +66,7 @@ async function integrity(db:CheckoutDatabase){
  if(checks.length!==1||checks[0].integrity_check!=="ok")throw Error("Recovery integrity validation failed.");
  if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");
 }
-export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16||b.schemaVersion===17||b.schemaVersion===18||b.schemaVersion===19||b.schemaVersion===20||b.schemaVersion===21?"universal":"legacy";}
+export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16||b.schemaVersion===17||b.schemaVersion===18||b.schemaVersion===19||b.schemaVersion===20||b.schemaVersion===21||b.schemaVersion===22?"universal":"legacy";}
 export function assertRestoreIdentity(b:Backup,current:Row[],businessId:string|null){
  const p=b.tables.business_profiles[0],engine=backupEngine(b);
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
@@ -82,7 +85,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  for(const uri of Object.keys(b.images))image(uri);
  if(businessId===null){
   if(current.length)throw Error("Fresh restore requires an unconfigured business.");
-  for(const table of [...names,...universalNames,...batchNames,"made_to_order_products","modifier_consumptions","ingredient_products","product_preparation","production_runs","catalog_activity","variant_members","variant_families"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
+  for(const table of [...names,...universalNames,...batchNames,"service_products","made_to_order_products","modifier_consumptions","ingredient_products","product_preparation","production_runs","catalog_activity","variant_members","variant_families"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
   await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,created_at) VALUES(?,?,?,?,?,?,?,?)",[target,p.name,image(p.logo_uri),p.address,p.contact,p.template_id,p.currency,p.created_at]);
   await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[target,s.template_version,s.layout_id,s.appearance_json]);
  }else{
@@ -104,6 +107,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  if(b.modifierConsumptions)await insertModifierConsumptions(db,b.modifierConsumptions);
  if(b.preparation)await insertPreparationTables(db,b.preparation);
  if(b.madeToOrder)await insertMadeToOrderRows(db,b.madeToOrder);
+ if(b.services)await insertServiceRows(db,b.services);
  for(const row of b.catalogActivity??[])await db.runAsync("INSERT INTO catalog_activity("+CATALOG_ACTIVITY_COLUMNS.join(",")+") VALUES("+CATALOG_ACTIVITY_COLUMNS.map(()=>"?").join(",")+")",CATALOG_ACTIVITY_COLUMNS.map(c=>row[c]));
  await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
  await integrity(db);
@@ -116,8 +120,10 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
   validateVariantTables(saved,target,tables.universal_products);
   const ingredientRows=validateIngredientRows(await readIngredientRows(db,target),target,tables.universal_products,tables.selling_options,tables.universal_sale_items);
   if(ingredientRows.length!==(b.ingredients?.length??0))throw Error("Ingredient recovery count mismatch.");
-  const consumptions=validateModifierConsumptions(await readModifierConsumptions(db,target),target,ingredientRows,tables.universal_sales,tables.universal_sale_items,tables.stock_movements,b.schemaVersion===21);
+  const consumptions=validateModifierConsumptions(await readModifierConsumptions(db,target),target,ingredientRows,tables.universal_sales,tables.universal_sale_items,tables.stock_movements,b.schemaVersion===21||b.schemaVersion===22);
   if(consumptions.length!==(b.modifierConsumptions?.length??0))throw Error("Modifier recovery count mismatch.");
+  const serviceRows=validateServiceRows(await readServiceRows(db,target),target,tables.universal_products,tables.selling_options,tables.stock_movements,[...ingredientRows,...(b.madeToOrder??[]),...(b.batches?.batch_tracking??[]),...(b.preparation?.configurations??[]),...(b.variants?.members??[])]);
+  if(serviceRows.length!==(b.services?.length??0))throw Error("Service recovery count mismatch.");
   const madeRows=validateMadeToOrderRows(await readMadeToOrderRows(db,target),target,tables.universal_products,ingredientRows,b.preparation?.configurations??[],b.batches?.batch_tracking??[]);
   if(madeRows.length!==(b.madeToOrder?.length??0))throw Error("Made-to-order recovery count mismatch.");
   const prepared=validatePreparationTables(await readPreparationTables(db,target),target,tables.universal_products,tables.stock_movements);

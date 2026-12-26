@@ -18,7 +18,7 @@ export async function createUniversalBusinessRecords(db:CheckoutDatabase,definit
  const seen=new Set<string>();
  for(const p of products){
   validateCatalogDraft(p);assertCatalogCapabilities(profile.templateId,p);
-  if(p.ingredientOnly)throw Error("Create ingredient inventory after business setup.");
+  if(p.ingredientOnly||p.service)throw Error("Create ingredient inventory and services after business setup.");
   const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);
  }
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles"))?.n)throw Error("A business already exists.");
