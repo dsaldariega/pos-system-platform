@@ -1,7 +1,9 @@
+import type {LotRow} from "./batch-inventory";
+import {localDateKey} from "../features/pos/report-period";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {SellingOption,StockUnit} from "../domain/selling";
 import {readEngine} from "./engine-selection";
-export type OperationalProduct={variantFamily?:{id:number;name:string;attributes:Readonly<Record<string,string>>};id:number;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;stockQuantity:number;lowStockQuantity:number;quantityScale:number;allowValueSale:boolean;options:readonly SellingOption[]};
+export type OperationalProduct={lots?:readonly LotRow[];variantFamily?:{id:number;name:string;attributes:Readonly<Record<string,string>>};id:number;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;stockQuantity:number;lowStockQuantity:number;quantityScale:number;allowValueSale:boolean;options:readonly SellingOption[]};
 type CanonicalRow={id:number;sku:string;name:string;category:string;subcategory:string;image_uri:string|null;batch_number:string|null;expiry_date:string|null;stock_unit:StockUnit;stock_units:number;low_stock_units:number;allow_value_sale:number};
 type OptionRow={product_id:number;id:string;label:string;stock_unit:StockUnit;stock_per_option:number;price_centavos:number;quantity_scale:number};
 /** Canonical catalog read adapter for future shared UI; never falls back to legacy stock. */
@@ -11,7 +13,17 @@ export async function readCanonicalCatalog(db:CheckoutDatabase,businessId:string
  const options=await db.getAllAsync<OptionRow>("SELECT product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale FROM selling_options WHERE business_id=? ORDER BY product_id,id",[businessId]);
  const variants=await db.getAllAsync<{product_id:number;family_id:number;family_name:string;attributes_json:string}>("SELECT m.product_id,m.family_id,f.name family_name,m.attributes_json FROM variant_members m JOIN variant_families f ON f.business_id=m.business_id AND f.id=m.family_id WHERE m.business_id=?",[businessId]);
  const familyByProduct=new Map(variants.map(v=>[v.product_id,{id:v.family_id,name:v.family_name,attributes:JSON.parse(v.attributes_json) as Record<string,string>}]));
+ const tracked=await db.getAllAsync<{product_id:number}>("SELECT product_id FROM batch_tracking WHERE business_id=?",[businessId]);
+ const lots=await db.getAllAsync<LotRow&{product_id:number}>("SELECT product_id,id,batch_number,expiry_date,received_at,quantity FROM stock_lots WHERE business_id=? ORDER BY product_id,id",[businessId]);
+ const lotsByProduct=new Map<number,LotRow[]>(tracked.map(p=>[p.product_id,[]]));
+ for(const {product_id,...lot} of lots){const list=lotsByProduct.get(product_id);if(!list)throw Error("Unexpected untracked lot.");list.push(lot);}
+ for(const p of products){const list=lotsByProduct.get(p.id);if(list&&list.reduce((n,l)=>n+l.quantity,0)!==p.stock_units)throw Error("Batch stock does not reconcile with inventory.");}
  const grouped=new Map<number,SellingOption[]>();
  for(const o of options){const list=grouped.get(o.product_id)??[];list.push({id:o.id,label:o.label,stockUnit:o.stock_unit,stockPerOption:o.stock_per_option,priceCentavos:o.price_centavos,quantityScale:o.quantity_scale});grouped.set(o.product_id,list);}
- return products.map(p=>({variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:p.stock_unit==="gram"?1000:1,allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]}));
+ return products.map(p=>({...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:p.stock_unit==="gram"?1000:1,allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]}));
+}
+
+/** Physical stock is retained for inventory; the cart sees only eligible stock. */
+export function sellableStock(p:OperationalProduct,today=localDateKey(new Date())):number{
+ return p.lots===undefined?p.stockQuantity:p.lots.reduce((sum,lot)=>sum+(lot.expiry_date===null||lot.expiry_date>=today?lot.quantity:0),0);
 }

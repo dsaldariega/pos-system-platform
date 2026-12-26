@@ -1,3 +1,4 @@
+import {sellableStock} from "../db/operational-catalog";
 import {expiryAlertLabel} from "../features/inventory/expiry-status";
 import React from "react";
 import {Modal,Pressable,ScrollView,Text,View} from "react-native";
@@ -20,8 +21,9 @@ export function SalesComparisonIndicator({state,onRetry,compact=false}:{state:Sa
   <Text style={{color:tone,fontSize:10}}>{detail}</Text>
  </Pressable>;
 }
+function productExpiryAlerts(p:OperationalProduct,today?:string){return p.lots===undefined?(p.stockQuantity>0&&expiryAlertLabel(p.expiryDate,today)?[{label:expiryAlertLabel(p.expiryDate,today),date:p.expiryDate,batch:p.batchNumber}]:[]):p.lots.filter(l=>l.quantity>0&&expiryAlertLabel(l.expiry_date,today)).map(l=>({label:expiryAlertLabel(l.expiry_date,today),date:l.expiry_date,batch:l.batch_number}));}
 export function getOperationalStockAlerts(items:readonly OperationalProduct[],expiry=false,today?:string){
- return items.filter(p=>p.stockQuantity<=p.lowStockQuantity||(expiry&&p.stockQuantity>0&&expiryAlertLabel(p.expiryDate,today))).sort((a,b)=>Number(a.stockQuantity>0)-Number(b.stockQuantity>0)||a.name.localeCompare(b.name));
+ return items.filter(p=>sellableStock(p,today)<=p.lowStockQuantity||(expiry&&productExpiryAlerts(p,today).length>0)).sort((a,b)=>Number(a.stockQuantity>0)-Number(b.stockQuantity>0)||a.name.localeCompare(b.name));
 }
 export function StockAlertIndicator({count,loading,onPress,compact=false,disabled=false}:{count:number;loading:boolean;onPress:()=>void;compact?:boolean;disabled?:boolean}){
  const {colors:C}=useTheme();
@@ -38,7 +40,7 @@ export function StockAlertsDialog({alerts,onClose,onInventory,expiry=false,today
    <View style={{width:"100%",maxWidth:560,maxHeight:"90%",backgroundColor:C.white,borderRadius:C.radiusCard,borderWidth:1,borderColor:C.border,padding:16,gap:10}}>
     <Text accessibilityRole="header" style={{color:C.text,fontSize:20,fontWeight:"900"}}>Inventory alerts · {alerts.length}</Text>
     <ScrollView style={{flexGrow:0,flexShrink:1}}>{alerts.length?alerts.map(p=><View key={p.id} style={{flexDirection:"row",alignItems:"center",gap:8,paddingVertical:9,borderBottomWidth:1,borderBottomColor:C.border}}>
-     <View style={{flex:1}}><Text style={{color:C.text,fontWeight:"800"}}>{p.name}</Text><Text style={{color:C.muted}}>{p.sku} · Threshold {quantity(p,p.lowStockQuantity)}</Text>{expiry&&p.stockQuantity>0&&expiryAlertLabel(p.expiryDate,today)?<Text style={{color:expiryAlertLabel(p.expiryDate,today)==="Expired"?C.red:C.warning,fontWeight:"700"}}>{expiryAlertLabel(p.expiryDate,today)} · {p.expiryDate}</Text>:null}</View>
+     <View style={{flex:1}}><Text style={{color:C.text,fontWeight:"800"}}>{p.name}</Text><Text style={{color:C.muted}}>{p.sku} · Threshold {quantity(p,p.lowStockQuantity)}</Text>{expiry?productExpiryAlerts(p,today).map((a,i)=><Text key={i} style={{color:a.label==="Expired"?C.red:C.warning,fontWeight:"700"}}>{a.batch?a.batch+" · ":""}{a.label} · {a.date}</Text>):null}{p.lots!==undefined?<Text style={{color:C.muted}}>Sellable: {quantity(p,sellableStock(p,today))}</Text>:null}</View>
      <Text style={{color:p.stockQuantity===0?C.red:p.stockQuantity<=p.lowStockQuantity?C.warning:C.muted,fontWeight:"800"}}>{p.stockQuantity===0?"Out of stock":quantity(p,p.stockQuantity)}</Text>
     </View>):<Text style={{color:C.muted}}>No inventory alerts.</Text>}</ScrollView>
     <View style={{flexDirection:"row",justifyContent:"flex-end",gap:8}}>{onInventory?<Button secondary label="Inventory" onPress={onInventory}/>:null}<Button label="Close" onPress={onClose}/></View>

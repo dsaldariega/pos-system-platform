@@ -1,10 +1,11 @@
+import {sellableStock} from "../../db/operational-catalog";
 import {quoteOperationalOption} from "../../domain/agrivet-selling";
 import type {OperationalProduct} from "../../db/operational-catalog";
 import {sumCentavos,type SaleQuote} from "../../domain/selling";
 import type {CheckoutLine} from "../../db/universal-checkout";
 export type CanonicalCartLine={product:OperationalProduct;optionLabel:string;mode:"quantity"|"value";quote:SaleQuote};
 export function canonicalTotal(cart:readonly CanonicalCartLine[]){return sumCentavos(cart.map(l=>l.quote.lineTotalCentavos));}
-export function remainingCanonicalStock(cart:readonly CanonicalCartLine[],p:OperationalProduct){return p.stockQuantity-cart.filter(l=>l.product.id===p.id).reduce((a,l)=>a+l.quote.stockUnits,0);}
+export function remainingCanonicalStock(cart:readonly CanonicalCartLine[],p:OperationalProduct){return sellableStock(p)-cart.filter(l=>l.product.id===p.id).reduce((a,l)=>a+l.quote.stockUnits,0);}
 export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:OperationalProduct,optionId:string,input:number,mode:"quantity"|"value"="quantity"):CanonicalCartLine[]{
  const option=product.options.find(o=>o.id===optionId);
  if(!option||option.stockUnit!==product.stockUnit)throw Error("Selling option unavailable.");

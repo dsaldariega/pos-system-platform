@@ -1,3 +1,4 @@
+import {sellableStock} from "./operational-catalog";
 import {buildVariantCombinations} from "../templates/variant-drafts";
 import {parseRetailCatalog,parseRetailUpdate} from "../templates/retail-csv";
 import {salesPercentage} from "../features/pos/dashboard-metrics";
@@ -240,4 +241,15 @@ test("tracked batches reconcile stock, enforce FEFO, replay safely and restore",
   await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
   assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM stock_lots").get()?.n,0);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("tracked catalog distinguishes physical and sellable inventory",async()=>{
+ const a=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal')");
+  const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"X",name:"X",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:2,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:100,quantityScale:1}]});
+  await s.inventory.enableBatches("b",id);await s.inventory.receiveBatch("b",id,3,"OLD","2026-12-25","delivery");await s.inventory.receiveBatch("b",id,4,"NEW","2027-01-01","delivery");
+  const [p]=await s.catalog();assert.equal(p.stockQuantity,9);assert.equal(sellableStock(p,"2026-12-26"),6);
+  assert.equal(p.lots?.length,3);await s.inventory.deductBatch("b",id,p.lots![1].id,3,"damage","expired disposal");
+  assert.equal((await s.catalog())[0].stockQuantity,6);
+ }finally{a.sqlite.close();}
 });
