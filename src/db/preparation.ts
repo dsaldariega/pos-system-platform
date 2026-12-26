@@ -30,7 +30,7 @@ export async function savePreparation(db:CheckoutDatabase,b:string,p:number,reci
  const output=await db.getFirstAsync<{stock_unit:string;archived:number}>("SELECT stock_unit,archived FROM universal_products WHERE business_id=? AND id=?",[b,p]);
  if(!output||output.archived||output.stock_unit!=="piece"||await isIngredientOnly(db,b,p))throw Error("Preparation requires an active piece-based finished product.");
  const normalized=recipe?{ingredients:validateIngredients(recipe.ingredients,p)}:null,modifiers=validateModifierGroups(groups,p);
- if(modifiers.some(g=>g.choices.some(c=>(c.ingredients?.length??0)>0)))throw Error("Ingredient-linked modifiers are not supported yet.");
+ for(const i of modifiers.flatMap(g=>g.choices.flatMap(c=>c.ingredients??[])))if(!await isIngredientOnly(db,b,i.productId))throw Error("Add-ons must reference ingredient-only products.");
  const ids=new Set([...(normalized?.ingredients??[]),...modifiers.flatMap(g=>g.choices.flatMap(c=>c.ingredients??[]))].map(i=>i.productId));
  for(const id of ids)if(!await db.getFirstAsync("SELECT id FROM universal_products WHERE business_id=? AND id=? AND archived=0",[b,id]))throw Error("Ingredient unavailable.");
  await db.runAsync("INSERT INTO product_preparation(business_id,product_id,recipe_json,modifiers_json) VALUES(?,?,?,?) ON CONFLICT(business_id,product_id) DO UPDATE SET recipe_json=excluded.recipe_json,modifiers_json=excluded.modifiers_json",[b,p,normalized?JSON.stringify(normalized):null,JSON.stringify(modifiers)]);
@@ -49,7 +49,7 @@ export function validatePreparationTables(input:unknown,b:string,products:readon
   if(!exact(row,PREPARATION_COLUMNS)||!positive(row.product_id)||configs.has(row.product_id)||map.get(row.product_id)?.stock_unit!=="piece"||!(row.recipe_json===null||typeof row.recipe_json==="string")||typeof row.modifiers_json!=="string")throw Error("Invalid preparation configuration.");
   configs.add(row.product_id);check(parseRecipe(row.recipe_json,row.product_id)?.ingredients??[]);
   const groups=validateModifierGroups(JSON.parse(row.modifiers_json),row.product_id);
-  if(groups.some(g=>g.choices.some(c=>(c.ingredients?.length??0)>0)))throw Error("Ingredient-linked modifiers are not supported yet.");
+  check(groups.flatMap(g=>g.choices.flatMap(c=>c.ingredients??[])));
  }
  const byReference=new Map<string,Row[]>();for(const m of movements){const key=String(m.reference),list=byReference.get(key)??[];list.push(m);byReference.set(key,list);}
  for(const row of t.production){

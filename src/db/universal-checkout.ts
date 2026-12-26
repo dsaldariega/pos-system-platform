@@ -1,3 +1,5 @@
+import {consumeModifierIngredients} from "./modifier-consumption";
+import type {RecipeIngredient} from "../domain/preparation";
 import {isIngredientOnly} from "./ingredient-inventory";
 import {quotePreparedModifiers,type ModifierSelection} from "../domain/preparation";
 import {readPreparation} from "./preparation";
@@ -45,7 +47,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const existing=await db.getFirstAsync<SaleRow>("SELECT id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload FROM universal_sales WHERE business_id=? AND request_id=?",[r.businessId,r.requestId]);
     // Existing request IDs are lookup-only. Never deduct stock twice. Caller must retain IDs across retries.
     if(existing){if(existing.request_payload!==payload)throw Error("Request ID already used with a different or unverifiable order.");await db.execAsync("COMMIT");return receipt(existing,true);}
-    const pending:{line:CheckoutLine;product:ProductRow;option:SellingOption;stockUnits:number;lineTotalCentavos:number;balanceAfter:number;modifierLabel:string;effectivePrice:number}[]=[];
+    const pending:{line:CheckoutLine;product:ProductRow;option:SellingOption;stockUnits:number;lineTotalCentavos:number;balanceAfter:number;modifierLabel:string;effectivePrice:number;ingredients:RecipeIngredient[]}[]=[];
     const balances=new Map<number,number>();
     for(const line of r.lines){
      const product=await db.getFirstAsync<ProductRow>("SELECT name,category,stock_unit,stock_units,archived,allow_value_sale FROM universal_products WHERE business_id=? AND id=?",[r.businessId,line.productId]);
@@ -65,7 +67,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      quote.lineTotalCentavos=sumCentavos([quote.lineTotalCentavos,mod.extraCentavos]);
      const balanceAfter=applyStockMovement(balances.get(line.productId)??product.stock_units,{businessId:r.businessId,productId:line.productId,unit:product.stock_unit,kind:"sale",delta:-quote.stockUnits,reference:r.requestId});
      balances.set(line.productId,balanceAfter);
-     pending.push({line,product,option,stockUnits:quote.stockUnits,lineTotalCentavos:quote.lineTotalCentavos,balanceAfter,modifierLabel:mod.label,effectivePrice});
+     pending.push({line,product,option,stockUnits:quote.stockUnits,lineTotalCentavos:quote.lineTotalCentavos,balanceAfter,modifierLabel:mod.label,effectivePrice,ingredients:mod.ingredients});
     }
     const total=sumCentavos(pending.map(l=>l.lineTotalCentavos)),change=changeCentavos(total,r.tenderCentavos);
     const next=await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_sales WHERE business_id=?",[r.businessId]);
@@ -75,6 +77,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const saleDay=localDateKey(new Date());
     for(const [i,p] of pending.entries()){
      await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,p.option.label+(p.modifierLabel?" · "+p.modifierLabel:""),p.product.stock_unit,p.stockUnits,p.effectivePrice,p.lineTotalCentavos,p.product.category]);
+     await consumeModifierIngredients(db,r.businessId,id,i+1,p.ingredients,saleDay);
      await allocateTrackedSale(db,r.businessId,p.line.productId,p.stockUnits,p.balanceAfter+p.stockUnits,invoice,id,i+1,saleDay);
      await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[p.balanceAfter,r.businessId,p.line.productId]);
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[r.businessId,p.line.productId,p.product.stock_unit,"sale",-p.stockUnits,p.balanceAfter,invoice]);

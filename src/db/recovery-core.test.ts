@@ -321,3 +321,22 @@ test("ingredient-only grams have no selling options and survive production and r
   assert.equal(raw.ingredientOnly,true);assert.equal(raw.options.length,0);assert.equal(raw.stockQuantity,500);assert.equal(restored.find(p=>p.id===cake)?.stockQuantity,2);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("ingredient-linked toppings consume stock once and preserve the sale snapshot on restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Cafe','milk-tea-coffee','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),raw=await s.inventory.create("b",{ingredientOnly:true,sku:"P",name:"Pearls",category:"Ingredients",subcategory:"",imageUri:null,stockUnit:"gram",openingStock:100,lowStock:10,allowValueSale:false,options:[]});
+  const id=await s.inventory.create("b",{sku:"T",name:"Tea",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:5,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:8000,quantityScale:1}]});
+  await s.inventory.enableBatches("b",raw);
+  await s.inventory.saveModifiers("b",id,[{id:"extra",label:"Extra",min:0,max:1,choices:[{id:"pearls",label:"Pearls",priceCentavos:1500,ingredients:[{productId:raw,quantity:25}]}]}]);
+  const p=(await s.catalog()).find(p=>p.id===id)!,selections=[{groupId:"extra",choiceIds:["pearls"]}],mod=quotePreparedModifiers(p.modifiers??[],selections,id,2);
+  const order={requestId:"addon-sale",tenderCentavos:19000,lines:[{productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:8000,mode:"quantity" as const,modifierSelections:selections,expectedModifierConfiguration:mod.configuration,expectedModifierExtraCentavos:mod.extraCentavos}]};
+  const receipt=await s.checkout(order);assert.equal(receipt.totalCentavos,19000);assert.equal((await s.checkout(order)).replayed,true);
+  const catalog=await s.catalog();assert.equal(catalog.find(p=>p.id===raw)?.stockQuantity,50);assert.equal(catalog.find(p=>p.id===id)?.stockQuantity,3);
+  const larger=quotePreparedModifiers(p.modifiers??[],selections,id,3);
+  await assert.rejects(s.checkout({...order,requestId:"too-many",tenderCentavos:28500,lines:[{...order.lines[0],inputUnits:3,expectedModifierExtraCentavos:larger.extraCentavos}]}),/Insufficient/);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,20);assert.equal(backup.modifierConsumptions?.length,1);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  assert.equal((await createCanonicalSession(b.db,"b").catalog()).find(p=>p.id===raw)?.stockQuantity,50);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

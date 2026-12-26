@@ -169,3 +169,7 @@ The shared inventory offers Modifiers for piece products in enabled food profile
 ## v1.1.0 Phase 5H.1 — Ingredient-only inventory
 
 Schema 19 adds an explicit ingredient role for new food inventory items. Ingredient-only products have no selling options, remain in inventory and recipes, and cannot be sold directly by the cashier or checkout API. Food ingredient stock supports pieces, grams and milliliters. Product role and stock dimension are immutable in this increment; existing sellable products are not silently converted. Ingredient records are included in backup schema 19, and piece CSV excludes them. Batch production consumes these stocks through the existing ledger. Direct made-to-order and ingredient-linked modifiers are not activated yet. Tests added, not executed.
+
+## v1.1.0 Phase 5H.2 — Ingredient-linked modifiers
+
+Prepared-stock add-ons can reference ingredient-only SKUs and exact quantities per sold item. The modifier editor links existing ingredient inventory; checkout consumes eligible lots using FEFO and records an immutable per-sale-line consumption reference in schema 20, within the same sale transaction. Replay does not consume twice. Backup format 20 validates ingredient references, historical quote snapshots and movement reconciliation; earlier formats remain readable. Finished stock is still deducted once. Add-on stock sufficiency is enforced at checkout, not yet previewed for the whole cart. Made-to-order base recipes remain pending. Tests added, not executed.
