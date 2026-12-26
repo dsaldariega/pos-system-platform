@@ -52,7 +52,7 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  const hasMeasured=universal.universal_products.some(p=>p.stock_unit==="millimeter"||p.stock_unit==="milliliter");
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
- return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasRefunds?23:hasServices?22:hasMadeToOrder?21:hasLinkedModifiers?20:hasIngredients?19:hasPreparation?18:hasMeasured?17:hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasRefunds?{refunds}:{}),...(hasServices?{services}:{}),...(hasMadeToOrder?{madeToOrder}:{}),...(hasLinkedModifiers||hasMadeToOrder?{modifierConsumptions,ingredients}:hasIngredients?{ingredients}:{}),...(hasPreparation?{preparation}:{}),...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
+ return validateBackup({format:"unipos-backup",version:1,schemaVersion:engine==="universal"?(hasRefunds?(refunds.lines.some(l=>l.returned_units!=null)?24:23):hasServices?22:hasMadeToOrder?21:hasLinkedModifiers?20:hasIngredients?19:hasPreparation?18:hasMeasured?17:hasBatches?16:hasVariants?15:13):hasCanonical?4:2,...(hasRefunds?{refunds:refunds.lines.some(l=>l.returned_units!=null)?refunds:{refunds:refunds.refunds,lines:refunds.lines.map(({returned_units,...row})=>row)}}:{}),...(hasServices?{services}:{}),...(hasMadeToOrder?{madeToOrder}:{}),...(hasLinkedModifiers||hasMadeToOrder?{modifierConsumptions,ingredients}:hasIngredients?{ingredients}:{}),...(hasPreparation?{preparation}:{}),...(hasBatches?{batches}:{}),...(hasVariants?{variants}:{}),...(engine==="universal"?{operationalEngine:"universal",catalogActivity}:{}),...(engine==="universal"||hasCanonical?{universal}:{}),createdAt:new Date().toISOString(),tables,images,omittedImages:omitted});
 }
 async function clearOperational(db:CheckoutDatabase,id:string){
  // Device-local shortcuts must not point at a restored or replaced catalog.
@@ -69,7 +69,7 @@ async function integrity(db:CheckoutDatabase){
  if(checks.length!==1||checks[0].integrity_check!=="ok")throw Error("Recovery integrity validation failed.");
  if((await db.getAllAsync("PRAGMA foreign_key_check")).length)throw Error("Recovery relationship validation failed.");
 }
-export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16||b.schemaVersion===17||b.schemaVersion===18||b.schemaVersion===19||b.schemaVersion===20||b.schemaVersion===21||b.schemaVersion===22||b.schemaVersion===23?"universal":"legacy";}
+export function backupEngine(b:Backup){return b.schemaVersion===6||b.schemaVersion===8||b.schemaVersion===13||b.schemaVersion===15||b.schemaVersion===16||b.schemaVersion===17||b.schemaVersion===18||b.schemaVersion===19||b.schemaVersion===20||b.schemaVersion===21||b.schemaVersion===22||b.schemaVersion===23||b.schemaVersion===24?"universal":"legacy";}
 export function assertRestoreIdentity(b:Backup,current:Row[],businessId:string|null){
  const p=b.tables.business_profiles[0],engine=backupEngine(b);
  if(engine==="legacy"&&b.universal&&universalNames.some(t=>b.universal![t].length))throw Error("Staged canonical backup has no active engine identity; restore is unsafe.");
@@ -124,7 +124,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
   validateVariantTables(saved,target,tables.universal_products);
   const ingredientRows=validateIngredientRows(await readIngredientRows(db,target),target,tables.universal_products,tables.selling_options,tables.universal_sale_items);
   if(ingredientRows.length!==(b.ingredients?.length??0))throw Error("Ingredient recovery count mismatch.");
-  const consumptions=validateModifierConsumptions(await readModifierConsumptions(db,target),target,ingredientRows,tables.universal_sales,tables.universal_sale_items,tables.stock_movements,b.schemaVersion===21||b.schemaVersion===22||b.schemaVersion===23);
+  const consumptions=validateModifierConsumptions(await readModifierConsumptions(db,target),target,ingredientRows,tables.universal_sales,tables.universal_sale_items,tables.stock_movements,b.schemaVersion===21||b.schemaVersion===22||b.schemaVersion===23||b.schemaVersion===24);
   if(consumptions.length!==(b.modifierConsumptions?.length??0))throw Error("Modifier recovery count mismatch.");
   const refunded=validateRefundTables(await readRefundTables(db,target),target,tables.universal_sales,tables.universal_sale_items,tables.stock_movements);
   if(refunded.refunds.length!==(b.refunds?.refunds.length??0)||refunded.lines.length!==(b.refunds?.lines.length??0))throw Error("Refund recovery count mismatch.");

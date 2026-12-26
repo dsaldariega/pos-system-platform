@@ -1,3 +1,4 @@
+import {refundAmount} from "./sale-refunds";
 import {recipeConfiguration} from "../domain/preparation";
 import {appendCanonicalLine,checkoutLines,remainingCanonicalStock} from "../features/pos/canonical-cart";
 import {quotePreparedModifiers} from "../domain/preparation";
@@ -407,5 +408,30 @@ test("receipt-linked refunds preserve original sale, restore eligible stock once
   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
   const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.refund(req)).replayed,true);assert.equal((await restored.catalog()).find(p=>p.id===id)?.stockQuantity,5);
   assert.equal((await restored.refundSummary("","")).totalCentavos,15000);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("partial returns conserve centavos across repeated returns",()=>{
+ assert.equal(refundAmount(100,3,0,1),33);assert.equal(refundAmount(100,3,1,1),33);assert.equal(refundAmount(100,3,2,1),34);
+ assert.throws(()=>refundAmount(100,3,2,2),/remaining/);
+});
+test("partial refunds reconcile quantities and preserve replay through backup",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"P",name:"Product",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:8,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+  const sale=await s.checkout({requestId:"partial-sale",tenderCentavos:20000,lines:[{productId:id,optionId:"piece",inputUnits:4,expectedPriceCentavos:5000,mode:"quantity"}]});
+  const req={saleId:sale.id,requestId:"part-1",reason:"Returned two",lines:[{lineNo:1,restock:true,quantity:2}]};
+  assert.equal((await s.refund(req)).totalCentavos,10000);assert.equal((await s.refund(req)).replayed,true);
+  assert.equal((await s.refundLines(sale.id))[0].remainingUnits,2);
+  await assert.rejects(s.refund({...req,requestId:"over",lines:[{lineNo:1,restock:true,quantity:3}]}),/remaining/);
+  await s.refund({...req,requestId:"part-2",lines:[{lineNo:1,restock:false,quantity:1}]});
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,24);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.refund(req)).replayed,true);
+  assert.equal((await restored.refundLines(sale.id))[0].remainingUnits,1);
+  await restored.refund({...req,requestId:"part-3",lines:[{lineNo:1,restock:true,quantity:1}]});
+  assert.equal((await restored.refundLines(sale.id))[0].refunded,true);
+  assert.equal((await restored.catalog())[0].stockQuantity,7);
+  assert.equal((await restored.refundSummary("","")).totalCentavos,20000);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
