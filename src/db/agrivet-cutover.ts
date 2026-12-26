@@ -5,6 +5,8 @@ import {previewLegacyCatalog} from "./legacy-conversion";
 import {readUniversalTables,insertUniversalTables} from "./universal-persistence";
 import {universalNames} from "./universal-backup";
 import {assertNoPending} from "./recovery-core";
+import {assertAgriVetOptions} from "../templates/agrivet-options";
+import type {SellingOption} from "../domain/selling";
 export type CutoverPreview={businessId:string;products:number;stockGrams:number;sales:number;saleItems:number;activity:number;blockers:string[]};
 /** Read-only preflight. Run on an exclusive or serialized connection. */
 export async function inspectAgriVetCutover(db:CheckoutDatabase,businessId:string):Promise<CutoverPreview>{
@@ -25,12 +27,16 @@ export async function inspectAgriVetCutover(db:CheckoutDatabase,businessId:strin
   try{stockGrams+=exactScaled(Number(p.stock_qty),1000);if(!Number.isSafeInteger(stockGrams))throw Error("Stock total outside supported range.");}catch(e){blockers.push("Product "+p.sku+": "+String(e));}
  }
  const count=async(table:string)=>(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[businessId]))?.n??0;
- if(!blockers.length){try{previewLegacyCatalog(businessId,products,new Date().toISOString());}catch(e){blockers.push(String(e));}}
+ if(!blockers.length){try{
+  const preview=previewLegacyCatalog(businessId,products,new Date().toISOString());
+  for(const p of preview.universal_products){
+   const options: SellingOption[]=preview.selling_options.filter(o=>o.product_id===p.id).map(o=>({id:String(o.id),label:String(o.label),stockUnit:"gram",stockPerOption:Number(o.stock_per_option),priceCentavos:Number(o.price_centavos),quantityScale:Number(o.quantity_scale)}));
+   assertAgriVetOptions(options,p.allow_value_sale===1);
+  }
+ }catch(e){blockers.push(String(e));}}
  return {businessId,products:products.length,stockGrams,sales:await count("sales"),saleItems:await count("sale_items"),activity:await count("audit_logs"),blockers};
 }
-/** Staging/test only until the AgriVet host, recovery route and parity gates are validated.
- * Snapshot must be a verified standalone database copy; caller owns an exclusive connection.
- * No app screen calls this operation. */
+/** Snapshot must be a verified standalone database copy; caller owns an exclusive connection or the shared write queue. */
 async function runCutover(db:CheckoutDatabase,businessId:string,snapshot:()=>Promise<void>,activate:boolean){
  const initial=await inspectAgriVetCutover(db,businessId);if(initial.blockers.length)throw Error(initial.blockers.join("; "));
  await snapshot();

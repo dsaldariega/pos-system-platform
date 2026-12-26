@@ -1,10 +1,9 @@
-import {isPieceTemplate} from "../templates/types";
-import {ENABLE_AGRIVET_UPGRADE} from "../platform/release";
+import {normalizeBackupForUniversal} from "./upgrade-backup";
 import * as FS from "expo-file-system/legacy";
 import {getDb} from "./database";
 import {serializeWrite} from "./write-queue";
 import {validateBackup,type Backup,type Row} from "./backup-format";
-import {snapshotBackup,replaceBusinessRecords,assertRestoreIdentity,assertNoPending,backupEngine} from "./recovery-core";
+import {snapshotBackup,replaceBusinessRecords,assertRestoreIdentity,assertNoPending} from "./recovery-core";
 /** All live writers must share serializeWrite; canonical host is not activated yet. */
 export async function exportBackup():Promise<Backup>{
  const db=await getDb();
@@ -16,15 +15,17 @@ export async function exportBackup():Promise<Backup>{
  });
 }
 export async function restoreBackup(input:unknown,businessId:string|null){
- const b=validateBackup(JSON.parse(JSON.stringify(input)));
- if(businessId!==null&&b.tables.business_profiles[0].id!==businessId)throw Error("Backup belongs to a different business.");
- // Universal AgriVet recovery remains gated until the matching operational host is enabled.
- if(backupEngine(b)==="universal"&&!isPieceTemplate(b.tables.business_profiles[0].template_id)&&!ENABLE_AGRIVET_UPGRADE)throw Error("Unsupported universal template.");
+ const original=validateBackup(JSON.parse(JSON.stringify(input)));
+ if(businessId!==null&&original.tables.business_profiles[0].id!==businessId)throw Error("Backup belongs to a different business.");
  const db=await getDb();
  // Hold the same queue through identity checks, staging and commit. No other
  // writer can reset or replace the business while restored images are staged.
  await serializeWrite(async()=>{
-  await assertNoPending(db);assertRestoreIdentity(b,await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles"),businessId);
+  await assertNoPending(db);
+  const current=await db.getAllAsync<Row>("SELECT id,template_id,currency,operational_engine FROM business_profiles");
+  // A blocked historical installation can restore its original format; fresh and universal targets import into universal storage.
+  const b=businessId!==null&&current[0]?.operational_engine==="legacy"?original:normalizeBackupForUniversal(original);
+  assertRestoreIdentity(b,current,businessId);
   if(!FS.documentDirectory)throw Error("Local storage unavailable.");
   const token=(await db.getFirstAsync<{token:string}>("SELECT lower(hex(randomblob(16))) token"))?.token;
   if(!token||!/^[a-f0-9]{32}$/.test(token))throw Error("Cannot allocate unique restore storage.");

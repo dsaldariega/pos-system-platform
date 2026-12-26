@@ -1,3 +1,5 @@
+import {normalizeBackupForUniversal} from "./upgrade-backup";
+import {activateAgriVetCutover} from "./agrivet-cutover";
 import {createUniversalBusinessRecords} from "./universal-business-setup";
 import {agrivetSetupDraft,pieceSetupDraft} from "../templates/setup-catalog";
 import {demoCatalog} from "../templates/demo-catalog";
@@ -122,4 +124,19 @@ test("AgriVet sample history is canonical and reconciles without legacy writes",
   assert.ok(backup.universal?.universal_products.every(p=>p.stock_unit==="gram"));
   assert.doesNotThrow(()=>validateBackup(backup));
  }finally{a.sqlite.close();}
+});
+
+test("v1.0.0 AgriVet backup normalizes into universal records without rewriting history",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('old','Feeds','agrivet','PHP'); INSERT INTO business_settings VALUES('old',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}'); INSERT INTO products(id,business_id,sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,stock_qty,allow_peso_sale) VALUES(1,'old','F','Feed','Feeds','',40,20,750,12.5,1); INSERT INTO sales(id,business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(1,'old','OLD-1',40,40,50,10); INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES('old',1,1,'Feed','Feeds','KILO',1,40,40)");
+  const old=await snapshotBackup(a.db,async()=>"");const normalized=normalizeBackupForUniversal(old);
+  assert.deepEqual(normalized.tables.sales,old.tables.sales);assert.deepEqual(normalized.tables.sale_items,old.tables.sale_items);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,normalized,null,new Map());await b.db.execAsync("COMMIT");
+  const session=createCanonicalSession(b.db,"old");assert.equal((await session.catalog())[0].stockQuantity,12500);
+  assert.equal((await session.reports()).sales.length,1);
+  let snapshots=0;await activateAgriVetCutover(a.db,"old",async()=>{snapshots++;},"UPGRADE POS");
+  assert.equal(snapshots,1);assert.equal(a.sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"universal");
+  assert.equal((await createCanonicalSession(a.db,"old").catalog())[0].stockQuantity,12500);
+  assert.equal(a.sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
+ }finally{a.sqlite.close();b.sqlite.close();}
 });
