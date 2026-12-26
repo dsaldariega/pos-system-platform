@@ -67,7 +67,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      const service=await isService(db,r.businessId,line.productId);
      if(service){if(!getAvailableCapabilities(profile.template_id).services||line.mode!=="quantity"||product.stock_units!==0)throw Error("Service unavailable.");assertServiceOption(option);}else assertCheckoutCapability(profile.template_id,option,line.mode);
      if(line.mode==="value"&&(!product.allow_value_sale||option.id!=="kilo"))throw Error("Value selling is disabled for this product.");
-     const quote=quoteOperationalOption(option,line.inputUnits,line.mode,profile.template_id==="agrivet"&&option.stockUnit==="gram");
+     const quote=quoteOperationalOption(option,line.inputUnits,line.mode,option.stockUnit==="gram");
      const preparation=await readPreparation(db,r.businessId,line.productId),groups=preparation.modifiers,madeToOrder=preparation.madeToOrder;
      let recipeIngredients:RecipeIngredient[]=[];
      if(madeToOrder){

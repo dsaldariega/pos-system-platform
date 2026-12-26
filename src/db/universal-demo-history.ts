@@ -30,7 +30,7 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
     const option=p.options[random(p.options.length)];
     const mode=p.allowValueSale&&option.id==="kilo"&&random(3)===0?"value":"quantity";
     const input=mode==="value"?(50+random(16)*25)*100:option.stockUnit==="piece"?1+random(5):option.id==="sack"?(1+random(2))*1000:(1+random(20))*250;
-    const quote=quoteOperationalOption(option,input,mode,profiles[0].template_id==="agrivet");
+    const quote=quoteOperationalOption(option,input,mode,option.stockUnit==="gram");
     lines.push({p,row:bySku.get(sku)!,option,mode,quote});
    }
    if(!lines.length)continue;
@@ -41,7 +41,7 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
    for(const [i,l] of lines.entries()){
     const {p,row,option,quote}=l;
     if(row.stock_units<quote.stockUnits){
-     const restock=Math.max(quote.stockUnits-row.stock_units,p.stockUnit==="gram"?100000+random(5)*25000:40+random(5)*10);
+     const restock=Math.max(quote.stockUnits-row.stock_units,p.stockUnit==="piece"?40+random(5)*10:100000+random(5)*25000);
      row.stock_units+=restock;
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,'restock',?,?,?,?)",[businessId,row.id,p.stockUnit,restock,row.stock_units,"Sample delivery",time]);
     }

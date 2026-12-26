@@ -26,7 +26,7 @@ import { createDefaultBusinessConfiguration } from "../business/configuration";
 
 import { AGRIVET_TEMPLATE } from "../templates/registry";
 
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -71,9 +71,9 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
-  if(version===9||version===10||version===11||version===12||version===13||version===14||version===15||version===16||version===17||version===18||version===19||version===20||version===21||version===22||version===23||version===24||version===25||version===26||version===27){
+  if(version===9||version===10||version===11||version===12||version===13||version===14||version===15||version===16||version===17||version===18||version===19||version===20||version===21||version===22||version===23||version===24||version===25||version===26||version===27||version===28){
     await assertIntegrity(db);await snapshot();await db.execAsync("PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;");await db.execAsync("BEGIN IMMEDIATE");
-    try{await widenMeasurementConstraints(db);await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}
+    try{await widenTemplateConstraint(db);await widenMeasurementConstraints(db);await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}
     catch(error){try{await db.execAsync("ROLLBACK");}catch{}throw error;}
     finally{await db.execAsync("PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON;");}
     return;
@@ -133,7 +133,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
         logo_uri TEXT,
         address TEXT,
         contact TEXT,
-        template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail','milk-tea-coffee','restaurant-quick-service')),
+        template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail','milk-tea-coffee','restaurant-quick-service','hardware-construction','grocery-convenience','pharmacy-medical-supplies')),
         currency TEXT NOT NULL CHECK(currency='PHP'),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
@@ -216,14 +216,16 @@ async function migrateCategories(db: MigrationDatabase) {
 /** Exclusive startup only, with foreign keys disabled outside the transaction. Preserve all profile IDs and referenced table names. */
 async function widenTemplateConstraint(db:MigrationDatabase){
  const row=await db.getFirstAsync<{sql:string}>("SELECT sql FROM sqlite_master WHERE type='table' AND name='business_profiles'");
- if(row?.sql.includes("milk-tea-coffee")&&row.sql.includes("restaurant-quick-service"))return;
+ if(row?.sql.includes("hardware-construction")&&row.sql.includes("grocery-convenience")&&row.sql.includes("pharmacy-medical-supplies"))return;
  const before=await rowCounts(db,["business_profiles"]);
  await db.execAsync(`CREATE TABLE business_profiles_next (
  id TEXT PRIMARY KEY NOT NULL,name TEXT NOT NULL CHECK(length(trim(name))>0),logo_uri TEXT,address TEXT,contact TEXT,
- template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail','milk-tea-coffee','restaurant-quick-service')),currency TEXT NOT NULL CHECK(currency='PHP'),
+ template_id TEXT NOT NULL CHECK(template_id IN ('agrivet','general-retail','milk-tea-coffee','restaurant-quick-service','hardware-construction','grocery-convenience','pharmacy-medical-supplies')),currency TEXT NOT NULL CHECK(currency='PHP'),
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,operational_engine TEXT NOT NULL DEFAULT 'legacy' CHECK(operational_engine IN ('legacy','universal')));
- INSERT INTO business_profiles_next SELECT id,name,logo_uri,address,contact,template_id,currency,created_at,operational_engine FROM business_profiles;
- DROP TABLE business_profiles;
+ INSERT INTO business_profiles_next SELECT id,name,logo_uri,address,contact,template_id,currency,created_at,operational_engine FROM business_profiles;`);
+ const fields="id,name,logo_uri,address,contact,template_id,currency,created_at,operational_engine";
+ if(await db.getFirstAsync("SELECT "+fields+" FROM business_profiles EXCEPT SELECT "+fields+" FROM business_profiles_next LIMIT 1")||await db.getFirstAsync("SELECT "+fields+" FROM business_profiles_next EXCEPT SELECT "+fields+" FROM business_profiles LIMIT 1"))throw Error("Profile migration changed records.");
+ await db.execAsync(`DROP TABLE business_profiles;
  ALTER TABLE business_profiles_next RENAME TO business_profiles;
  CREATE TRIGGER immutable_business_identity BEFORE UPDATE OF id,template_id,currency ON business_profiles
  WHEN NEW.id<>OLD.id OR NEW.template_id<>OLD.template_id OR NEW.currency<>OLD.currency BEGIN SELECT RAISE(ABORT,'Business identity, template and currency are immutable'); END;

@@ -1,3 +1,4 @@
+import {demoSpecialtyRetail,isSpecialtyRetail} from "@/templates/demo-specialty-retail";
 import {UniPOSBrand} from "@/components/unipos-brand";
 import {isAvailableTemplate,isPieceTemplate,type AvailableTemplateId} from "@/templates/types";
 import {getOperationalTemplate} from "@/templates/registry";
@@ -70,7 +71,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const demoName="DEMO — "+(template==="general-retail"?"General":template==="agrivet"?"AgriVet":templateName);
   async function submitDemo(){
     if(!confirmed)throw Error("Confirm the template first.");
-    const products=isPieceTemplate(template)?(template==="general-retail"?demoRetailCatalog():demoMenuCatalog(template)).map(pieceSetupDraft):demoCatalog().map(agrivetSetupDraft);
+    const products=isSpecialtyRetail(template)?demoSpecialtyRetail(template):template==="agrivet"?demoCatalog().map(agrivetSetupDraft):(template==="general-retail"?demoRetailCatalog():demoMenuCatalog(template)).map(pieceSetupDraft);
     await createUniversalBusiness({profile:{id:"demo-"+Date.now(),name:demoName,logoUri:null,address:null,contact:null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},products);
     onComplete();
   }
@@ -132,7 +133,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>:null}
       {step===4?<View style={{gap:16}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?demoName:name.trim()}</Text><Text style={{color:C.muted}}>{templateName} · {accent[0].toUpperCase()+accent.slice(1)}</Text><Text style={{color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity.":isPieceTemplate(template)&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo?<View style={panel}>
             {heading("Product catalog (optional)")}
-            <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.</Text>
+            <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.{template==="hardware-construction"?" Hardware CSV imports piece products; add measured stock in Inventory after setup.":""}</Text>
             <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(isPieceTemplate(template)?()=>shareRetailTemplate(getOperationalTemplate(template).capabilities.batchExpiry):shareCatalogTemplate)}/>
             <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{if(isPieceTemplate(template)){setRetailCatalog(null);const next=await pickRetailCatalog();if(next)setRetailCatalog(next);}else{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);}})}/>
             {retailCatalog?<View style={{gap:6}}><Text style={{color:C.success}}>{retailCatalog.name} · {retailCatalog.products.length} products validated</Text><Button label="Remove CSV" secondary disabled={busy} onPress={()=>setRetailCatalog(null)}/></View>:null}

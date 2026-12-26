@@ -1,3 +1,4 @@
+import {demoSpecialtyRetail} from "../templates/demo-specialty-retail";
 import {findBarcodeProduct} from "../features/pos/barcode-lookup";
 import {refundAmount} from "./sale-refunds";
 import {recipeConfiguration} from "../domain/preparation";
@@ -552,4 +553,22 @@ test("warranty replacement consumes one available serial and survives recovery",
  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.replaceWarranty(claim)).replayed,true);assert.equal((await restored.warrantyClaims()).length,1);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("new retail presets create distinct valid catalogs, sell measured and piece products, and restore",async()=>{
+ for(const templateId of ["hardware-construction","grocery-convenience","pharmacy-medical-supplies"] as const){
+ const a=await fixture(),b=await fixture();try{
+ const products=demoSpecialtyRetail(templateId);assert.equal(products.length,80);assert.equal(new Set(products.map(p=>p.sku)).size,80);
+ await a.db.execAsync("BEGIN IMMEDIATE");await createUniversalBusinessRecords(a.db,{profile:{id:"b",name:"Store",logoUri:null,address:null,contact:null,templateId,currency:"PHP"},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},products);await a.db.execAsync("COMMIT");
+ const session=createCanonicalSession(a.db,"b"),items=await session.catalog();assert.equal(items.length,80);
+ for(const unit of templateId==="hardware-construction"?["piece","gram","millimeter","milliliter"]:["piece"]){
+ const product=items.find(p=>p.stockUnit===unit)!;assert.ok(product);
+ const option=product.options[0],input=option.quantityScale,cart=appendCanonicalLine([],product,option.id,input);
+ const receipt=await session.checkout({requestId:"sale-"+unit,tenderCentavos:option.priceCentavos,lines:checkoutLines(cart)});assert.equal(receipt.totalCentavos,option.priceCentavos);
+ }
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.tables.business_profiles[0].template_id,templateId);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ assert.equal((await createCanonicalSession(b.db,"b").catalog()).length,80);
+ }finally{a.sqlite.close();b.sqlite.close();}
+ }
 });
