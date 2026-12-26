@@ -32,7 +32,7 @@ test("operational capabilities are distinct from planned capabilities",()=>{
  assert.equal(retail.engine,"universal");
  assert.deepEqual(getCapabilityProfile("milk-tea-coffee").available.sellingModes,["PIECE","LITER"]);
  assert.equal(getOperationalTemplate("milk-tea-coffee").engine,"universal");
- assert.equal(getOperationalTemplate("milk-tea-coffee").capabilities.recipeInventory,false);
+ assert.equal(getOperationalTemplate("milk-tea-coffee").capabilities.recipeInventory,true);
  assert.throws(()=>assertTemplateEngine("general-retail","legacy"));
  assert.doesNotThrow(()=>assertTemplateEngine("agrivet","legacy")); // v1.0.0 migration compatibility
  assert.doesNotThrow(()=>assertTemplateEngine("agrivet","universal"));
@@ -42,7 +42,7 @@ test("operational capabilities are distinct from planned capabilities",()=>{
 
 test("General Template is the first available choice; food service starts with item selling",()=>{assert.equal(TEMPLATE_REGISTRY[0].id,"general-retail");assert.equal(TEMPLATE_REGISTRY[0].name,"General Template");assert.equal(TEMPLATE_REGISTRY[1].id,"agrivet");assert.equal(TEMPLATE_REGISTRY[2].id,"milk-tea-coffee");const rows=demoRetailCatalog();assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));});
 
-test("menu templates have distinct valid catalogs and no false modifier or recipe capability",()=>{for(const id of ["milk-tea-coffee","restaurant-quick-service"] as const){const rows=demoMenuCatalog(id);assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));assert.equal(getOperationalTemplate(id).capabilities.modifiers,false);assert.doesNotThrow(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[])));assert.throws(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[{id:"pack",label:"Pack",pieces:2,priceCentavos:15000}])));}});
+test("menu templates have distinct valid catalogs and no false modifier or recipe capability",()=>{for(const id of ["milk-tea-coffee","restaurant-quick-service"] as const){const rows=demoMenuCatalog(id);assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));assert.equal(getOperationalTemplate(id).capabilities.modifiers,true);assert.doesNotThrow(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[])));assert.throws(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[{id:"pack",label:"Pack",pieces:2,priceCentavos:15000}])));}});
 
 test("catalog policy permits only implemented capabilities",()=>{
  const draft={stockUnit:"piece" as const,options:buildRetailOptions(1500,[]),allowValueSale:false,batchNumber:"B1",expiryDate:"2027-01-25"};

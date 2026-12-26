@@ -1,3 +1,4 @@
+import {quotePreparedModifiers} from "../domain/preparation";
 import {measuredOption} from "../domain/selling";
 import {sellableStock} from "./operational-catalog";
 import {buildVariantCombinations} from "../templates/variant-drafts";
@@ -286,4 +287,21 @@ test("production consumes ingredients atomically, adds finished stock and restor
   await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
   assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM production_runs").get()?.n,0);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("prepared modifiers require selection, preserve surcharge history and replay safely",async()=>{
+ const a=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Cafe','milk-tea-coffee','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"TEA",name:"Tea",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:5,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:8000,quantityScale:1}]});
+  await s.inventory.saveModifiers("b",id,[{id:"sugar",label:"Sugar",min:1,max:1,choices:[{id:"none",label:"No sugar",priceCentavos:0}]},{id:"extra",label:"Extra",min:0,max:1,choices:[{id:"pearls",label:"Pearls",priceCentavos:1500}]}]);
+  const [p]=await s.catalog(),selections=[{groupId:"sugar",choiceIds:["none"]},{groupId:"extra",choiceIds:["pearls"]}],mod=quotePreparedModifiers(p.modifiers??[],selections,id,2);
+  const base={productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:8000,mode:"quantity" as const};
+  await assert.rejects(s.checkout({requestId:"missing",tenderCentavos:20000,lines:[base]}),/Choose/);
+  const order={requestId:"custom",tenderCentavos:20000,lines:[{...base,modifierSelections:selections,expectedModifierConfiguration:mod.configuration,expectedModifierExtraCentavos:mod.extraCentavos}]};
+  const receipt=await s.checkout(order);assert.equal(receipt.totalCentavos,19000);assert.equal((await s.checkout(order)).replayed,true);
+  assert.equal((await s.catalog())[0].stockQuantity,3);
+  const detail=await s.saleDetails("universal",receipt.id);assert.match(detail[0].optionLabel,/Pearls/);
+  assert.equal(detail[0].priceCentavos,9500);
+  assert.equal((await snapshotBackup(a.db,async()=>"")).schemaVersion,18);
+ }finally{a.sqlite.close();}
 });

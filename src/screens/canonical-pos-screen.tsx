@@ -1,3 +1,4 @@
+import {quotePreparedModifiers} from "../domain/preparation";
 import {RecipeProductionDialog} from "../features/inventory/recipe-production-dialog";
 import {BatchStockDialog} from "../features/inventory/batch-stock-dialog";
 import {VariantFamilyDialog} from "../features/inventory/variant-family-dialog";
@@ -108,7 +109,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const frozen=initializing||busy||!!pending.current||blocked;
  // Pending requests are authoritative; derive display totals only when their original quote can be verified.
  let pendingTotal:number|null=null;
- if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=items.find(p=>p.id===l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");return quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;}));}catch{pendingTotal=null;}}
+ if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=items.find(p=>p.id===l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");const base=quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;const mod=quotePreparedModifiers(p.modifiers??[],l.modifierSelections??[],p.id,l.inputUnits);if((p.modifiers?.length||l.expectedModifierConfiguration!==undefined)&&(mod.configuration!==l.expectedModifierConfiguration||mod.extraCentavos!==l.expectedModifierExtraCentavos))throw Error("Unavailable pending modifier quote");return sumCentavos([base,mod.extraCentavos]);}));}catch{pendingTotal=null;}}
  async function cancelPending(){if(lock.current||!pending.current)return;lock.current=true;setBusy(true);try{await session.resolve(pending.current.id,true);pending.current=null;cartRef.current=[];setCart([]);setTender("");removal.discard();setError("");setMessage("Unconfirmed checkout cancelled.");}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
  function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||variantOpen||!!batchOpen||!!recipeOpen||(t!=="POS"&&cart.length>0);}
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}

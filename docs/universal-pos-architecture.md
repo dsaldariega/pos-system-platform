@@ -157,3 +157,7 @@ Schema 18 adds persistent preparation definitions and immutable production run r
 ## v1.1.0 Phase 5F.2 — Recipe and production UI
 
 The shared Inventory screen provides a Recipe action on piece-based food items. The dialog edits ingredient quantities per finished item, saves definitions, previews scaled ingredient requirements and requires explicit review before production. Existing ingredient SKUs supply physical inventory; eligible balances exclude expired lots. A tracked finished product requires an output batch reference. Successful production cannot be retried from a failed catalog refresh. The UI supports prepared finished goods, not per-order ingredient consumption; gram-based ingredient setup, ingredient-only SKU roles, recipe revision audit, modifier cashier UI and recipe costing remain future work. Automated and physical validation not performed.
+
+## v1.1.0 Phase 5G.1 — Prepared-stock modifier checkout
+
+Food profiles support required/optional modifier groups, free choices and per-item surcharges. Cashier selection is part of the cart, durable pending request and replay identity. Checkout revalidates the configuration and surcharge, writes historical choice labels and effective per-item price, and deducts finished stock once. Modifier-linked ingredient deductions are explicitly rejected for now. Modifier configuration UI follows separately. No schema change; existing schema 18 carries configuration and historical universal sale lines. Regression definitions added, not executed.

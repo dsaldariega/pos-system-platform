@@ -50,3 +50,11 @@ export function quoteModifiers(groups:readonly ModifierGroup[],selections:readon
  if(selected.size)throw Error("Unknown modifier group.");
  return {extraCentavos:sumCentavos(choices.map(c=>c.priceCentavos)),choices,ingredients:[...ingredients].map(([productId,quantity])=>({productId,quantity}))};
 }
+
+/** Prepared-stock customization: price and labels only until ingredient-linked checkout is supported. */
+export function quotePreparedModifiers(groups:readonly ModifierGroup[],selections:readonly ModifierSelection[],productId:number,quantity:number){
+ const normalized=validateModifierGroups(groups,productId);
+ if(normalized.some(g=>g.choices.some(c=>(c.ingredients?.length??0)>0)))throw Error("Ingredient-linked modifiers are not supported yet.");
+ const result=quoteModifiers(normalized,selections,productId,quantity);
+ return {...result,configuration:JSON.stringify(normalized),label:result.choices.map(c=>c.label+(c.priceCentavos?" (+PHP "+(c.priceCentavos/quantity/100).toFixed(2)+")":"")).join(", ")};
+}

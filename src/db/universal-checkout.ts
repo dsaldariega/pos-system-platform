@@ -1,3 +1,6 @@
+import {quotePreparedModifiers,type ModifierSelection} from "../domain/preparation";
+import {readPreparation} from "./preparation";
+import {getAvailableCapabilities} from "../templates/capabilities";
 import {allocateTrackedSale} from "./batch-inventory";
 import {localDateKey} from "../features/pos/report-period";
 import {assertCheckoutCapability} from "../templates/catalog-capabilities";
@@ -14,7 +17,7 @@ export interface CheckoutDatabase extends MigrationDatabase {
  getFirstAsync<T>(sql:string):Promise<T|null>;
  getFirstAsync<T>(sql:string,params:SqlValue[]):Promise<T|null>;
 }
-export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;mode:"quantity"|"value"};
+export type CheckoutLine={productId:number;optionId:string;inputUnits:number;expectedPriceCentavos:number;expectedStockPerOption?:number;expectedQuantityScale?:number;modifierSelections?:readonly ModifierSelection[];expectedModifierConfiguration?:string;expectedModifierExtraCentavos?:number;mode:"quantity"|"value"};
 export type CheckoutRequest={businessId:string;requestId:string;tenderCentavos:number;lines:readonly CheckoutLine[]};
 type SaleRow={id:number;invoice_no:string;total_centavos:number;tender_centavos:number;change_centavos:number;request_payload:string|null};
 type ProductRow={name:string;category:string;stock_unit:StockUnit;stock_units:number;archived:number;allow_value_sale:number};
@@ -27,7 +30,7 @@ const receipt=(s:SaleRow,replayed:boolean):CheckoutReceipt=>({id:s.id,invoice:s.
 export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQueue(),requireActive=false){
  return (request:CheckoutRequest)=>{
   // Snapshot before queueing; callers cannot mutate a pending request.
-  const r={...request,lines:request.lines.map(l=>({...l}))};
+  const r={...request,lines:request.lines.map(l=>({...l,...(l.modifierSelections!==undefined?{modifierSelections:l.modifierSelections.map(s=>({groupId:s.groupId,choiceIds:[...s.choiceIds]}))}:{})}))};
   return enqueue(async()=>{
    if(!r.businessId.trim()||!r.requestId.trim()||!r.lines.length||r.lines.length>1000)throw Error("Invalid checkout request.");
    if(!Number.isSafeInteger(r.tenderCentavos)||r.tenderCentavos<=0)throw Error("Invalid tender.");
@@ -37,11 +40,11 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const profile=await db.getFirstAsync<{id:string;template_id:string}>("SELECT id,template_id FROM business_profiles WHERE id=?",[r.businessId]);
     if(!profile)throw Error("Business not found.");
     if(requireActive&&!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND operational_engine='universal'",[r.businessId])))throw Error("Universal checkout is not active.");
-    const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode,...(l.expectedStockPerOption===undefined&&l.expectedQuantityScale===undefined?[]:[l.expectedStockPerOption,l.expectedQuantityScale])])]);
+    const payload=JSON.stringify([r.tenderCentavos,r.lines.map(l=>[l.productId,l.optionId,l.inputUnits,l.expectedPriceCentavos,l.mode,...(l.expectedStockPerOption===undefined&&l.expectedQuantityScale===undefined?[]:[l.expectedStockPerOption,l.expectedQuantityScale]),...(l.expectedModifierConfiguration===undefined&&l.modifierSelections===undefined&&l.expectedModifierExtraCentavos===undefined?[]:[{modifiers:l.modifierSelections,configuration:l.expectedModifierConfiguration,extra:l.expectedModifierExtraCentavos}])])]);
     const existing=await db.getFirstAsync<SaleRow>("SELECT id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload FROM universal_sales WHERE business_id=? AND request_id=?",[r.businessId,r.requestId]);
     // Existing request IDs are lookup-only. Never deduct stock twice. Caller must retain IDs across retries.
     if(existing){if(existing.request_payload!==payload)throw Error("Request ID already used with a different or unverifiable order.");await db.execAsync("COMMIT");return receipt(existing,true);}
-    const pending:{line:CheckoutLine;product:ProductRow;option:SellingOption;stockUnits:number;lineTotalCentavos:number;balanceAfter:number}[]=[];
+    const pending:{line:CheckoutLine;product:ProductRow;option:SellingOption;stockUnits:number;lineTotalCentavos:number;balanceAfter:number;modifierLabel:string;effectivePrice:number}[]=[];
     const balances=new Map<number,number>();
     for(const line of r.lines){
      const product=await db.getFirstAsync<ProductRow>("SELECT name,category,stock_unit,stock_units,archived,allow_value_sale FROM universal_products WHERE business_id=? AND id=?",[r.businessId,line.productId]);
@@ -52,9 +55,16 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      assertCheckoutCapability(profile.template_id,option,line.mode);
      if(line.mode==="value"&&(!product.allow_value_sale||option.id!=="kilo"))throw Error("Value selling is disabled for this product.");
      const quote=quoteOperationalOption(option,line.inputUnits,line.mode,profile.template_id==="agrivet"&&option.stockUnit==="gram");
+     const groups=(await readPreparation(db,r.businessId,line.productId)).modifiers;
+     if(groups.length&&(!getAvailableCapabilities(profile.template_id).modifiers||line.mode!=="quantity"||option.stockUnit!=="piece"||option.stockPerOption!==1))throw Error("Modifiers unavailable for this option.");
+     const mod=quotePreparedModifiers(groups,line.modifierSelections??[],line.productId,line.inputUnits);
+     const hasModifiers=groups.length>0||line.expectedModifierConfiguration!==undefined||line.modifierSelections!==undefined||line.expectedModifierExtraCentavos!==undefined;
+     if(hasModifiers&&(line.expectedModifierConfiguration!==mod.configuration||line.expectedModifierExtraCentavos!==mod.extraCentavos))throw Error("Modifier configuration or price changed. Rebuild the order.");
+     const effectivePrice=sumCentavos([option.priceCentavos,mod.extraCentavos/line.inputUnits]);
+     quote.lineTotalCentavos=sumCentavos([quote.lineTotalCentavos,mod.extraCentavos]);
      const balanceAfter=applyStockMovement(balances.get(line.productId)??product.stock_units,{businessId:r.businessId,productId:line.productId,unit:product.stock_unit,kind:"sale",delta:-quote.stockUnits,reference:r.requestId});
      balances.set(line.productId,balanceAfter);
-     pending.push({line,product,option,stockUnits:quote.stockUnits,lineTotalCentavos:quote.lineTotalCentavos,balanceAfter});
+     pending.push({line,product,option,stockUnits:quote.stockUnits,lineTotalCentavos:quote.lineTotalCentavos,balanceAfter,modifierLabel:mod.label,effectivePrice});
     }
     const total=sumCentavos(pending.map(l=>l.lineTotalCentavos)),change=changeCentavos(total,r.tenderCentavos);
     const next=await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_sales WHERE business_id=?",[r.businessId]);
@@ -63,7 +73,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     await db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload) VALUES(?,?,?,?,?,?,?,?)",[r.businessId,id,r.requestId,invoice,total,r.tenderCentavos,change,payload]);
     const saleDay=localDateKey(new Date());
     for(const [i,p] of pending.entries()){
-     await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,p.option.label,p.product.stock_unit,p.stockUnits,p.option.priceCentavos,p.lineTotalCentavos,p.product.category]);
+     await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,p.option.label+(p.modifierLabel?" · "+p.modifierLabel:""),p.product.stock_unit,p.stockUnits,p.effectivePrice,p.lineTotalCentavos,p.product.category]);
      await allocateTrackedSale(db,r.businessId,p.line.productId,p.stockUnits,p.balanceAfter+p.stockUnits,invoice,id,i+1,saleDay);
      await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[p.balanceAfter,r.businessId,p.line.productId]);
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[r.businessId,p.line.productId,p.product.stock_unit,"sale",-p.stockUnits,p.balanceAfter,invoice]);
