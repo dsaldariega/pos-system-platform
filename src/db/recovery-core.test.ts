@@ -1,3 +1,4 @@
+import {parseRetailCatalog,parseRetailUpdate} from "../templates/retail-csv";
 import {salesPercentage} from "../features/pos/dashboard-metrics";
 import {readSalesMetrics} from "./history-query";
 import {normalizeBackupForUniversal} from "./upgrade-backup";
@@ -161,5 +162,32 @@ test("header metrics reconcile with dashboard and local calendar boundaries",asy
   const rows=[{date:new Date(2026,11,26,0,0),amount:12500},{date:new Date(2026,11,25,23,59),amount:10000},{date:new Date(2026,10,30,12,0),amount:8000},{date:new Date(2026,9,31,12,0),amount:5000}];
   for(const [i,r] of rows.entries())await a.db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at) VALUES(?,?,?,?,?,?,0,?)",[id,i+1,"req-"+i,"INV-"+i,r.amount,r.amount,r.date.toISOString().slice(0,19).replace("T"," ")]);
   assert.deepEqual(await readSalesMetrics(a.db,id,now),{todayCentavos:12500,yesterdayCentavos:10000,monthCentavos:22500,previousMonthCentavos:8000,todayCount:1});
+ }finally{a.sqlite.close();}
+});
+
+test("piece CSV metadata is optional, validated and explicitly clearable",()=>{
+ const header="sku,name,category,subcategory,unit_price,stock_pieces,low_stock_pieces";
+ assert.equal(parseRetailUpdate(header+"\nA,Water,Drinks,,15,10,2")[0].expiryDate,undefined);
+ const full=header+",batch_number,expiry_date";
+ const p=parseRetailCatalog(full+"\nA,Water,Drinks,,15,10,2,B1,2027-01-25")[0];
+ assert.equal(p.batchNumber,"B1");assert.equal(p.expiryDate,"2027-01-25");
+ assert.equal(parseRetailUpdate(full+"\nA,Water,Drinks,,15,10,2,,")[0].expiryDate,null);
+ assert.throws(()=>parseRetailCatalog(full+"\nA,Water,Drinks,,15,10,2,B1,2027-02-30"),/Expiry/);
+});
+test("General Retail batch metadata survives inventory CSV and backup",async()=>{
+ const a=await fixture();try{
+  const id="metadata";
+  await a.db.execAsync("BEGIN IMMEDIATE");
+  await createUniversalBusinessRecords(a.db,{profile:{id,name:"Retail",templateId:"general-retail",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}});
+  await a.db.execAsync("COMMIT");
+  const session=createCanonicalSession(a.db,id);
+  const row={sku:"A",name:"Water",category:"Drinks",subcategory:"",unitPriceCentavos:1500,stockPieces:10,lowStockPieces:2,imageUri:null,batchNumber:"B1",expiryDate:"2027-01-25"};
+  await session.inventory.importRetail(id,[row],"add");
+  const {batchNumber,expiryDate,...oldCsv}=row;
+  await session.inventory.importRetail(id,[{...oldCsv,stockPieces:12}],"update");
+  const [p]=await session.catalog();assert.equal(p.batchNumber,batchNumber);assert.equal(p.expiryDate,expiryDate);assert.equal(p.stockQuantity,12);
+  assert.equal((await snapshotBackup(a.db,async()=>"")).universal?.universal_products[0].expiry_date,expiryDate);
+  await session.inventory.importRetail(id,[{...row,batchNumber:null,expiryDate:null}],"update");
+  assert.equal((await session.catalog())[0].expiryDate,null);
  }finally{a.sqlite.close();}
 });

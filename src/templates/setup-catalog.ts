@@ -10,5 +10,5 @@ export function agrivetSetupDraft(p:NewProduct):CatalogDraft{
 }
 export function pieceSetupDraft(p:RetailProductInput):CatalogDraft{
  validateRetailProduct(p);
- return {sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.imageUri,stockUnit:"piece",openingStock:p.stockPieces,lowStock:p.lowStockPieces,allowValueSale:false,options:buildRetailOptions(p.unitPriceCentavos,[])};
+ return {sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.imageUri,batchNumber:p.batchNumber,expiryDate:p.expiryDate,stockUnit:"piece",openingStock:p.stockPieces,lowStock:p.lowStockPieces,allowValueSale:false,options:buildRetailOptions(p.unitPriceCentavos,[])};
 }

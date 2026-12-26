@@ -1,3 +1,4 @@
+import {getAvailableCapabilities} from "../templates/capabilities";
 import {catalogSnapshot,recordCatalogChange} from "./catalog-activity";
 import {validDateKey} from "../features/pos/report-period";
 import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
@@ -85,7 +86,9 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const seen=new Set<string>();
    for(const p of rows){validateRetailProduct(p);buildRetailOptions(p.unitPriceCentavos,[]);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
    return transaction(businessId,async()=>{
-    if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id IN ('general-retail','milk-tea-coffee','restaurant-quick-service')",[businessId])))throw Error("Retail import requires a Retail business.");
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(!profile||!getAvailableCapabilities(profile.template_id).stockUnits.includes("piece"))throw Error("Piece import requires piece inventory.");
+    for(const p of rows)assertCatalogCapabilities(profile.template_id,{stockUnit:"piece",options:buildRetailOptions(p.unitPriceCentavos,[]),allowValueSale:false,batchNumber:p.batchNumber,expiryDate:p.expiryDate});
     let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     for(const p of rows){
      const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
@@ -94,7 +97,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
      const cat=await category(businessId,p.category);
      if(old){
       const before=await catalogSnapshot(db,businessId,old.id);
-      await db.runAsync("UPDATE universal_products SET name=?,category=?,subcategory=?,low_stock_units=? WHERE business_id=? AND id=?",[p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces,businessId,old.id]);
+      await db.runAsync("UPDATE universal_products SET name=?,category=?,subcategory=?,low_stock_units=?,batch_number=CASE WHEN ?=1 THEN ? ELSE batch_number END,expiry_date=CASE WHEN ?=1 THEN ? ELSE expiry_date END WHERE business_id=? AND id=?",[p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces,p.batchNumber===undefined?0:1,p.batchNumber?.trim()||null,p.expiryDate===undefined?0:1,p.expiryDate??null,businessId,old.id]);
       if(!(await db.getFirstAsync("SELECT id FROM selling_options WHERE business_id=? AND product_id=? AND id='piece' AND stock_per_option=1 AND stock_unit='piece' AND quantity_scale=1",[businessId,old.id])))throw Error("Missing piece option: "+p.sku);
       await db.runAsync("UPDATE selling_options SET price_centavos=? WHERE business_id=? AND product_id=? AND id='piece'",[p.unitPriceCentavos,businessId,old.id]);
       const delta=p.stockPieces-old.stock_units;if(delta)await movement(businessId,old,"adjustment",delta,"CSV stock count");
@@ -102,7 +105,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
      }else{
       if(!Number.isSafeInteger(next)||next<=0)throw Error("Product ID exhausted.");
       const id=next++;
-      await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,stock_unit,stock_units,low_stock_units) VALUES(?,?,?,?,?,?,'piece',0,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces]);
+      await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,stock_unit,stock_units,low_stock_units,batch_number,expiry_date) VALUES(?,?,?,?,?,?,'piece',0,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.lowStockPieces,p.batchNumber?.trim()||null,p.expiryDate??null]);
       await options(businessId,id,buildRetailOptions(p.unitPriceCentavos,[]));
       if(p.stockPieces)await movement(businessId,{id,stock_unit:"piece",stock_units:0,archived:0},"opening",p.stockPieces,"CSV opening stock");
       await recordCatalogChange(db,businessId,id,null,"CSV add");

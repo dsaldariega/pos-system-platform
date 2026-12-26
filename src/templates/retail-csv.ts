@@ -1,6 +1,7 @@
 import {parseCsv} from "../utils/csv";
-import {parseRetailPrice,validateRetailProduct,RETAIL_CSV_HEADERS,type RetailProductInput} from "./retail-product";
+import {parseRetailPrice,validateRetailProduct,RETAIL_CSV_HEADERS,RETAIL_CSV_METADATA_HEADERS,type RetailProductInput} from "./retail-product";
 export const RETAIL_CSV_TEMPLATE=RETAIL_CSV_HEADERS.join(",")+"\r\n";
+export const RETAIL_CSV_METADATA_TEMPLATE=RETAIL_CSV_METADATA_HEADERS.join(",")+"\r\n";
 export function parseRetailCatalog(text:string):RetailProductInput[]{
  if(text.length>5_000_000)throw Error("CSV exceeds size limit.");
  const [header,...rows]=parseCsv(text);
@@ -14,7 +15,7 @@ export function parseRetailCatalog(text:string):RetailProductInput[]{
   try{
    if(row.length!==header.length)throw Error("Column count mismatch.");
    const get=(key:string)=>row[keys.indexOf(key)]?.trim()??"";
-   const p:RetailProductInput={sku:get("sku"),name:get("name"),category:get("category"),subcategory:get("subcategory"),unitPriceCentavos:parseRetailPrice(get("unit_price")),stockPieces:integer(get("stock_pieces"),0),lowStockPieces:integer(get("low_stock_pieces"),5),imageUri:null};
+   const p:RetailProductInput={sku:get("sku"),name:get("name"),category:get("category"),subcategory:get("subcategory"),unitPriceCentavos:parseRetailPrice(get("unit_price")),stockPieces:integer(get("stock_pieces"),0),lowStockPieces:integer(get("low_stock_pieces"),5),imageUri:null,...(keys.includes("batch_number")?{batchNumber:get("batch_number")||null}:{}),...(keys.includes("expiry_date")?{expiryDate:get("expiry_date")||null}:{})};
    validateRetailProduct(p);if(p.unitPriceCentavos<=0)throw Error("Price must be positive.");
    const sku=p.sku.toLowerCase(),name=p.name.toLowerCase();
    if(skus.has(sku)||names.has(name))throw Error("Duplicate SKU or name.");

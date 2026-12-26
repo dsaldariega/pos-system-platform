@@ -114,3 +114,8 @@ Universal operational screens include the daily comparison and stock alert indic
 ## v1.1.0 Phase 5A — Reusable catalog capability policy (development)
 
 Setup, inventory, checkout, and backup validation use shared implemented capability policies. General Retail now supports optional SKU-level batch and expiry metadata like AgriVet, with a 30-calendar-day warning and combined inventory alerts. Existing rounding and schema remain unchanged. This is one batch/expiry reference per SKU, not multi-lot inventory, FEFO allocation or prescription dispensing. Warnings are informational, not checkout restrictions. Piece CSV metadata and other reusable capabilities remain follow-up work. Regression definitions added; tests not executed.
+
+
+## v1.1.0 Phase 5B.1 — Piece CSV metadata
+
+Piece-based catalog CSV accepts optional batch and expiry columns, with template capability validation before any mutation. Missing columns preserve existing values on update; present empty values clear them. Setup and inventory offer metadata-aware templates and exports where enabled. Existing CSV headers, prices, packs, images and integer stock behavior are preserved. Regression definitions added, not executed. No database schema change.
