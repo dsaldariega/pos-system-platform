@@ -1,3 +1,4 @@
+import {stockScale,stockLabel} from "../../domain/selling";
 import {DialogBackdrop} from "@/components/ui";
 import React,{useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
@@ -9,7 +10,7 @@ type Kind="restock"|"adjustment"|"damage";
 export function StockAdjustmentDialog({product,onSave,onClose}:{product:OperationalProduct;onSave:(kind:Kind,delta:number,reference:string)=>Promise<void>;onClose:()=>void}){
  const {colors:C}=useTheme();
  const [kind,setKind]=useState<Kind>("restock"),[quantity,setQuantity]=useState(""),[reference,setReference]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const lock=useRef(false),scale=product.stockUnit==="gram"?1000:1,unit=scale===1000?"kg":"pcs";
+ const lock=useRef(false),scale=stockScale(product.stockUnit),unit=stockLabel(product.stockUnit);
  async function save(){if(lock.current)return;lock.current=true;setBusy(true);setError("");try{const qty=parseScaledInput(quantity,scale);if(!reference.trim())throw Error("Enter a reason or reference.");await onSave(kind,kind==="restock"?qty:-qty,reference.trim());onClose();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
  return <Modal visible transparent animationType="fade" onRequestClose={()=>{if(!lock.current)onClose();}}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={()=>{if(!lock.current)onClose();}}/><View style={{width:"100%",maxWidth:480,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:8}}>
  <Text style={{color:C.text,fontWeight:"900",fontSize:18}}>Adjust stock</Text><Text style={{color:C.muted}}>{product.name} · {product.stockQuantity/scale} {unit} available</Text>

@@ -1,3 +1,4 @@
+import {formatStock} from "../domain/selling";
 import {localDateKey as day,reportDate as localDay} from "../features/pos/report-period";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {readEngine} from "./engine-selection";
@@ -29,7 +30,7 @@ export async function readCanonicalReports(db:CheckoutDatabase,businessId:string
  const categorySales=[...grouped].map(([category,amounts])=>({category,total:sumCentavos(amounts)})).sort((a,b)=>b.total-a.total);
  const movements=await db.getAllAsync<ReportMovement>("SELECT m.id,p.name,m.stock_unit,m.kind,m.delta,m.balance_after,m.reference,m.created_at FROM stock_movements m JOIN universal_products p ON p.business_id=m.business_id AND p.id=m.product_id WHERE m.business_id=? ORDER BY m.id DESC",[businessId]);
  const legacyActivity=await db.getAllAsync<{id:number;timestamp:string;action_type:string;product_name:string;reference_no:string|null;old_value:string|null;new_value:string|null;delta_display:string|null;details:string}>("SELECT id,timestamp,action_type,product_name,reference_no,old_value,new_value,delta_display,details FROM audit_logs WHERE business_id=?",[businessId]);
- const display=(n:number,unit:StockUnit)=>(unit==="gram"?n/1000+" kg":n+" pcs");
+ const display=(n:number,unit:StockUnit)=>formatStock(n,unit);
  const activity:ReportActivity[]=[...legacyActivity.map(m=>({key:"legacy:"+m.id,created_at:m.timestamp??"",name:m.product_name,kind:m.action_type,change:m.delta_display??"",balance:m.new_value??"",reference:m.reference_no??"",details:[m.old_value?"Before: "+m.old_value:"",m.details].filter(Boolean).join(" · "),source:"legacy" as const})),...movements.map(m=>({key:"universal:"+m.id,created_at:m.created_at,name:m.name,kind:m.kind,change:(m.delta>0?"+":"")+display(m.delta,m.stock_unit),balance:display(m.balance_after,m.stock_unit),reference:m.reference,details:"",source:"universal" as const}))];
  const events=await db.getAllAsync<ReportActivity>("SELECT 'catalog:'||id key,created_at,product_name name,kind,details change,new_value balance,reference,CASE WHEN old_value<>'' THEN 'Before: '||old_value||' · '||details ELSE details END details,'universal' source FROM catalog_activity WHERE business_id=?",[businessId]);
  activity.push(...events);
@@ -48,5 +49,5 @@ export async function readSaleDetails(db:CheckoutDatabase,businessId:string,sour
  }
  if(source!=="universal")throw Error("Unknown sale source.");
  const rows=await db.getAllAsync<{line_no:number;product_name:string;category_snapshot:string|null;option_label:string;stock_unit:StockUnit;stock_units:number;price_centavos:number;line_total_centavos:number}>("SELECT line_no,product_name,category_snapshot,option_label,stock_unit,stock_units,price_centavos,line_total_centavos FROM universal_sale_items WHERE business_id=? AND sale_id=? ORDER BY line_no",[businessId,id]);
- return rows.map(v=>({lineNo:v.line_no,productName:v.product_name,category:v.category_snapshot,optionLabel:v.option_label,stockLabel:v.stock_unit==="gram"?v.stock_units/1000+" kg":v.stock_units+" pcs",priceCentavos:v.price_centavos,totalCentavos:v.line_total_centavos}));
+ return rows.map(v=>({lineNo:v.line_no,productName:v.product_name,category:v.category_snapshot,optionLabel:v.option_label,stockLabel:formatStock(v.stock_units,v.stock_unit),priceCentavos:v.price_centavos,totalCentavos:v.line_total_centavos}));
 }

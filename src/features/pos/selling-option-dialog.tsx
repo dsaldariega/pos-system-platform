@@ -1,3 +1,4 @@
+import {formatStock} from "../../domain/selling";
 import {DialogBackdrop} from "@/components/ui";
 import React,{useState,useRef} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
@@ -21,7 +22,7 @@ export function SellingOptionDialog({product,cart,onAdd,onClose}:{product:Operat
  <View style={{alignSelf:"center",width:"100%",maxWidth:480,maxHeight:"94%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:12,gap:8}}>
  <Text style={{fontSize:18,fontWeight:"800",color:C.text}}>{product.name}</Text>
  <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}>
- <Text style={{color:C.muted}}>Available: {product.stockUnit==="gram"?available/1000+" kg":available+" pcs"}</Text>
+ <Text style={{color:C.muted}}>Available: {formatStock(available,product.stockUnit)}</Text>
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{product.options.map(o=><Button key={o.id} compact label={o.label+(o.stockUnit==="piece"&&o.stockPerOption>1?" ("+o.stockPerOption+" pcs)":"")+" · ₱"+(o.priceCentavos/100).toFixed(2)} secondary={o.id!==optionId||mode==="value"} onPress={()=>{setOptionId(o.id);setMode("quantity");setInput("1");setError("");}}/>)}{product.allowValueSale&&product.options.some(o=>o.id==="kilo")?<Button compact label="Peso value" secondary={mode!=="value"} onPress={()=>{setOptionId("kilo");setMode("value");setInput("100");setError("");}}/>:null}</View>
  <Text style={{color:C.text}}>{mode==="value"?"Amount (₱)":option?.label+" quantity"}</Text>
  <Input value={input} onChangeText={v=>{setInput(v);setError("");}} keyboardType={mode==="quantity"&&option?.quantityScale===1?"number-pad":"decimal-pad"}/>

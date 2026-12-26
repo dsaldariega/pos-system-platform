@@ -1,3 +1,4 @@
+import {stockScale,stockLabel} from "../../domain/selling";
 import React,{useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
 import {Button,DialogBackdrop,Input} from "../../components/ui";
@@ -10,7 +11,7 @@ export type BatchAction={kind:"enable"}|{kind:"receive";quantity:number;batchNum
 export function BatchStockDialog({product,onSave,onClose}:{product:OperationalProduct;onSave:(a:BatchAction)=>Promise<void>;onClose:()=>void}){
  const {colors:C}=useTheme(),lock=useRef(false);
  const [mode,setMode]=useState<"receive"|"deduct"|"damage">("receive"),[lotId,setLotId]=useState<number|null>(null),[batch,setBatch]=useState(""),[expiry,setExpiry]=useState(""),[qty,setQty]=useState(""),[reference,setReference]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const scale=product.stockUnit==="gram"?1000:1,unit=scale===1000?"kg":"pcs",format=(q:number)=>q/scale+" "+unit,tracked=product.lots!==undefined;
+ const scale=stockScale(product.stockUnit),unit=stockLabel(product.stockUnit),format=(q:number)=>q/scale+" "+unit,tracked=product.lots!==undefined;
  function close(){if(!lock.current)onClose();}
  async function save(){
   if(lock.current)return;lock.current=true;setBusy(true);setError("");

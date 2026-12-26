@@ -1,3 +1,4 @@
+import {formatStock} from "../domain/selling";
 import React,{useEffect,useState} from "react";
 import {ScrollView,Text,View} from "react-native";
 import {Button,ScreenHeader} from "../components/ui";
@@ -19,7 +20,7 @@ export function CanonicalDashboardScreen({session,items,onNavigate,revision=0}:{
  {error?<View style={{gap:6}}><Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text><Button compact secondary label="Retry reports" onPress={()=>setAttempt(v=>v+1)}/></View>:null}
  <DashboardSummary metrics={metrics} money={money}/>
  {data?<CategorySalesPanel categorySales={data.categorySales} money={money}/>:null}
- <DashboardStockWarnings alerts={[...out,...low].sort((a,b)=>a.stockQuantity-b.stockQuantity).map(v=>({id:v.id,name:v.name,sku:v.sku,stockLabel:v.stockUnit==="gram"?v.stockQuantity/1000+" kg":v.stockQuantity+" pcs",thresholdLabel:v.stockUnit==="gram"?v.lowStockQuantity/1000+" kg":v.lowStockQuantity+" pcs",out:v.stockQuantity===0}))} out={out.length} low={low.length} total={items.length} onInventory={()=>onNavigate("Inventory")}/>
+ <DashboardStockWarnings alerts={[...out,...low].sort((a,b)=>a.stockQuantity-b.stockQuantity).map(v=>({id:v.id,name:v.name,sku:v.sku,stockLabel:formatStock(v.stockQuantity,v.stockUnit),thresholdLabel:formatStock(v.lowStockQuantity,v.stockUnit),out:v.stockQuantity===0}))} out={out.length} low={low.length} total={items.length} onInventory={()=>onNavigate("Inventory")}/>
  {data?<SalesHistoryTable sales={data.sales.map(s=>({id:s.id,key:s.source+":"+s.id,invoice_no:s.invoice_no,created_at:s.created_at,total_amount:s.total_centavos/100,item_count:s.item_count,items_summary:s.items_summary}))} limit={8} onViewAudit={()=>onNavigate("Activity")} onViewReport={()=>onNavigate("Reports")}/>:<Text style={{color:C.muted}}>{error?"Sales unavailable":"Preparing sales…"}</Text>}
  </ScrollView>;
 }

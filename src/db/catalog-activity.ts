@@ -1,3 +1,4 @@
+import {formatStock,type StockUnit} from "../domain/selling";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {Row} from "./backup-format";
@@ -26,7 +27,7 @@ export function validateCatalogActivity(input:unknown,businessId:string,products
  }
  return input as Row[];
 }
-type CatalogSnapshot={name:string;sku:string;category:string;subcategory:string;low_stock_units:number;stock_unit:"piece"|"gram";batch_number:string|null;expiry_date:string|null;allow_value_sale:number;image_uri:string|null;archived:number;options:{id:string;label:string;stock_per_option:number;price_centavos:number;quantity_scale:number}[]};
+type CatalogSnapshot={name:string;sku:string;category:string;subcategory:string;low_stock_units:number;stock_unit:StockUnit;batch_number:string|null;expiry_date:string|null;allow_value_sale:number;image_uri:string|null;archived:number;options:{id:string;label:string;stock_per_option:number;price_centavos:number;quantity_scale:number}[]};
 /** Snapshot before and after the mutation inside the same write transaction. No stock quantities in catalog events. */
 export async function catalogSnapshot(db:CheckoutDatabase,businessId:string,id:number):Promise<CatalogSnapshot>{
  const p=await db.getFirstAsync<Omit<CatalogSnapshot,"options">>("SELECT name,sku,category,subcategory,low_stock_units,stock_unit,batch_number,expiry_date,allow_value_sale,image_uri,archived FROM universal_products WHERE business_id=? AND id=?",[businessId,id]);
@@ -35,10 +36,10 @@ export async function catalogSnapshot(db:CheckoutDatabase,businessId:string,id:n
  return {...p,options};
 }
 function fields(p:CatalogSnapshot):Record<string,string>{
- return {"Name":p.name,"SKU":p.sku,"Category":p.category,"Subcategory":p.subcategory||"None","Low stock":p.stock_unit==="gram"?p.low_stock_units/1000+" kg":p.low_stock_units+" pcs","Batch":p.batch_number??"None","Expiry":p.expiry_date??"None","Peso selling":p.allow_value_sale?"Enabled":"Disabled","Image":p.image_uri?"Attached":"None","Status":p.archived?"Archived":"Active"};
+ return {"Name":p.name,"SKU":p.sku,"Category":p.category,"Subcategory":p.subcategory||"None","Low stock":formatStock(p.low_stock_units,p.stock_unit),"Batch":p.batch_number??"None","Expiry":p.expiry_date??"None","Peso selling":p.allow_value_sale?"Enabled":"Disabled","Image":p.image_uri?"Attached":"None","Status":p.archived?"Archived":"Active"};
 }
 function optionsText(p:CatalogSnapshot){
- return p.options.map(o=>o.label+" ["+o.id+"] · ₱"+(o.price_centavos/100).toFixed(2)+" / "+(p.stock_unit==="gram"?o.stock_per_option/1000+" kg":o.stock_per_option+" pcs")+" · scale "+o.quantity_scale).join("; ");
+ return p.options.map(o=>o.label+" ["+o.id+"] · ₱"+(o.price_centavos/100).toFixed(2)+" / "+formatStock(o.stock_per_option,p.stock_unit)+" · scale "+o.quantity_scale).join("; ");
 }
 const describe=(v:Record<string,string>,keys=Object.keys(v))=>keys.map(k=>k+": "+v[k]).join(" · ");
 export async function recordCatalogChange(db:CheckoutDatabase,businessId:string,id:number,before:CatalogSnapshot|null,reference:string){

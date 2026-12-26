@@ -1,3 +1,4 @@
+import {formatStock,stockLabel} from "../../domain/selling";
 import {CartUndoNotice} from "./cart-undo-notice";
 import {TOUCH_TARGET} from "../../theme/ui-metrics";
 import React,{useEffect,useState} from "react";
@@ -12,6 +13,7 @@ function quantity(l:CanonicalCartLine){
  const o=l.product.options.find(v=>v.id===l.quote.optionId);
  if(l.mode==="value")return money(l.quote.inputUnits);
  if(l.quote.stockUnit==="gram")return l.quote.optionId==="sack"?String(l.quote.inputUnits/(o?.quantityScale??1000))+" sack(s)":kg(l.quote.stockUnits);
+ if(l.quote.stockUnit!=="piece")return formatStock(l.quote.stockUnits,l.quote.stockUnit);
  return String(l.quote.inputUnits)+(o?.stockPerOption===1?" pcs":" × "+l.optionLabel);
 }
 type Props={cart:readonly CanonicalCartLine[];compact:boolean;panelWidth:number;frozen:boolean;busy:boolean;blocked:boolean;initializing:boolean;pendingTender:number|null;pendingTotal:number|null;tender:string;onTender:(v:string)=>void;onStep:(index:number,delta:-1|1,line:CanonicalCartLine)=>void;onRemove:(index:number,line:CanonicalCartLine)=>void;undoName:string|null;onUndo:()=>void;onPaymentOpen:()=>void;onDialogChange:(open:boolean)=>void;onClear:()=>void;onSubmit:()=>void;onCancelPending:()=>void;error:string};
@@ -28,16 +30,17 @@ export function CurrentOrder({cart,compact,panelWidth,frozen,busy,blocked,initia
  function close(){if(!busy)setDialog(null);}
  let cash:number|null=null;try{cash=pendingTender??parseScaledInput(tender,100);}catch{}
  const paymentValid=!unknownTotal&&cash!==null&&cash>=total&&total>0;
- const stock=cart.reduce((n,l)=>n+l.quote.stockUnits,0),weight=cart[0]?.quote.stockUnit==="gram";
+ const totals=new Map<CanonicalCartLine["quote"]["stockUnit"],number>();for(const l of cart)totals.set(l.quote.stockUnit,(totals.get(l.quote.stockUnit)??0)+l.quote.stockUnits);
+ const stockSummary=[...totals].map(([unit,n])=>formatStock(n,unit)).join(" · ");
  const amount=<View style={{gap:3,flexShrink:1}}><Text style={{color:C.muted,fontSize:13,fontWeight:"800"}}>AMOUNT DUE</Text><Text adjustsFontSizeToFit numberOfLines={1} style={{color:C.green,fontSize:compact?22:28,fontWeight:"900",fontVariant:["tabular-nums"]}}>{totalLabel}</Text></View>;
  const clear=()=>Alert.alert("Clear order?","Remove all items from this order?",[{text:"Keep order",style:"cancel"},{text:"Clear order",style:"destructive",onPress:onClear}]);
  function control(l:CanonicalCartLine,index:number,direction:-1|1){
   const disabled=frozen||(direction===1&&!canIncreaseCanonicalLine(cart,index));
-  return <Pressable accessibilityRole="button" accessibilityLabel={(direction===1?"Increase ":"Decrease ")+l.product.name+" by "+(l.mode==="value"?money(canonicalLineStep(l)):l.quote.stockUnit==="gram"&&l.quote.optionId==="kilo"?"0.25 kg":"1")} accessibilityState={{disabled}} disabled={disabled} onPress={()=>onStep(index,direction,l)} style={({pressed})=>({width:TOUCH_TARGET,height:TOUCH_TARGET,borderRadius:C.radiusControl,borderWidth:1,borderColor:direction===1?C.greenMid:C.border,backgroundColor:direction===1?C.pale:C.white,alignItems:"center",justifyContent:"center",opacity:disabled?0.42:pressed?0.72:1})}><Text style={{color:direction===1?C.greenMid:C.text,fontWeight:"800",fontSize:22}}>{direction===1?"+":"−"}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={(direction===1?"Increase ":"Decrease ")+l.product.name+" by "+(l.mode==="value"?money(canonicalLineStep(l)):l.quote.stockUnit!=="piece"&&l.quote.optionId!=="sack"?"0.25 "+stockLabel(l.quote.stockUnit):"1")} accessibilityState={{disabled}} disabled={disabled} onPress={()=>onStep(index,direction,l)} style={({pressed})=>({width:TOUCH_TARGET,height:TOUCH_TARGET,borderRadius:C.radiusControl,borderWidth:1,borderColor:direction===1?C.greenMid:C.border,backgroundColor:direction===1?C.pale:C.white,alignItems:"center",justifyContent:"center",opacity:disabled?0.42:pressed?0.72:1})}><Text style={{color:direction===1?C.greenMid:C.text,fontWeight:"800",fontSize:22}}>{direction===1?"+":"−"}</Text></Pressable>;
  }
  const lines=<ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{gap:10,paddingBottom:12,flexGrow:1}} keyboardShouldPersistTaps="handled">
  {pending&&!count?<View style={{flex:1,justifyContent:"center",padding:16,gap:8}}><Text style={{color:C.text,fontWeight:"800",textAlign:"center"}}>Recovered order</Text><Text style={{color:C.muted,textAlign:"center"}}>Retry checkout to retrieve or finish the saved request.</Text></View>:!count?<View style={{flex:1,justifyContent:"center",alignItems:"center",padding:20,gap:6}}><Text style={{color:C.text,fontSize:15,fontWeight:"800"}}>Your order is empty</Text><Text style={{color:C.muted,textAlign:"center",fontSize:13}}>Select a product to start a sale.</Text></View>:cart.map((l,i)=>{
-  const option=l.product.options.find(o=>o.id===l.quote.optionId),unit=l.quote.stockUnit==="gram"?(l.quote.optionId==="sack"?"sack":"kg"):option?.stockPerOption===1?"item":l.optionLabel.toLowerCase();
+  const option=l.product.options.find(o=>o.id===l.quote.optionId),unit=l.quote.stockUnit==="gram"?(l.quote.optionId==="sack"?"sack":"kg"):l.quote.stockUnit!=="piece"?stockLabel(l.quote.stockUnit):option?.stockPerOption===1?"item":l.optionLabel.toLowerCase();
   return <View key={l.product.id+":"+l.quote.optionId+":"+l.mode+":"+i} style={{backgroundColor:C.surfaceAlt,borderWidth:1,borderColor:C.border,borderRadius:C.radiusCard,padding:10,gap:8}}>
    <View style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
     <View style={{flex:1,minWidth:0,gap:4}}><Text style={{color:C.text,fontSize:15,fontWeight:"800",lineHeight:21}}>{l.product.name}</Text><Text style={{color:C.muted,fontSize:13}}>{l.mode==="value"?"Peso value":l.optionLabel} · {money(l.quote.priceCentavos)} / {unit}</Text>{l.quote.stockUnit==="gram"&&l.quote.optionId==="sack"||l.mode==="value"||option&&option.stockPerOption>1&&l.quote.stockUnit==="piece"?<Text style={{color:C.muted,fontSize:13}}>Stock: {l.quote.stockUnit==="gram"?kg(l.quote.stockUnits):l.quote.stockUnits+" pcs"}</Text>:null}</View>
@@ -47,7 +50,7 @@ export function CurrentOrder({cart,compact,panelWidth,frozen,busy,blocked,initia
   </View>;
  })}
  </ScrollView>;
- const header=<View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}><View style={{flex:1,gap:3}}><Text style={{color:C.text,fontSize:18,fontWeight:"900"}}>Current order</Text><Text style={{color:C.muted,fontSize:13}}>{pending&&!count?"Unconfirmed checkout":count+" "+(count===1?"line item":"line items")+(count?" · "+(weight?kg(stock):stock+" pcs"):"")}</Text></View><Button compact secondary label="Clear" disabled={frozen||!count} onPress={clear}/>{compact?<Button compact secondary label="Close" onPress={close}/>:null}</View>;
+ const header=<View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}><View style={{flex:1,gap:3}}><Text style={{color:C.text,fontSize:18,fontWeight:"900"}}>Current order</Text><Text style={{color:C.muted,fontSize:13}}>{pending&&!count?"Unconfirmed checkout":count+" "+(count===1?"line item":"line items")+(count?" · "+stockSummary:"")}</Text></View><Button compact secondary label="Clear" disabled={frozen||!count} onPress={clear}/>{compact?<Button compact secondary label="Close" onPress={close}/>:null}</View>;
  const undoNotice=<CartUndoNotice name={undoName} onUndo={onUndo} disabled={frozen}/>;
  const footer=<View style={{gap:10,paddingTop:12,borderTopWidth:1,borderTopColor:C.border}}>{amount}<Button label={pending?"Retry checkout":"Proceed to checkout"} disabled={busy||blocked||initializing||(!count&&!pending)} onPress={openPayment}/></View>;
  return <>

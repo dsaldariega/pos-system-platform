@@ -1,3 +1,4 @@
+import {measuredOption} from "../domain/selling";
 import {sellableStock} from "./operational-catalog";
 import {buildVariantCombinations} from "../templates/variant-drafts";
 import {parseRetailCatalog,parseRetailUpdate} from "../templates/retail-csv";
@@ -252,4 +253,17 @@ test("tracked catalog distinguishes physical and sellable inventory",async()=>{
   assert.equal(p.lots?.length,3);await s.inventory.deductBatch("b",id,p.lots![1].id,3,"damage","expired disposal");
   assert.equal((await s.catalog())[0].stockQuantity,6);
  }finally{a.sqlite.close();}
+});
+
+test("measured products use universal checkout and backup without mixing units",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b");
+  const cable=await s.inventory.create("b",{sku:"CABLE",name:"Cable",category:"Hardware",subcategory:"",imageUri:null,stockUnit:"millimeter",openingStock:10000,lowStock:1000,allowValueSale:false,options:[measuredOption("millimeter",8000)]});
+  const water=await s.inventory.create("b",{sku:"WATER",name:"Water",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"milliliter",openingStock:5000,lowStock:500,allowValueSale:false,options:[measuredOption("milliliter",1200)]});
+  await s.checkout({requestId:"measured",tenderCentavos:11000,lines:[{productId:cable,optionId:"meter",inputUnits:1250,expectedPriceCentavos:8000,mode:"quantity"},{productId:water,optionId:"liter",inputUnits:750,expectedPriceCentavos:1200,mode:"quantity"}]});
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,17);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=await createCanonicalSession(b.db,"b").catalog();assert.equal(restored.find(p=>p.id===cable)?.stockQuantity,8750);assert.equal(restored.find(p=>p.id===water)?.stockQuantity,4250);
+ }finally{a.sqlite.close();b.sqlite.close();}
 });

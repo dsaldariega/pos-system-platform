@@ -1,3 +1,4 @@
+import {stockScale} from "../domain/selling";
 import type {LotRow} from "./batch-inventory";
 import {localDateKey} from "../features/pos/report-period";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -20,7 +21,7 @@ export async function readCanonicalCatalog(db:CheckoutDatabase,businessId:string
  for(const p of products){const list=lotsByProduct.get(p.id);if(list&&list.reduce((n,l)=>n+l.quantity,0)!==p.stock_units)throw Error("Batch stock does not reconcile with inventory.");}
  const grouped=new Map<number,SellingOption[]>();
  for(const o of options){const list=grouped.get(o.product_id)??[];list.push({id:o.id,label:o.label,stockUnit:o.stock_unit,stockPerOption:o.stock_per_option,priceCentavos:o.price_centavos,quantityScale:o.quantity_scale});grouped.set(o.product_id,list);}
- return products.map(p=>({...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:p.stock_unit==="gram"?1000:1,allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]}));
+ return products.map(p=>({...(lotsByProduct.has(p.id)?{lots:lotsByProduct.get(p.id)!}:{}),variantFamily:familyByProduct.get(p.id),id:p.id,sku:p.sku,name:p.name,category:p.category,subcategory:p.subcategory,imageUri:p.image_uri,batchNumber:p.batch_number,expiryDate:p.expiry_date,stockUnit:p.stock_unit,stockQuantity:p.stock_units,lowStockQuantity:p.low_stock_units,quantityScale:stockScale(p.stock_unit),allowValueSale:p.allow_value_sale===1,options:grouped.get(p.id)??[]}));
 }
 
 /** Physical stock is retained for inventory; the cart sees only eligible stock. */

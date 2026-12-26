@@ -10,13 +10,13 @@ export type Engine="legacy"|"universal";
 export type CapabilityProfile={engine:Engine|null;available:TemplateCapabilities;planned:TemplateCapabilities};
 const none:TemplateCapabilities={stockUnits:[],sellingModes:[],batchExpiry:false,variants:false,modifiers:false,recipeInventory:false,barcode:false,orderTypes:false};
 const agrivet:TemplateCapabilities={...none,stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true};
-const retail:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE","PACK"],batchExpiry:true,variants:true};
+const retail:TemplateCapabilities={...none,stockUnits:["piece","millimeter","milliliter"],sellingModes:["PIECE","PACK","METER","LITER"],batchExpiry:true,variants:true};
 const menu:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE"],variants:true};
 const food:TemplateCapabilities={...none,stockUnits:["piece","gram"],sellingModes:["PIECE","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,orderTypes:true};
 /** Single capability source. Planned features are never authorization to perform an operation. */
 export const CAPABILITY_PROFILES:Readonly<Record<BusinessTemplateId,CapabilityProfile>>={
  agrivet:{engine:"universal",available:agrivet,planned:agrivet},
- "general-retail":{engine:"universal",available:retail,planned:{...retail,sellingModes:["PIECE","PACK"],batchExpiry:true,variants:true,barcode:true}},
+ "general-retail":{engine:"universal",available:retail,planned:{...retail,batchExpiry:true,variants:true,barcode:true}},
  "milk-tea-coffee":{engine:"universal",available:menu,planned:food},
  "restaurant-quick-service":{engine:"universal",available:menu,planned:food}
 };

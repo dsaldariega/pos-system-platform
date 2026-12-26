@@ -145,3 +145,7 @@ The inventory action opens a batch management dialog for eligible profiles, expl
 ## v1.1.0 Phase 5E.1 — Persisted measurement foundation
 
 Database schema 17 widens canonical stock-unit constraints to millimeter and milliliter. Existing databases are snapshotted and migrated with bidirectional row comparison, preserved indexes/triggers and foreign-key integrity checks. Length and volume quotes use exact integer base units and centavos; no existing weight rounding changes. Backup format 17 supports new units and optional batch/variant records; previous formats remain readable. Existing capability profiles do not enable new units until the shared editor and display paths are integrated. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5E.2 — Shared measured product workflow
+
+General Retail enables pieces, meters and liters through the existing product editor, with immutable stock dimension after creation. The shared POS, inventory adjustment, batches, alerts and reports format the appropriate stock units. Mixed carts display separate totals per dimension rather than adding unlike units. Piece CSV remains piece-only and explicitly excludes measured products from export; full JSON backup retains all records. AgriVet keeps its existing weight options. Meter/liter use one selling price per unit; gallon, alternative measured packages and measured CSV remain future work. Tests added but not executed.

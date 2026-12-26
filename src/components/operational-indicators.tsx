@@ -1,3 +1,4 @@
+import {formatStock} from "../domain/selling";
 import {sellableStock} from "../db/operational-catalog";
 import {expiryAlertLabel} from "../features/inventory/expiry-status";
 import React from "react";
@@ -33,7 +34,7 @@ export function StockAlertIndicator({count,loading,onPress,compact=false,disable
 }
 export function StockAlertsDialog({alerts,onClose,onInventory,expiry=false,today}:{alerts:readonly OperationalProduct[];expiry?:boolean;today?:string;onClose:()=>void;onInventory?:()=>void}){
  const {colors:C}=useTheme();
- const quantity=(p:OperationalProduct,value:number)=>p.stockUnit==="gram"?value/1000+" kg":value+" pcs";
+ const quantity=(p:OperationalProduct,value:number)=>formatStock(value,p.stockUnit);
  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
   <View style={{flex:1,alignItems:"center",justifyContent:"center",padding:12,backgroundColor:"#0009"}}>
    <DialogBackdrop onClose={onClose}/>
