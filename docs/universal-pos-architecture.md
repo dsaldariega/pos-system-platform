@@ -161,3 +161,7 @@ The shared Inventory screen provides a Recipe action on piece-based food items. 
 ## v1.1.0 Phase 5G.1 — Prepared-stock modifier checkout
 
 Food profiles support required/optional modifier groups, free choices and per-item surcharges. Cashier selection is part of the cart, durable pending request and replay identity. Checkout revalidates the configuration and surcharge, writes historical choice labels and effective per-item price, and deducts finished stock once. Modifier-linked ingredient deductions are explicitly rejected for now. Modifier configuration UI follows separately. No schema change; existing schema 18 carries configuration and historical universal sale lines. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5G.2 — Modifier editor
+
+The shared inventory offers Modifiers for piece products in enabled food profiles. The editor supports up to 20 groups, 50 choices per group, required/optional selection limits and free or paid options. Changes are validated and saved in the existing preparation transaction, with catalog refresh after commit. Ingredient-linked choices remain unavailable. No database schema change or local tests performed. Ingredient-only roles, gram ingredients and direct made-to-order recipe consumption are separate increments.
