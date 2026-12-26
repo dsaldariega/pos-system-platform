@@ -10,5 +10,5 @@ export function presentLegacyProduct(p:Product):CatalogPresentation{
 export function presentCanonicalProduct(p:OperationalProduct):CatalogPresentation{
  const option=p.options.find(o=>o.id==="piece"||o.id==="kilo")??p.options[0];
  const other=p.options.find(o=>o.id!==option?.id);
- return {name:p.name,sku:p.sku,category:p.category,imageUri:p.imageUri,stockLabel:formatStock(p.stockQuantity,p.stockUnit),outOfStock:p.stockQuantity===0,lowStock:p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity,priceLabel:option?money(option.priceCentavos/100):"No price",priceUnit:option?"/"+option.label.toLowerCase():"",secondaryPriceLabel:other?money(other.priceCentavos/100)+" / "+other.label:"",selectable:p.stockQuantity>0&&!!option};
+ return {name:p.name,sku:p.sku,category:p.category,imageUri:p.imageUri,stockLabel:(p.madeToOrder?"Can prepare: ":"")+formatStock(p.stockQuantity,p.stockUnit),outOfStock:p.stockQuantity===0,lowStock:p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity,priceLabel:option?money(option.priceCentavos/100):"No price",priceUnit:option?"/"+option.label.toLowerCase():"",secondaryPriceLabel:other?money(other.priceCentavos/100)+" / "+other.label:"",selectable:p.stockQuantity>0&&!!option};
 }

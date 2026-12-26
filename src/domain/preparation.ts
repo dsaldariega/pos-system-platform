@@ -57,3 +57,11 @@ export function quotePreparedModifiers(groups:readonly ModifierGroup[],selection
  const result=quoteModifiers(normalized,selections,productId,quantity);
  return {...result,configuration:JSON.stringify(normalized),label:result.choices.map(c=>c.label+(c.priceCentavos?" (+PHP "+(c.priceCentavos/quantity/100).toFixed(2)+")":"")).join(", ")};
 }
+
+export function mergeIngredientRequirements(...groups:readonly (readonly RecipeIngredient[])[]):RecipeIngredient[]{
+ const totals=new Map<number,number>();
+ for(const group of groups)for(const i of group){const n=(totals.get(i.productId)??0)+i.quantity;if(!positive(i.productId)||!positive(i.quantity)||!positive(n))throw Error("Invalid ingredient requirement.");totals.set(i.productId,n);}
+ if(totals.size>100)throw Error("A sale line may consume at most 100 distinct ingredients.");
+ return [...totals].map(([productId,quantity])=>({productId,quantity}));
+}
+export function recipeConfiguration(recipe:Recipe,productId:number){return JSON.stringify({ingredients:validateIngredients(recipe.ingredients,productId)});}

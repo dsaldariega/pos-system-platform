@@ -22,13 +22,13 @@ export function SellingOptionDialog({product,cart,onAdd,onClose}:{product:Operat
  const option=product.options.find(o=>o.id===optionId);
  const available=remainingCanonicalStock(cart,product);
  let preview:number|null=null;try{if(groups.length)preview=quotePreparedModifiers(groups,selections,product.id,parseScaledInput(input,1)).extraCentavos;}catch{}
- function add(){if(added.current)return;added.current=true;try{if(!option)throw Error("Choose a selling option.");const quantity=parseScaledInput(input,mode==="value"?100:option.quantityScale);const next=mode==="quantity"&&option.stockUnit==="piece"&&!groups.length?addCanonicalPieces(cart,product,option.id,quantity):appendCanonicalLine(cart,product,option.id,quantity,mode,selections);onAdd(next);onClose();}catch(e){added.current=false;setError(e instanceof Error?e.message:String(e));}}
+ function add(){if(added.current)return;added.current=true;try{if(!option)throw Error("Choose a selling option.");const quantity=parseScaledInput(input,mode==="value"?100:option.quantityScale);const next=mode==="quantity"&&option.stockUnit==="piece"&&!groups.length&&!product.madeToOrder?addCanonicalPieces(cart,product,option.id,quantity):appendCanonicalLine(cart,product,option.id,quantity,mode,selections);onAdd(next);onClose();}catch(e){added.current=false;setError(e instanceof Error?e.message:String(e));}}
  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
  <View style={{flex:1,backgroundColor:"#0009",justifyContent:"center",padding:12}}><DialogBackdrop onClose={onClose}/>
  <View style={{alignSelf:"center",width:"100%",maxWidth:480,maxHeight:"94%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:12,gap:8}}>
  <Text style={{fontSize:18,fontWeight:"800",color:C.text}}>{product.name}</Text>
  <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}>
- <Text style={{color:C.muted}}>Available: {formatStock(available,product.stockUnit)}</Text>
+ <Text style={{color:C.muted}}>{product.madeToOrder?"Can prepare: ":"Available: "}{formatStock(available,product.stockUnit)}</Text>
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{product.options.map(o=><Button key={o.id} compact label={o.label+(o.stockUnit==="piece"&&o.stockPerOption>1?" ("+o.stockPerOption+" pcs)":"")+" · ₱"+(o.priceCentavos/100).toFixed(2)} secondary={o.id!==optionId||mode==="value"} onPress={()=>{setOptionId(o.id);setMode("quantity");setInput("1");setError("");}}/>)}{product.allowValueSale&&product.options.some(o=>o.id==="kilo")?<Button compact label="Peso value" secondary={mode!=="value"} onPress={()=>{setOptionId("kilo");setMode("value");setInput("100");setError("");}}/>:null}</View>
  <Text style={{color:C.text}}>{mode==="value"?"Amount (₱)":option?.label+" quantity"}</Text>
  <Input value={input} onChangeText={v=>{setInput(v);setError("");}} keyboardType={mode==="quantity"&&option?.quantityScale===1?"number-pad":"decimal-pad"}/>

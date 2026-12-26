@@ -24,7 +24,7 @@ export function SalesComparisonIndicator({state,onRetry,compact=false}:{state:Sa
 }
 function productExpiryAlerts(p:OperationalProduct,today?:string){return p.lots===undefined?(p.stockQuantity>0&&expiryAlertLabel(p.expiryDate,today)?[{label:expiryAlertLabel(p.expiryDate,today),date:p.expiryDate,batch:p.batchNumber}]:[]):p.lots.filter(l=>l.quantity>0&&expiryAlertLabel(l.expiry_date,today)).map(l=>({label:expiryAlertLabel(l.expiry_date,today),date:l.expiry_date,batch:l.batch_number}));}
 export function getOperationalStockAlerts(items:readonly OperationalProduct[],expiry=false,today?:string){
- return items.filter(p=>sellableStock(p,today)<=p.lowStockQuantity||(expiry&&productExpiryAlerts(p,today).length>0)).sort((a,b)=>Number(a.stockQuantity>0)-Number(b.stockQuantity>0)||a.name.localeCompare(b.name));
+ return items.filter(p=>!p.madeToOrder&&(sellableStock(p,today)<=p.lowStockQuantity||(expiry&&productExpiryAlerts(p,today).length>0))).sort((a,b)=>Number(a.stockQuantity>0)-Number(b.stockQuantity>0)||a.name.localeCompare(b.name));
 }
 export function StockAlertIndicator({count,loading,onPress,compact=false,disabled=false}:{count:number;loading:boolean;onPress:()=>void;compact?:boolean;disabled?:boolean}){
  const {colors:C}=useTheme();

@@ -14,7 +14,7 @@ const money=(n:number)=>"₱"+(n/100).toFixed(2);
 export function CanonicalDashboardScreen({session,items,onNavigate,revision=0}:{session:CanonicalSession;items:OperationalProduct[];onNavigate:(t:OperationalTab)=>void;revision?:number}){
  const {colors:C}=useTheme(),[data,setData]=useState<HistorySummary|null>(null),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
  useEffect(()=>{let active=true;setError("");setData(null);session.dashboard().then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;};},[session,attempt,revision]);
- const out=items.filter(p=>p.stockQuantity===0),low=items.filter(p=>p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity);
+ const out=items.filter(p=>!p.madeToOrder&&p.stockQuantity===0),low=items.filter(p=>!p.madeToOrder&&p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity);
  const metrics=data?{today:data.todayCentavos,yesterday:data.yesterdayCentavos,month:data.monthCentavos,previousMonth:data.previousMonthCentavos,count:data.todayCount,out:out.length,low:low.length,products:items.length}:null;
  return <ScrollView contentContainerStyle={{padding:12,gap:10}}><ScreenHeader title="Dashboard"/>
  {error?<View style={{gap:6}}><Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text><Button compact secondary label="Retry reports" onPress={()=>setAttempt(v=>v+1)}/></View>:null}

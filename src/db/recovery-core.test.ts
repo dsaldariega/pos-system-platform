@@ -1,3 +1,5 @@
+import {recipeConfiguration} from "../domain/preparation";
+import {appendCanonicalLine,checkoutLines,remainingCanonicalStock} from "../features/pos/canonical-cart";
 import {quotePreparedModifiers} from "../domain/preparation";
 import {measuredOption} from "../domain/selling";
 import {sellableStock} from "./operational-catalog";
@@ -338,5 +340,32 @@ test("ingredient-linked toppings consume stock once and preserve the sale snapsh
   const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,20);assert.equal(backup.modifierConsumptions?.length,1);
   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
   assert.equal((await createCanonicalSession(b.db,"b").catalog()).find(p=>p.id===raw)?.stockQuantity,50);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("made-to-order base recipes and overlapping toppings consume ingredients once and recover",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Cafe','milk-tea-coffee','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),raw=await s.inventory.create("b",{ingredientOnly:true,sku:"M",name:"Milk",category:"Ingredients",subcategory:"",imageUri:null,stockUnit:"milliliter",openingStock:1000,lowStock:100,allowValueSale:false,options:[]});
+  const draft={sku:"T",name:"Tea",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"piece" as const,openingStock:0,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece" as const,stockPerOption:1,priceCentavos:8000,quantityScale:1}]};
+  const id=await s.inventory.create("b",draft),second=await s.inventory.create("b",{...draft,sku:"T2",name:"Second tea"});
+  const recipe={ingredients:[{productId:raw,quantity:200}]};
+  await s.inventory.enableBatches("b",raw);await s.inventory.saveRecipe("b",id,recipe,true);await s.inventory.saveRecipe("b",second,recipe,true);
+  await assert.rejects(s.inventory.produce("b",id,1),/checkout/);
+  await assert.rejects(s.inventory.adjust("b",id,"restock",1,"manual"),/finished stock/);
+  await s.inventory.saveModifiers("b",id,[{id:"extra",label:"Extra",min:0,max:1,choices:[{id:"milk",label:"Extra milk",priceCentavos:1500,ingredients:[{productId:raw,quantity:50}]}]}]);
+  const items=await s.catalog(),p=items.find(p=>p.id===id)!,p2=items.find(p=>p.id===second)!,selections=[{groupId:"extra",choiceIds:["milk"]}];
+  const cart=appendCanonicalLine([],p,"piece",2,"quantity",selections);
+  assert.equal(remainingCanonicalStock(cart,p2),2);
+  assert.throws(()=>appendCanonicalLine(cart,p2,"piece",3),/Insufficient/);
+  const order={requestId:"mto",tenderCentavos:19000,lines:checkoutLines(cart)};
+  assert.equal(order.lines[0].expectedRecipeConfiguration,recipeConfiguration(recipe,id));
+  const receipt=await s.checkout(order);assert.equal(receipt.totalCentavos,19000);assert.equal((await s.checkout(order)).replayed,true);
+  assert.equal((await s.catalog()).find(p=>p.id===raw)?.stockQuantity,500);assert.equal((await s.catalog()).find(p=>p.id===id)?.stockQuantity,0);
+  await assert.rejects(s.checkout({...order,requestId:"too-many",tenderCentavos:57000,lines:[...order.lines,...order.lines,...order.lines]}),/Insufficient/);
+  assert.equal((await s.catalog()).find(p=>p.id===raw)?.stockQuantity,500);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,21);assert.equal(backup.modifierConsumptions?.length,1);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.preparation(id)).madeToOrder,true);assert.equal((await restored.checkout(order)).replayed,true);assert.equal((await restored.catalog()).find(p=>p.id===raw)?.stockQuantity,500);
  }finally{a.sqlite.close();b.sqlite.close();}
 });

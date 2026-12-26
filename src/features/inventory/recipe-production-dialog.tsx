@@ -13,14 +13,14 @@ type Props={product:OperationalProduct;items:readonly OperationalProduct[];sessi
 type DraftRow={productId:number;quantity:string};
 export function RecipeProductionDialog({product,items,session,onClose,onProduced}:Props){
  const {colors:C}=useTheme(),lock=useRef(false);
- const [loaded,setLoaded]=useState(false);
+ const [loaded,setLoaded]=useState(false),[madeToOrder,setMadeToOrder]=useState(product.madeToOrder??false),[savedMode,setSavedMode]=useState(product.madeToOrder??false);
  const [saved,setSaved]=useState<Recipe|null>(null),[rows,setRows]=useState<DraftRow[]>([]);
  const [mode,setMode]=useState<"recipe"|"produce">("recipe"),[loading,setLoading]=useState(true),[attempt,setAttempt]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [query,setQuery]=useState(""),[quantity,setQuantity]=useState("1"),[batch,setBatch]=useState(""),[expiry,setExpiry]=useState(""),[review,setReview]=useState(false);
  const byId=useMemo(()=>new Map(items.map(p=>[p.id,p])),[items]);
- const candidates=useMemo(()=>items.filter(p=>p.id!==product.id&&!rows.some(r=>r.productId===p.id)&&(p.name+" "+p.sku).toLowerCase().includes(query.trim().toLowerCase())).slice(0,30),[items,product.id,rows,query]);
+ const candidates=useMemo(()=>items.filter(p=>p.id!==product.id&&(!madeToOrder||p.ingredientOnly)&&!rows.some(r=>r.productId===p.id)&&(p.name+" "+p.sku).toLowerCase().includes(query.trim().toLowerCase())).slice(0,30),[items,product.id,rows,query,madeToOrder]);
  useEffect(()=>{let active=true;setLoading(true);setLoaded(false);setError("");
-  session.preparation(product.id).then(config=>{if(!active)return;setSaved(config.recipe);setRows(config.recipe?.ingredients.map(i=>({productId:i.productId,quantity:String(i.quantity/stockScale(byId.get(i.productId)?.stockUnit??"piece"))}))??[]);setLoaded(true);setLoading(false);}).catch(e=>{if(active){setError(e instanceof Error?e.message:String(e));setLoading(false);}});
+  session.preparation(product.id).then(config=>{if(!active)return;setSaved(config.recipe);setMadeToOrder(config.madeToOrder);setSavedMode(config.madeToOrder);setRows(config.recipe?.ingredients.map(i=>({productId:i.productId,quantity:String(i.quantity/stockScale(byId.get(i.productId)?.stockUnit??"piece"))}))??[]);setLoaded(true);setLoading(false);}).catch(e=>{if(active){setError(e instanceof Error?e.message:String(e));setLoading(false);}});
   return()=>{active=false;};
  },[session,product.id,attempt,byId]);
  function close(){if(!lock.current)onClose();}
@@ -33,7 +33,7 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
  }
  async function saveRecipe(){
   if(lock.current)return;lock.current=true;setBusy(true);setError("");
-  try{const next=buildRecipe();await session.inventory.saveRecipe(session.businessId,product.id,next);setSaved(next);setMode(next?"produce":"recipe");setReview(false);}
+  try{const next=buildRecipe();await session.inventory.saveRecipe(session.businessId,product.id,next,madeToOrder);setSaved(next);setSavedMode(madeToOrder);setReview(false);await onProduced();onClose();}
   catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
  }
  let plan:ReturnType<typeof planProduction>|null=null;
@@ -61,9 +61,10 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={close}/><View style={{width:"100%",maxWidth:760,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
  <Text accessibilityRole="header" style={{color:C.text,fontSize:20,fontWeight:"900"}}>Recipe and production</Text>
  <Text style={{color:C.muted}}>{product.name} · Finished stock: {formatStock(product.stockQuantity,product.stockUnit)}</Text>
- <View style={{flexDirection:"row",gap:8}}><Button compact secondary={mode!=="recipe"} label="Recipe" disabled={busy||loading||!loaded||review} onPress={()=>changeMode("recipe")}/><Button compact secondary={mode!=="produce"} label="Production" disabled={busy||loading||!loaded||!saved||review} onPress={()=>changeMode("produce")}/></View>
+ <View style={{flexDirection:"row",gap:8}}><Button compact secondary={mode!=="recipe"} label="Recipe" disabled={busy||loading||!loaded||review} onPress={()=>changeMode("recipe")}/><Button compact secondary={mode!=="produce"} label="Production" disabled={busy||loading||!loaded||!saved||savedMode||review} onPress={()=>changeMode("produce")}/></View>
  <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10}}>
  {loading?<Text style={{color:C.muted}}>Loading recipe...</Text>:!loaded?<Button compact secondary label="Retry loading" onPress={()=>setAttempt(v=>v+1)}/>:mode==="recipe"?<>
+ <Text style={{color:C.text,fontWeight:"800"}}>Preparation method</Text><View style={{flexDirection:"row",gap:8}}><Button compact secondary={madeToOrder} label="Prepared stock" disabled={busy} onPress={()=>setMadeToOrder(false)}/><Button compact secondary={!madeToOrder} label="Made to order" disabled={busy} onPress={()=>setMadeToOrder(true)}/></View><Text style={{color:C.muted}}>{madeToOrder?"Ingredients are deducted at checkout. Requires zero finished stock, no finished batches and ingredient-only recipe items.":"Ingredients are deducted during batch production."}</Text>
  <Text style={{color:C.muted}}>Specify the ingredient quantity required for one finished item. Ingredients are existing stock items. Save the recipe before recording production.</Text>
  {rows.map(row=>{const p=byId.get(row.productId);return <View key={row.productId} style={{gap:6,padding:8,borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl}}><Text style={{color:C.text,fontWeight:"800"}}>{p?.name??"Unavailable ingredient #"+row.productId}</Text>{p?<Text style={{color:C.muted}}>Eligible stock: {formatStock(available(p),p.stockUnit)}</Text>:null}{field("Quantity per finished item ("+(p?stockLabel(p.stockUnit):"unknown unit")+")",row.quantity,v=>setRows(old=>old.map(x=>x.productId===row.productId?{...x,quantity:v}:x)),p?.stockUnit==="piece"?"number-pad":"decimal-pad")}<Button compact secondary label="Remove ingredient" disabled={busy} onPress={()=>setRows(old=>old.filter(x=>x.productId!==row.productId))}/></View>;})}
  {field("Find ingredient by product or SKU",query,setQuery)}

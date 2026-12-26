@@ -1,3 +1,4 @@
+import {isMadeToOrder} from "./made-to-order";
 import {isIngredientOnly} from "./ingredient-inventory";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -22,9 +23,10 @@ export function parseRecipe(raw:string|null,productId:number):Recipe|null{
  if(raw===null)return null;
  const value=JSON.parse(raw);return {ingredients:validateIngredients(value?.ingredients,productId)};
 }
-export async function readPreparation(db:CheckoutDatabase,b:string,p:number):Promise<{recipe:Recipe|null;modifiers:ModifierGroup[]}>{
+export async function readPreparation(db:CheckoutDatabase,b:string,p:number):Promise<{recipe:Recipe|null;modifiers:ModifierGroup[];madeToOrder:boolean}>{
  const row=await db.getFirstAsync<{recipe_json:string|null;modifiers_json:string}>("SELECT recipe_json,modifiers_json FROM product_preparation WHERE business_id=? AND product_id=?",[b,p]);
- return row?{recipe:parseRecipe(row.recipe_json,p),modifiers:validateModifierGroups(JSON.parse(row.modifiers_json),p)}:{recipe:null,modifiers:[]};
+ const madeToOrder=await isMadeToOrder(db,b,p);
+ return row?{recipe:parseRecipe(row.recipe_json,p),modifiers:validateModifierGroups(JSON.parse(row.modifiers_json),p),madeToOrder}:{recipe:null,modifiers:[],madeToOrder};
 }
 export async function savePreparation(db:CheckoutDatabase,b:string,p:number,recipe:Recipe|null,groups:readonly ModifierGroup[]){
  const output=await db.getFirstAsync<{stock_unit:string;archived:number}>("SELECT stock_unit,archived FROM universal_products WHERE business_id=? AND id=?",[b,p]);
