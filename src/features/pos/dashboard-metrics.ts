@@ -1,6 +1,6 @@
 /** Comparison is against the complete preceding calendar period, not an extrapolation. */
 export function salesPercentage(current:number,previous:number):number|null{
- if(!Number.isFinite(current)||!Number.isFinite(previous)||current<0||previous<=0)return null;
+ if(!Number.isFinite(current)||!Number.isFinite(previous)||previous<=0)return null;
  const change=(current-previous)/previous*100;
  return Number.isFinite(change)?change:null;
 }

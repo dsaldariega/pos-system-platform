@@ -4,15 +4,15 @@ import {SummaryCard,Panel,Button} from "./ui";
 import {useTheme} from "../context/theme";
 import {SIDE_NAV_WIDTH,UI_TYPE} from "../theme/ui-metrics";
 import {salesPercentage,stockHealth} from "../features/pos/dashboard-metrics";
-export type DashboardMetrics={today:number;yesterday:number;month:number;previousMonth:number;count:number;out:number;low:number;products:number};
+export type DashboardMetrics={today:number;yesterday:number;month:number;previousMonth:number;count:number;out:number;low:number;products:number;refunds?:{today:number;month:number;grossToday:number;grossMonth:number}};
 export function DashboardSummary({metrics,money}:{metrics:DashboardMetrics|null;money:(n:number)=>string}){
  const {colors:C}=useTheme(),{width}=useWindowDimensions();
  const contentWidth=width-(width>900?SIDE_NAV_WIDTH:0)-48;
  const basis=contentWidth>=920?"18%":contentWidth>=610?"30%":"46%";
  const health=metrics?stockHealth(metrics.out,metrics.low,metrics.products):"healthy";
  const cards=[
- {label:"Today’s gross sales",value:metrics?money(metrics.today):"—",prior:metrics?"Yesterday · "+money(metrics.yesterday):"Preparing comparison",comparison:metrics?salesPercentage(metrics.today,metrics.yesterday):null,sales:true,color:C.text},
- {label:"Monthly gross sales",value:metrics?money(metrics.month):"—",prior:metrics?"Previous month · "+money(metrics.previousMonth):"Preparing comparison",comparison:metrics?salesPercentage(metrics.month,metrics.previousMonth):null,sales:true,color:C.text},
+ {label:metrics?.refunds?"Today’s net sales":"Today’s gross sales",value:metrics?money(metrics.today):"—",prior:metrics?"Yesterday · "+money(metrics.yesterday):"Preparing comparison",comparison:metrics?salesPercentage(metrics.today,metrics.yesterday):null,breakdown:metrics?.refunds?"Gross "+money(metrics.refunds.grossToday)+" · Refunds "+money(metrics.refunds.today):undefined,sales:true,color:C.text},
+ {label:metrics?.refunds?"Monthly net sales":"Monthly gross sales",value:metrics?money(metrics.month):"—",prior:metrics?"Previous month · "+money(metrics.previousMonth):"Preparing comparison",comparison:metrics?salesPercentage(metrics.month,metrics.previousMonth):null,breakdown:metrics?.refunds?"Gross "+money(metrics.refunds.grossMonth)+" · Refunds "+money(metrics.refunds.month):undefined,sales:true,color:C.text},
  {label:"Transactions",value:metrics?String(metrics.count):"—",prior:"Recorded sales today",color:C.text},
  {label:"Out of stock",value:metrics?String(metrics.out):"—",prior:"Products with zero stock",color:metrics?.out?C.red:C.text},
  {label:"Low stock products",value:metrics?String(metrics.low):"—",prior:metrics?metrics.out+" out · "+metrics.low+" low · "+metrics.products+" total":"Products monitored",color:health==="critical"?C.red:health==="restock"?C.warning:C.success}
@@ -23,7 +23,7 @@ export function DashboardSummary({metrics,money}:{metrics:DashboardMetrics|null;
  return <View key={card.label} style={{flexBasis:basis,flexGrow:1,minWidth:145}}><SummaryCard style={{minHeight:112,padding:11,gap:5}}>
  <Text style={{color:C.muted,fontSize:UI_TYPE.body,fontWeight:"700",lineHeight:19}}>{card.label}</Text>
  <Text adjustsFontSizeToFit numberOfLines={1} style={{fontSize:24,fontWeight:"900",color:card.color,fontVariant:["tabular-nums"]}}>{card.value}</Text>
- <View style={{gap:5}}><Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{card.prior}</Text>
+ <View style={{gap:5}}><Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{card.prior}</Text>{card.breakdown?<Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{card.breakdown}</Text>:null}
  {card.sales?<Text accessibilityLabel={change==null?"No previous-period baseline":(change===0?"Unchanged":change>0?"Increase":"Decrease")+" "+Math.abs(change).toFixed(1)+" percent"} style={{color:tone,fontSize:15,fontWeight:"900",fontVariant:["tabular-nums"]}}>{!metrics?"—":change==null?"No previous-period baseline":change===0?"— 0.0%":(change>0?"↑ ":"↓ ")+Math.abs(change).toFixed(1)+"%"}</Text>:null}
  </View></SummaryCard></View>;
  })}</View>;

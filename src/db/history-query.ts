@@ -7,7 +7,9 @@ type Params=(string|number|null)[];
 export type HistoryFilter={search:string;from:string;to:string;kind:string};
 export type HistoryPage<T>={rows:T[];count:number;page:number;totalCentavos:number};
 export type ActivityRow=ReportActivity&{old_value:string;raw_details:string;id:number};
-export type SalesMetrics={todayCentavos:number;yesterdayCentavos:number;monthCentavos:number;previousMonthCentavos:number;todayCount:number};
+export type RefundMetrics={todayRefundCentavos:number;yesterdayRefundCentavos:number;monthRefundCentavos:number;previousMonthRefundCentavos:number};
+export type SalesMetrics={todayCentavos:number;yesterdayCentavos:number;monthCentavos:number;previousMonthCentavos:number;todayCount:number;refunds?:RefundMetrics};
+export function netSalesMetrics(metrics:SalesMetrics){const r=metrics.refunds;return {today:metrics.todayCentavos-(r?.todayRefundCentavos??0),yesterday:metrics.yesterdayCentavos-(r?.yesterdayRefundCentavos??0),month:metrics.monthCentavos-(r?.monthRefundCentavos??0),previousMonth:metrics.previousMonthCentavos-(r?.previousMonthRefundCentavos??0)};}
 export type HistorySummary=SalesMetrics&{categorySales:{category:string;total:number}[];sales:ReportSale[]};
 export const EMPTY_HISTORY_FILTER:HistoryFilter={search:"",from:"",to:"",kind:"All"};
 export async function createHistoryIndexes(db:MigrationDatabase){
@@ -100,7 +102,19 @@ export async function readSalesMetrics(db:CheckoutDatabase,id:string,now=new Dat
  COALESCE(SUM(CASE WHEN date(created_at,'localtime')=? THEN 1 ELSE 0 END),0) todayCount FROM (${b.sql}) WHERE date(created_at,'localtime')>=? AND date(created_at,'localtime')<?`,[today,yesterday,month,previousMonth,today,...b.params,start,next]);
  if(!metrics)throw Error("Sales metrics unavailable.");
  for(const v of [metrics.todayCentavos,metrics.yesterdayCentavos,metrics.monthCentavos,metrics.previousMonthCentavos,metrics.todayCount])safeAmount(v);
- return metrics;
+ if(!universal)return metrics;
+ const refunds=await db.getFirstAsync<RefundMetrics>(`SELECT COALESCE(SUM(CASE WHEN date(created_at,\'localtime\')=? THEN total_centavos ELSE 0 END),0) todayRefundCentavos,
+ COALESCE(SUM(CASE WHEN date(created_at,\'localtime\')=? THEN total_centavos ELSE 0 END),0) yesterdayRefundCentavos,
+ COALESCE(SUM(CASE WHEN strftime(\'%Y-%m\',created_at,\'localtime\')=? THEN total_centavos ELSE 0 END),0) monthRefundCentavos,
+ COALESCE(SUM(CASE WHEN strftime(\'%Y-%m\',created_at,\'localtime\')=? THEN total_centavos ELSE 0 END),0) previousMonthRefundCentavos FROM sale_refunds WHERE business_id=? AND date(created_at,\'localtime\')>=? AND date(created_at,\'localtime\')<?`,[today,yesterday,month,previousMonth,id,start,next]);
+ if(!refunds)throw Error("Refund metrics unavailable.");for(const v of Object.values(refunds))safeAmount(v);
+ return {...metrics,refunds};
+}
+/** Gross receipts for a date range, independent of receipt search and pagination. */
+export async function readPeriodGrossSales(db:CheckoutDatabase,id:string,from:string,to:string){
+ const universal=await engine(db,id)==="universal",b=base(id,universal,false),w=filters(id,{search:"",from,to,kind:"All"},false,universal);
+ const result=await db.getFirstAsync<{total:number}>("SELECT COALESCE(SUM(h.total_centavos),0) total FROM ("+b.sql+") h"+w.where,[...b.params,...w.params]);
+ return safeAmount(result?.total??0);
 }
 export async function readHistoryDashboard(db:CheckoutDatabase,id:string,now=new Date()):Promise<HistorySummary>{
  const universal=await engine(db,id)==="universal",b=base(id,universal,false);

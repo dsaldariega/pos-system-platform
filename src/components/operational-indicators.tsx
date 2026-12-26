@@ -1,3 +1,4 @@
+import {netSalesMetrics} from "../db/history-query";
 import {formatStock} from "../domain/selling";
 import {sellableStock} from "../db/operational-catalog";
 import {expiryAlertLabel} from "../features/inventory/expiry-status";
@@ -12,11 +13,12 @@ import {TOUCH_TARGET} from "../theme/ui-metrics";
 const money=(v:number)=>"₱"+(v/100).toFixed(2);
 export function SalesComparisonIndicator({state,onRetry,compact=false}:{state:SalesMetricsState;onRetry:()=>void;compact?:boolean}){
  const {colors:C}=useTheme();
- const delta=state.status==="ready"?salesPercentage(state.data.todayCentavos,state.data.yesterdayCentavos):null;
+ const net=state.status==="ready"?netSalesMetrics(state.data):null;
+ const delta=net?salesPercentage(net.today,net.yesterday):null;
  const tone=delta===null||delta===0?C.muted:delta>0?C.success:C.red;
  const background=delta===null||delta===0?C.bg:delta>0?C.successBg:C.redBg;
- const label=state.status==="loading"?"Preparing…":state.status==="error"?"Unavailable":delta===null?money(state.data.todayCentavos):delta===0?"0.0%":(delta>0?"↑ ":"↓ ")+Math.abs(delta).toFixed(1)+"%";
- const detail=state.status==="error"?"Tap to retry":state.status==="loading"?"Sales":delta===null?"No baseline":"vs yesterday";
+ const label=state.status==="loading"?"Preparing…":state.status==="error"?"Unavailable":delta===null?money(net?.today??0):delta===0?"0.0%":(delta>0?"↑ ":"↓ ")+Math.abs(delta).toFixed(1)+"%";
+ const detail=state.status==="error"?"Tap to retry":state.status==="loading"?"Sales":delta===null?"Net · no baseline":"Net vs yesterday";
  return <Pressable accessibilityRole={state.status==="error"?"button":"text"} accessibilityLabel={label+" "+detail} disabled={state.status!=="error"} onPress={onRetry} style={{minHeight:TOUCH_TARGET,justifyContent:"center",flexShrink:0,paddingHorizontal:compact?6:10,paddingVertical:4,borderRadius:C.radiusControl,borderWidth:1,borderColor:delta===null||delta===0?C.border:tone,backgroundColor:background}}>
   <Text style={{color:tone,fontSize:compact?12:14,fontWeight:"900",fontVariant:["tabular-nums"]}}>{label}</Text>
   <Text style={{color:tone,fontSize:10}}>{detail}</Text>

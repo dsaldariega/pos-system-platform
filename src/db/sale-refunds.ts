@@ -1,3 +1,4 @@
+import {readPeriodGrossSales} from "./history-query";
 import {serialConfig} from "./serial-inventory";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
@@ -121,5 +122,6 @@ export async function readRefundSummary(db:CheckoutDatabase,b:string,from:string
  if(from){clauses.push("date(r.created_at,'localtime')>=?");params.push(from);}
  if(to){clauses.push("date(r.created_at,'localtime')<=?");params.push(to);}
  const rows=await db.getAllAsync<{id:number;invoice_no:string;created_at:string;reason:string;total_centavos:number}>("SELECT r.id,s.invoice_no,r.created_at,r.reason,r.total_centavos FROM sale_refunds r JOIN universal_sales s ON s.business_id=r.business_id AND s.id=r.sale_id WHERE "+clauses.join(" AND ")+" ORDER BY r.created_at DESC,r.id DESC",params);
- return {rows,totalCentavos:sumCentavos(rows.map(r=>r.total_centavos))};
+ const totalCentavos=sumCentavos(rows.map(r=>r.total_centavos)),grossCentavos=await readPeriodGrossSales(db,b,from,to);
+ return {rows,totalCentavos,grossCentavos,netCentavos:grossCentavos-totalCentavos};
 }

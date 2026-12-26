@@ -156,6 +156,7 @@ test("sales comparison handles neutral, negative and missing baseline",()=>{
  assert.equal(salesPercentage(8000,10000),-20);
  assert.equal(salesPercentage(10000,10000),0);
  assert.equal(salesPercentage(0,10000),-100);
+ assert.equal(salesPercentage(-5000,10000),-150);
  assert.equal(salesPercentage(10000,0),null);
  assert.equal(salesPercentage(0,0),null);
 });
@@ -168,7 +169,7 @@ test("header metrics reconcile with dashboard and local calendar boundaries",asy
   const now=new Date(2026,11,26,12,0);
   const rows=[{date:new Date(2026,11,26,0,0),amount:12500},{date:new Date(2026,11,25,23,59),amount:10000},{date:new Date(2026,10,30,12,0),amount:8000},{date:new Date(2026,9,31,12,0),amount:5000}];
   for(const [i,r] of rows.entries())await a.db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at) VALUES(?,?,?,?,?,?,0,?)",[id,i+1,"req-"+i,"INV-"+i,r.amount,r.amount,r.date.toISOString().slice(0,19).replace("T"," ")]);
-  assert.deepEqual(await readSalesMetrics(a.db,id,now),{todayCentavos:12500,yesterdayCentavos:10000,monthCentavos:22500,previousMonthCentavos:8000,todayCount:1});
+  assert.deepEqual(await readSalesMetrics(a.db,id,now),{todayCentavos:12500,yesterdayCentavos:10000,monthCentavos:22500,previousMonthCentavos:8000,todayCount:1,refunds:{todayRefundCentavos:0,yesterdayRefundCentavos:0,monthRefundCentavos:0,previousMonthRefundCentavos:0}});
  }finally{a.sqlite.close();}
 });
 
@@ -466,4 +467,21 @@ test("serialized stock and standalone deposit liabilities survive backup and rep
   assert.equal((await restored.issueDeposit(deposit)).replayed,true);
   assert.equal((await restored.returnDeposit(returned)).replayed,true);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("refund-aware metrics use the actual refund day, preserve gross totals and allow negative net sales",async()=>{
+ const a=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"P",name:"Product",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:4,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+  const sale=await s.checkout({requestId:"yesterday-sale",tenderCentavos:5000,lines:[{productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:5000,mode:"quantity"}]});
+  const now=new Date(2026,11,26,12),yesterday=new Date(2026,11,25,12),timestamp=(d:Date)=>d.toISOString().slice(0,19).replace("T"," ");
+  await a.db.runAsync("UPDATE universal_sales SET created_at=? WHERE business_id=? AND id=?",[timestamp(yesterday),"b",sale.id]);
+  const refund=await s.refund({saleId:sale.id,requestId:"refund-today",reason:"Returned",lines:[{lineNo:1,restock:false}]});
+  await a.db.runAsync("UPDATE sale_refunds SET created_at=? WHERE business_id=? AND id=?",[timestamp(now),"b",refund.id]);
+  const metrics=await readSalesMetrics(a.db,"b",now);
+  assert.equal(metrics.todayCentavos,0);assert.equal(metrics.yesterdayCentavos,5000);
+  assert.equal(metrics.refunds?.todayRefundCentavos,5000);assert.equal(metrics.refunds?.yesterdayRefundCentavos,0);
+  const summary=await s.refundSummary("2026-12-26","2026-12-26");assert.equal(summary.grossCentavos,0);assert.equal(summary.netCentavos,-5000);
+  assert.equal((await s.refundSummary("2026-12-25","2026-12-26")).netCentavos,0);
+ }finally{a.sqlite.close();}
 });
