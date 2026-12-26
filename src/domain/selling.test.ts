@@ -1,3 +1,5 @@
+import {toBaseMeasurement,quoteMeasuredQuantity} from "./measurement";
+import {allocateStockLots} from "./batch-allocation";
 import {quoteAgriVetOption,quoteOperationalOption} from "./agrivet-selling";
 import {calculateSale} from "../utils/sales";
 import test from "node:test";
@@ -35,4 +37,26 @@ test("AgriVet rejects unsupported stock scales and invalid peso options",()=>{
  assert.throws(()=>quoteAgriVetOption({...kilo,quantityScale:100},100,"quantity"));
  assert.throws(()=>quoteAgriVetOption({...kilo,id:"sack"},100,"value"));
  assert.throws(()=>quoteAgriVetOption(kilo,1.5,"quantity"));
+});
+
+test("measurement dimensions retain exact integer base units and independent prices",()=>{
+ assert.deepEqual(toBaseMeasurement("meter",1250),{unit:"millimeter",quantity:1250});
+ assert.deepEqual(toBaseMeasurement("liter",750),{unit:"milliliter",quantity:750});
+ assert.deepEqual(toBaseMeasurement("kilogram",250),{unit:"gram",quantity:250});
+ assert.deepEqual(toBaseMeasurement("piece",12),{unit:"piece",quantity:12});
+ assert.deepEqual(quoteMeasuredQuantity("meter",1250,8000),{stock:{unit:"millimeter",quantity:1250},totalCentavos:10000});
+ assert.throws(()=>toBaseMeasurement("piece",1.5));
+ assert.throws(()=>quoteMeasuredQuantity("liter",1,1));
+});
+test("FEFO allocation excludes expired lots and preserves input balances",()=>{
+ const lots=[{id:"late",quantity:10,expiryDate:"2027-03-01",receivedAt:"2026-12-01"},{id:"expired",quantity:100,expiryDate:"2026-12-25",receivedAt:"2026-12-01"},{id:"early",quantity:4,expiryDate:"2027-01-01",receivedAt:"2026-12-10"},{id:"unknown",quantity:10,expiryDate:null,receivedAt:"2026-12-01"}];
+ assert.deepEqual(allocateStockLots(lots,7,"2026-12-26"),[{lotId:"early",quantity:4},{lotId:"late",quantity:3}]);
+ assert.equal(lots[2].quantity,4);
+ assert.throws(()=>allocateStockLots(lots,15,"2026-12-26",{requireExpiry:true}),/Insufficient/);
+ assert.throws(()=>allocateStockLots([...lots,lots[0]],1,"2026-12-26"),/duplicate/);
+});
+test("lot date policy explicitly handles expiry today",()=>{
+ const lot={id:"today",quantity:5,expiryDate:"2026-12-26",receivedAt:"2026-12-01"};
+ assert.deepEqual(allocateStockLots([lot],1,"2026-12-26"),[{lotId:"today",quantity:1}]);
+ assert.throws(()=>allocateStockLots([lot],1,"2026-12-26",{excludeDueToday:true}),/Insufficient/);
 });

@@ -1,3 +1,4 @@
+import {buildVariantCombinations,buildVariantSkuDrafts} from "./variant-drafts";
 import {assertCatalogCapabilities,assertCheckoutCapability} from "./catalog-capabilities";
 import {expiryStatus} from "../features/inventory/expiry-status";
 import {demoMenuCatalog} from "./demo-menu";
@@ -59,4 +60,17 @@ test("expiry warnings use local calendar date boundaries",()=>{
  assert.equal(expiryStatus("2027-01-25","2026-12-26"),"expiring-soon");
  assert.equal(expiryStatus("2027-01-26","2026-12-26"),"current");
  assert.equal(expiryStatus("2027-02-30","2026-12-26"),"unknown");
+});
+
+test("variant combinations create independent SKU prices and stock drafts",()=>{
+ const combos=buildVariantCombinations([{name:"Size",values:["S","M"]},{name:"Color",values:["Black","White"]}]);
+ assert.equal(combos.length,4);
+ const inputs=Object.fromEntries(combos.map((v,i)=>[v.key,{sku:"TEE-"+i,priceCentavos:10000+i*100,openingStock:i+1,lowStock:1}]));
+ const drafts=buildVariantSkuDrafts({name:"Shirt",category:"Apparel"},combos,inputs);
+ assert.equal(new Set(drafts.map(v=>v.sku)).size,4);
+ assert.deepEqual(drafts.map(v=>v.openingStock),[1,2,3,4]);
+ assert.equal(drafts[3].options[0].priceCentavos,10300);
+ assert.throws(()=>buildVariantCombinations([{name:"Size",values:["S","s"]}]));
+ assert.throws(()=>buildVariantCombinations([{name:"Size",values:["S","M"]},{name:"Color",values:["Black","White"]}],3));
+ assert.throws(()=>buildVariantSkuDrafts({name:"Shirt",category:"Apparel"},combos,{}));
 });

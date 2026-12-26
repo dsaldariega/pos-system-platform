@@ -119,3 +119,8 @@ Setup, inventory, checkout, and backup validation use shared implemented capabil
 ## v1.1.0 Phase 5B.1 — Piece CSV metadata
 
 Piece-based catalog CSV accepts optional batch and expiry columns, with template capability validation before any mutation. Missing columns preserve existing values on update; present empty values clear them. Setup and inventory offer metadata-aware templates and exports where enabled. Existing CSV headers, prices, packs, images and integer stock behavior are preserved. Regression definitions added, not executed. No database schema change.
+
+
+## v1.1.0 Phase 5B.2 — Domain expansion foundations
+
+New pure domain functions define exact measurement conversions (piece, gram/kg, millimeter/cm/m and milliliter/liter), FEFO lot allocation with explicit date/unknown-expiry policy, and independent variant SKU draft generation with bounded combinations. These are deliberately not enabled in operational profiles yet. New persisted base units require a coordinated SQLite and backup migration. Lot allocation needs an atomic stock ledger and reconciliation with checkout, and variant families require durable identity and UI. Existing quote rounding and historical stock are not changed. Regression definitions added to existing test entrypoints; no tests executed.
