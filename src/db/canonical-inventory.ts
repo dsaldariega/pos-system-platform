@@ -1,3 +1,4 @@
+import {normalizeBarcodes,replaceProductBarcodes} from "./product-barcodes";
 import {serialConfig,normalizeSerial} from "./serial-inventory";
 import {isService} from "./service-products";
 import {isMadeToOrder,setMadeToOrder} from "./made-to-order";
@@ -19,9 +20,10 @@ import {readEngine} from "./engine-selection";
 import {isStockUnit,validateSellingOption,type SellingOption,type StockUnit} from "../domain/selling";
 import {applyStockMovement,type MovementKind} from "../domain/stock-movement";
 import {createWriteQueue} from "./write-queue";
-export type CatalogDraft={service?:boolean;ingredientOnly?:boolean;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
+export type CatalogDraft={barcodes?:readonly string[];service?:boolean;ingredientOnly?:boolean;sku:string;name:string;category:string;subcategory:string;imageUri:string|null;batchNumber?:string|null;expiryDate?:string|null;stockUnit:StockUnit;openingStock:number;lowStock:number;allowValueSale:boolean;options:readonly SellingOption[]};
 type ProductRow={id:number;stock_unit:StockUnit;stock_units:number;archived:number;batch_number?:string|null;expiry_date?:string|null};
 export function validateCatalogDraft(p:CatalogDraft){
+ if(p.barcodes!==undefined){normalizeBarcodes(p.barcodes);if(p.ingredientOnly&&p.barcodes.length)throw Error("Ingredient-only stock cannot have cashier barcodes.");}
  if(p.expiryDate!==undefined&&p.expiryDate!==null&&!validDateKey(p.expiryDate))throw Error("Expiry must be a valid YYYY-MM-DD date.");
  if(!p.sku.trim()||!p.name.trim()||!p.category.trim()||p.category.trim().toLowerCase()==="all")throw Error("SKU, name and category are required.");
  if(!isStockUnit(p.stockUnit)||![p.openingStock,p.lowStock].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error("Invalid stock quantity.");
@@ -69,6 +71,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const cat=await category(businessId,p.category);
     await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.stockUnit,0,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
     await options(businessId,id,p.options);
+    if(p.barcodes!==undefined)await replaceProductBarcodes(db,businessId,id,p.barcodes);
     if(p.service)await db.runAsync("INSERT INTO service_products(business_id,product_id) VALUES(?,?)",[businessId,id]);
     if(p.ingredientOnly)await db.runAsync("INSERT INTO ingredient_products(business_id,product_id) VALUES(?,?)",[businessId,id]);
     if(p.openingStock>0)await movement(businessId,{id,stock_unit:p.stockUnit,stock_units:0,archived:0},"opening",p.openingStock,"product-"+id);
@@ -81,7 +84,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const rows=input.map(p=>({...p,options:p.options.map(o=>({...o}))}));
    if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();
-   for(const p of rows){validateCatalogDraft(p);assertCatalogCapabilities("agrivet",p);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
+   for(const p of rows){validateCatalogDraft(p);if(p.barcodes!==undefined)throw Error("Manage barcodes in product editor, not CSV.");assertCatalogCapabilities("agrivet",p);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
    return transaction(businessId,async()=>{
     if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id='agrivet'",[businessId])))throw Error("AgriVet import requires an AgriVet business.");
     let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
@@ -144,7 +147,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    });
   },
   create(businessId:string,draft:CatalogDraft){
-   const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
+   const p={...draft,barcodes:draft.barcodes===undefined?undefined:normalizeBarcodes(draft.barcodes),options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(!profile)throw Error("Business unavailable.");
@@ -172,7 +175,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    });
   },
   edit(businessId:string,id:number,draft:CatalogDraft){
-   const p={...draft,options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
+   const p={...draft,barcodes:draft.barcodes===undefined?undefined:normalizeBarcodes(draft.barcodes),options:draft.options.map(o=>({...o}))};validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const old=await getProduct(businessId,id);if(await serialConfig(db,businessId,id)&&(p.batchNumber||p.expiryDate||p.options.length!==1||p.options[0].id!=="piece"||p.options[0].stockPerOption!==1||p.options[0].quantityScale!==1))throw Error("Serial products require individual pieces without batch metadata.");if(old.stock_unit!==p.stockUnit)throw Error("Inventory unit cannot change.");
     if(await isService(db,businessId,id)!==!!p.service||await isIngredientOnly(db,businessId,id)!==!!p.ingredientOnly)throw Error("Product role cannot change after creation.");
@@ -183,6 +186,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const cat=await category(businessId,p.category);
     await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,p.batchNumber===undefined?old.batch_number??null:p.batchNumber?.trim()||null,p.expiryDate===undefined?old.expiry_date??null:p.expiryDate,businessId,id]);
     await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);await options(businessId,id,p.options);
+    if(p.barcodes!==undefined)await replaceProductBarcodes(db,businessId,id,p.barcodes);
     await recordCatalogChange(db,businessId,id,before,"Manual edit");
    });
   },

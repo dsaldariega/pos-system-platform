@@ -1,3 +1,4 @@
+import {findBarcodeProduct} from "../features/pos/barcode-lookup";
 import {refundAmount} from "./sale-refunds";
 import {recipeConfiguration} from "../domain/preparation";
 import {appendCanonicalLine,checkoutLines,remainingCanonicalStock} from "../features/pos/canonical-cart";
@@ -484,4 +485,24 @@ test("refund-aware metrics use the actual refund day, preserve gross totals and 
   const summary=await s.refundSummary("2026-12-26","2026-12-26");assert.equal(summary.grossCentavos,0);assert.equal(summary.netCentavos,-5000);
   assert.equal((await s.refundSummary("2026-12-25","2026-12-26")).netCentavos,0);
  }finally{a.sqlite.close();}
+});
+
+test("barcode aliases preserve leading zeros, reject conflicts and restore with the business",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b"),draft={sku:"WATER",name:"Water",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece" as const,openingStock:4,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece" as const,stockPerOption:1,priceCentavos:5000,quantityScale:1}]};
+  const id=await s.inventory.create("b",{...draft,barcodes:["001234","BOX-A"]});
+  await assert.rejects(s.inventory.create("b",{...draft,sku:"OTHER",barcodes:["box-a"]}),/barcode/i);
+  await assert.rejects(s.inventory.create("b",{...draft,sku:"001234"}),/barcode/i);
+  await assert.rejects(s.inventory.create("b",{...draft,sku:"OTHER",barcodes:["water"]}),/SKU/i);
+  const products=await s.catalog(),match=findBarcodeProduct(products,"001234");
+  assert.equal(match.status,"matched");if(match.status==="matched")assert.equal(match.product.id,id);
+  assert.equal(findBarcodeProduct(products,"1234").status,"not-found");
+  assert.equal(findBarcodeProduct(products,"water").status,"matched");
+  await s.inventory.edit("b",id,{...draft,barcodes:["001234","NEW-A"]});
+  assert.equal(findBarcodeProduct(await s.catalog(),"BOX-A").status,"not-found");
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,26);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  assert.equal(findBarcodeProduct(await createCanonicalSession(b.db,"b").catalog(),"001234").status,"matched");
+ }finally{a.sqlite.close();b.sqlite.close();}
 });

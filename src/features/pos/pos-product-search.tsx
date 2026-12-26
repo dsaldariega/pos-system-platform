@@ -7,7 +7,7 @@ import {findBarcodeProduct,type ProductSelectionResult} from "./barcode-lookup";
 
 type Props<T>={products:readonly T[];value:string;onChange:(value:string)=>void;onSelect:(product:T)=>ProductSelectionResult;disabled?:boolean};
 /** Keyboard-wedge scanners must terminate each scan with Enter. No camera or global key listener. */
-export function PosProductSearch<T extends {sku:string}>({products,value,onChange,onSelect,disabled=false}:Props<T>){
+export function PosProductSearch<T extends {sku:string;barcodes?:readonly string[]}>({products,value,onChange,onSelect,disabled=false}:Props<T>){
  const {colors:C}=useTheme();
  const input=useRef<React.ComponentRef<typeof TextInput>>(null),buffer=useRef(value);
  const [scanMode,setScanMode]=useState(false),[notice,setNotice]=useState("");
@@ -34,7 +34,7 @@ export function PosProductSearch<T extends {sku:string}>({products,value,onChang
   if(disabled||!raw.trim()||raw!==buffer.current)return;
   const match=findBarcodeProduct(products,raw);
   if(match.status!=="matched"){
-   setNotice(match.status==="ambiguous"?"Multiple products share this SKU. Select the correct product manually.":"No exact SKU match. Check the code or select a product from the results.");
+   setNotice(match.status==="ambiguous"?"Multiple products share this code. Select the correct product manually.":"No exact SKU or barcode match. Check the code or select a product from the results.");
    if(scanMode)clear();
    return;
   }
@@ -54,8 +54,8 @@ export function PosProductSearch<T extends {sku:string}>({products,value,onChang
  return <View style={{flex:1,minWidth:0,gap:4}}>
   <View style={{flexDirection:"row",alignItems:"center",gap:6}}>
    <TextInput ref={input} value={value} onChangeText={v=>{buffer.current=v;onChange(v);setNotice("");}} editable={!disabled}
-    accessibilityLabel={scanMode?"Scan product SKU":"Search products or enter exact SKU"}
-    placeholder={scanMode?"Scan SKU + Enter":"Search name or scan SKU"} placeholderTextColor={C.muted}
+    accessibilityLabel={scanMode?"Scan product barcode or SKU":"Search products or enter exact barcode or SKU"}
+    placeholder={scanMode?"Scan barcode + Enter":"Search name, SKU or barcode"} placeholderTextColor={C.muted}
     autoCorrect={false} autoCapitalize="none" returnKeyType="search" submitBehavior="submit"
     showSoftInputOnFocus={!scanMode} onSubmitEditing={e=>submit(e.nativeEvent.text)}
     style={{flex:1,minWidth:0,minHeight:TOUCH_TARGET,paddingHorizontal:12,paddingVertical:9,borderWidth:1,borderColor:scanMode?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:scanMode?C.pale:C.surfaceAlt,color:C.text,fontSize:UI_TYPE.body,opacity:disabled?0.6:1}}/>

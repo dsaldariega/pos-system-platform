@@ -1,3 +1,4 @@
+import {deleteBarcodeRows} from "./product-barcodes";
 import {deleteSerialTables} from "./serial-inventory";
 import {deleteDepositTables} from "./container-deposits";
 import {deleteRefundTables} from "./sale-refunds";
@@ -28,6 +29,7 @@ export async function insertUniversalTables(db:CheckoutDatabase,businessId:strin
  }
 }
 export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){
+ await deleteBarcodeRows(db,businessId);
  await deleteSerialTables(db,businessId);
  await deleteDepositTables(db,businessId);
  await deleteRefundTables(db,businessId);
@@ -82,7 +84,7 @@ export function createUniversalPersistence(db:CheckoutDatabase){
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM made_to_order_products WHERE business_id=?",[businessId]))?.n)throw Error("Made-to-order records require complete business restore.");
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM service_products WHERE business_id=?",[businessId]))?.n)throw Error("Service records require complete business restore.");
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM sale_refunds WHERE business_id=?",[businessId]))?.n)throw Error("Refund records require complete business restore.");
-    for(const table of ["serial_configs","container_deposits"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[businessId]))?.n)throw Error("Serial or deposit records require complete business restore.");
+    for(const table of ["serial_configs","container_deposits","product_barcodes"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[businessId]))?.n)throw Error("Serial or deposit records require complete business restore.");
     await deleteUniversalTables(db,businessId);
     await insertUniversalTables(db,businessId,snapshot);
     return readUniversalTables(db,businessId);
