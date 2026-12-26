@@ -109,3 +109,8 @@ Startup attempts a validated AgriVet catalog cutover before mounting the operati
 ## v1.1.0 Phase 4A — Operational parity (development)
 
 Universal operational screens include the daily comparison and stock alert indicators. The comparison uses an aggregate-only sales query shared with dashboard reporting, integer centavos, the full previous local calendar day, explicit loading/error/no-baseline/neutral states, and invalidation after completed checkout, foreground resume and date rollover. Stock alerts use the shared catalog, include gram and piece quantities, and provide an inventory action when safe. Legacy migration-blocked businesses retain their existing UI temporarily. New regression definitions are included; no tests or device checks were executed. Query-plan optimization, compact overflow layout and complete legacy retirement remain follow-up work.
+
+
+## v1.1.0 Phase 5A — Reusable catalog capability policy (development)
+
+Setup, inventory, checkout, and backup validation use shared implemented capability policies. General Retail now supports optional SKU-level batch and expiry metadata like AgriVet, with a 30-calendar-day warning and combined inventory alerts. Existing rounding and schema remain unchanged. This is one batch/expiry reference per SKU, not multi-lot inventory, FEFO allocation or prescription dispensing. Warnings are informational, not checkout restrictions. Piece CSV metadata and other reusable capabilities remain follow-up work. Regression definitions added; tests not executed.

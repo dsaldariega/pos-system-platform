@@ -1,4 +1,4 @@
-import type {BusinessTemplateId} from "./types";
+import {isAvailableTemplate,type BusinessTemplateId} from "./types";
 import type {StockUnit} from "../domain/selling";
 export type SellingMode="PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT";
 export interface TemplateCapabilities{
@@ -10,7 +10,7 @@ export type Engine="legacy"|"universal";
 export type CapabilityProfile={engine:Engine|null;available:TemplateCapabilities;planned:TemplateCapabilities};
 const none:TemplateCapabilities={stockUnits:[],sellingModes:[],batchExpiry:false,variants:false,modifiers:false,recipeInventory:false,barcode:false,orderTypes:false};
 const agrivet:TemplateCapabilities={...none,stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true};
-const retail:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE","PACK"]};
+const retail:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE","PACK"],batchExpiry:true};
 const menu:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE"]};
 const food:TemplateCapabilities={...none,stockUnits:["piece","gram"],sellingModes:["PIECE","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,orderTypes:true};
 /** Single capability source. Planned features are never authorization to perform an operation. */
@@ -33,4 +33,10 @@ export function assertTemplateEngine(id:BusinessTemplateId,engine:string){
 }
 export function assertAvailableStockUnit(id:BusinessTemplateId,unit:StockUnit){
  if(!getCapabilityProfile(id).available.stockUnits.includes(unit))throw Error("Inventory unit is unavailable for this template.");
+}
+
+/** Resolve implemented capabilities only. */
+export function getAvailableCapabilities(id:string):TemplateCapabilities{
+ if(!isAvailableTemplate(id))throw Error("Unknown or unavailable business template.");
+ return getCapabilityProfile(id).available;
 }

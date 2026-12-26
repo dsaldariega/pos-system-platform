@@ -1,3 +1,5 @@
+import {assertCatalogCapabilities,assertCheckoutCapability} from "./catalog-capabilities";
+import {expiryStatus} from "../features/inventory/expiry-status";
 import {demoMenuCatalog} from "./demo-menu";
 import {assertPieceTemplateOptions,buildRetailOptions} from "./retail-options";
 import {demoRetailCatalog} from "./demo-retail";
@@ -40,3 +42,21 @@ test("operational capabilities are distinct from planned capabilities",()=>{
 test("General Template is the first available choice; food service starts with item selling",()=>{assert.equal(TEMPLATE_REGISTRY[0].id,"general-retail");assert.equal(TEMPLATE_REGISTRY[0].name,"General Template");assert.equal(TEMPLATE_REGISTRY[1].id,"agrivet");assert.equal(TEMPLATE_REGISTRY[2].id,"milk-tea-coffee");const rows=demoRetailCatalog();assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));});
 
 test("menu templates have distinct valid catalogs and no false modifier or recipe capability",()=>{for(const id of ["milk-tea-coffee","restaurant-quick-service"] as const){const rows=demoMenuCatalog(id);assert.equal(rows.length,80);assert.equal(new Set(rows.map(p=>p.sku)).size,80);assert.ok(rows.every(p=>p.stockPieces>0&&p.unitPriceCentavos>0));assert.equal(getOperationalTemplate(id).capabilities.modifiers,false);assert.doesNotThrow(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[])));assert.throws(()=>assertPieceTemplateOptions(id,buildRetailOptions(10000,[{id:"pack",label:"Pack",pieces:2,priceCentavos:15000}])));}});
+
+test("catalog policy permits only implemented capabilities",()=>{
+ const draft={stockUnit:"piece" as const,options:buildRetailOptions(1500,[]),allowValueSale:false,batchNumber:"B1",expiryDate:"2027-01-25"};
+ assert.doesNotThrow(()=>assertCatalogCapabilities("general-retail",draft));
+ assert.throws(()=>assertCatalogCapabilities("milk-tea-coffee",draft),/Batch and expiry/);
+ assert.throws(()=>assertCatalogCapabilities("general-retail",{...draft,expiryDate:"2027-02-30"}),/Expiry/);
+ const pack=buildRetailOptions(1500,[{id:"box",label:"Box",pieces:6,priceCentavos:8000}])[1];
+ assert.doesNotThrow(()=>assertCheckoutCapability("general-retail",pack,"quantity"));
+ assert.throws(()=>assertCheckoutCapability("restaurant-quick-service",pack,"quantity"),/unavailable/);
+ assert.throws(()=>assertCheckoutCapability("general-retail",pack,"value"),/unavailable/);
+});
+test("expiry warnings use local calendar date boundaries",()=>{
+ assert.equal(expiryStatus("2026-12-25","2026-12-26"),"expired");
+ assert.equal(expiryStatus("2026-12-26","2026-12-26"),"due-today");
+ assert.equal(expiryStatus("2027-01-25","2026-12-26"),"expiring-soon");
+ assert.equal(expiryStatus("2027-01-26","2026-12-26"),"current");
+ assert.equal(expiryStatus("2027-02-30","2026-12-26"),"unknown");
+});

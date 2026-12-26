@@ -1,3 +1,6 @@
+import {getCapabilityProfile} from "../templates/capabilities";
+import {expiryAlertLabel} from "../features/inventory/expiry-status";
+import {localDateKey} from "../features/pos/report-period";
 import {useSalesMetrics} from "../features/pos/use-sales-metrics";
 import {SalesComparisonIndicator,StockAlertIndicator,StockAlertsDialog,getOperationalStockAlerts} from "../components/operational-indicators";
 import {HeaderAction} from "../components/header-action";
@@ -45,7 +48,9 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [initializing,setInitializing]=useState(true);
  const [salesRevision,setSalesRevision]=useState(0),[alertsOpen,setAlertsOpen]=useState(false);
  const metrics=useSalesMetrics(session,salesRevision);
- const stockAlerts=useMemo(()=>getOperationalStockAlerts(items),[items]);
+ const capabilities=getCapabilityProfile(business.profile.templateId).available;
+ const today=localDateKey(new Date());
+ const stockAlerts=useMemo(()=>getOperationalStockAlerts(items,capabilities.batchExpiry,today),[items,capabilities.batchExpiry,today]);
  const [settings,setSettings]=useState(false),[appearance,setAppearanceOpen]=useState(false);
  const [csvOpen,setCsvOpen]=useState(false),[category,setCategory]=useState("All"),[sort,setSort]=useState("A–Z"),[status,setStatus]=useState("All");
  const [adjust,setAdjust]=useState<OperationalProduct|null>(null);
@@ -118,13 +123,13 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  {key:"category",label:"CATEGORY",width:145,render:p=><Text style={{color:C.muted,fontSize:14}}>{p.category}</Text>},
  {key:"stock",label:"STOCK",width:110,render:p=><Text style={{color:C.text}}>{presentCanonicalProduct(p).stockLabel}</Text>},
  {key:"price",label:"PRICE",width:110,render:p=><Text style={{color:C.text}}>{presentCanonicalProduct(p).priceLabel}</Text>},
- ...(business.profile.templateId==="agrivet"?[{key:"batch",label:"BATCH",width:110,render:(p:OperationalProduct)=><Text style={{color:C.muted}}>{p.batchNumber||"—"}</Text>},{key:"expiry",label:"EXPIRY",width:115,render:(p:OperationalProduct)=><Text style={{color:C.text}}>{p.expiryDate||"—"}</Text>}]:[]),
+ ...(capabilities.batchExpiry?[{key:"batch",label:"BATCH",width:110,render:(p:OperationalProduct)=><Text style={{color:C.muted}}>{p.batchNumber||"—"}</Text>},{key:"expiry",label:"EXPIRY",width:115,render:(p:OperationalProduct)=><View><Text style={{color:C.text}}>{p.expiryDate||"—"}</Text>{expiryAlertLabel(p.expiryDate,today)?<Text style={{color:expiryAlertLabel(p.expiryDate,today)==="Expired"?C.red:C.warning,fontSize:11}}>{expiryAlertLabel(p.expiryDate,today)}</Text>:null}</View>}]:[]),
  {key:"actions",label:"ACTIONS",width:240,render:p=><View style={{flexDirection:"row",gap:6}}><Button compact secondary label="Edit" disabled={frozen} onPress={()=>setEdit(p)}/><Button compact secondary label="Stock" disabled={frozen} onPress={()=>setAdjust(p)}/></View>} ]}/></TablePanel>:<FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{flex:1}} key={String(columns)} numColumns={columns} data={visible} keyExtractor={p=>String(p.id)} columnWrapperStyle={columns>1?{gap:8}:undefined} contentContainerStyle={{gap:8}} ListEmptyComponent={quick.mode==="all"?<Text style={{color:C.muted,padding:12}}>No products found.</Text>:<QuickAccessEmpty quick={quick}/>} renderItem={({item})=><View style={{minWidth:0,...(list?{flex:1}:tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}>{list?<CatalogListRow sample={session.businessId.startsWith("demo-")} p={{...availablePresentation(item),selectable:!frozen&&availablePresentation(item).selectable}} onPress={()=>selectProduct(item)}/>:<CatalogCard sample={session.businessId.startsWith("demo-")} p={{...availablePresentation(item),selectable:!frozen&&availablePresentation(item).selectable}} compact={!wide} onPress={()=>selectProduct(item)}/>}</View>}/>}
  {tab==="POS"?<CurrentOrder cart={cart} compact={!wide} panelWidth={panelWidth} frozen={frozen} busy={busy} blocked={blocked} initializing={initializing} pendingTender={pending.current?.tender??null} pendingTotal={pendingTotal} tender={tender} onTender={v=>{if(!lock.current&&!pending.current)setTender(v);}} onStep={adjustLine} onRemove={removeLine} undoName={removal.label} onUndo={undoRemoved} onPaymentOpen={removal.discard} onDialogChange={setOrderDialogOpen} onClear={()=>changeCart([])} onSubmit={()=>void submit()} onCancelPending={()=>Alert.alert("Cancel checkout?","Only an order that has not been saved can be cancelled.",[{text:"Keep order",style:"cancel"},{text:"Cancel order",style:"destructive",onPress:()=>void cancelPending()}])} error={error}/>:null}
  </View>}
  </View></View>
  {!wide?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide={false} disabled={navDisabled}/>:null}
- {alertsOpen?<StockAlertsDialog alerts={stockAlerts} onClose={()=>setAlertsOpen(false)} onInventory={cart.length||frozen?undefined:()=>{setAlertsOpen(false);setTab("Inventory");}}/>:null}
+ {alertsOpen?<StockAlertsDialog alerts={stockAlerts} expiry={capabilities.batchExpiry} today={today} onClose={()=>setAlertsOpen(false)} onInventory={cart.length||frozen?undefined:()=>{setAlertsOpen(false);setTab("Inventory");}}/>:null}
  {csvOpen?<RetailCsvDialog weight={business.profile.templateId==="agrivet"} session={session} items={items} onClose={()=>setCsvOpen(false)} onSaved={async()=>{try{await reload();setMessage("Inventory import saved.");}catch{setBlocked(true);setError("Import saved. Reopen POS to refresh inventory.");}}}/>:null}
  {adjust?<StockAdjustmentDialog key={adjust.id} product={adjust} onClose={()=>setAdjust(null)} onSave={async(kind,delta,reference)=>{await session.inventory.adjust(session.businessId,adjust.id,kind,delta,reference);try{await reload();}catch{setBlocked(true);setError("Stock saved. Reopen POS to refresh inventory.");}}}/>:null}
  {selected?<SellingOptionDialog key={selected.id} product={selected} cart={cart} onAdd={changeCart} onClose={()=>setSelected(null)}/>:null}

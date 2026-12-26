@@ -2,9 +2,7 @@ import type {BusinessDefinition} from "../business/types";
 import {assertNewBusinessProfile} from "../business/validation";
 import {validateAppearance} from "../theme/custom";
 import {getOperationalTemplate} from "../templates/registry";
-import {assertAvailableStockUnit} from "../templates/capabilities";
-import {assertAgriVetOptions} from "../templates/agrivet-options";
-import {assertPieceTemplateOptions} from "../templates/retail-options";
+import {assertCatalogCapabilities} from "../templates/catalog-capabilities";
 import {validateCatalogDraft,type CatalogDraft} from "./canonical-inventory";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {recordCatalogChange} from "./catalog-activity";
@@ -19,12 +17,7 @@ export async function createUniversalBusinessRecords(db:CheckoutDatabase,definit
  validateAppearance(configuration.appearance);
  const seen=new Set<string>();
  for(const p of products){
-  validateCatalogDraft(p);assertAvailableStockUnit(profile.templateId,p.stockUnit);
-  if(profile.templateId==="agrivet")assertAgriVetOptions(p.options,p.allowValueSale);
-  else{
-   assertPieceTemplateOptions(profile.templateId,p.options);
-   if(p.allowValueSale||p.batchNumber||p.expiryDate)throw Error("Unsupported product capability for this template.");
-  }
+  validateCatalogDraft(p);assertCatalogCapabilities(profile.templateId,p);
   const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);
  }
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles"))?.n)throw Error("A business already exists.");
