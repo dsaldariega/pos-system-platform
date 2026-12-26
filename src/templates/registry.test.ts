@@ -30,7 +30,7 @@ test("operational capabilities are distinct from planned capabilities",()=>{
  assert.equal(retail.capabilities.barcode,false);
  assert.equal(retail.plannedCapabilities.barcode,true);
  assert.equal(retail.engine,"universal");
- assert.deepEqual(getCapabilityProfile("milk-tea-coffee").available.sellingModes,["PIECE"]);
+ assert.deepEqual(getCapabilityProfile("milk-tea-coffee").available.sellingModes,["PIECE","LITER"]);
  assert.equal(getOperationalTemplate("milk-tea-coffee").engine,"universal");
  assert.equal(getOperationalTemplate("milk-tea-coffee").capabilities.recipeInventory,false);
  assert.throws(()=>assertTemplateEngine("general-retail","legacy"));
@@ -47,7 +47,7 @@ test("menu templates have distinct valid catalogs and no false modifier or recip
 test("catalog policy permits only implemented capabilities",()=>{
  const draft={stockUnit:"piece" as const,options:buildRetailOptions(1500,[]),allowValueSale:false,batchNumber:"B1",expiryDate:"2027-01-25"};
  assert.doesNotThrow(()=>assertCatalogCapabilities("general-retail",draft));
- assert.throws(()=>assertCatalogCapabilities("milk-tea-coffee",draft),/Batch and expiry/);
+ assert.doesNotThrow(()=>assertCatalogCapabilities("milk-tea-coffee",draft));
  assert.throws(()=>assertCatalogCapabilities("general-retail",{...draft,expiryDate:"2027-02-30"}),/Expiry/);
  const pack=buildRetailOptions(1500,[{id:"box",label:"Box",pieces:6,priceCentavos:8000}])[1];
  assert.doesNotThrow(()=>assertCheckoutCapability("general-retail",pack,"quantity"));

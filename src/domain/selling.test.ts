@@ -1,3 +1,4 @@
+import {planProduction,quoteModifiers} from "./preparation";
 import {measuredOption,formatStock} from "./selling";
 import {toBaseMeasurement,quoteMeasuredQuantity} from "./measurement";
 import {allocateStockLots} from "./batch-allocation";
@@ -68,4 +69,14 @@ test("canonical measured selling uses exact millimeters and milliliters",()=>{
  assert.equal(quoteSellingOption(liter,750).stockUnits,750);assert.equal(quoteSellingOption(liter,750).lineTotalCentavos,900);
  assert.equal(formatStock(1250,"millimeter"),"1.25 m");assert.equal(formatStock(750,"milliliter"),"0.75 L");
  assert.throws(()=>quoteSellingOption({...meter,stockPerOption:1},1));
+});
+
+test("recipe scaling and modifier selection preserve integer quantities and price",()=>{
+ assert.deepEqual(planProduction(1,{ingredients:[{productId:2,quantity:250}]},3).ingredients,[{productId:2,quantity:750}]);
+ assert.throws(()=>planProduction(1,{ingredients:[{productId:1,quantity:1}]},3));
+ const groups=[{id:"sugar",label:"Sugar",min:1,max:1,choices:[{id:"none",label:"No sugar",priceCentavos:0}]},{id:"topping",label:"Toppings",min:0,max:2,choices:[{id:"pearls",label:"Pearls",priceCentavos:1500,ingredients:[{productId:2,quantity:20}]},{id:"jelly",label:"Jelly",priceCentavos:1000}]}];
+ const result=quoteModifiers(groups,[{groupId:"sugar",choiceIds:["none"]},{groupId:"topping",choiceIds:["pearls","jelly"]}],1,2);
+ assert.equal(result.extraCentavos,5000);assert.deepEqual(result.ingredients,[{productId:2,quantity:40}]);
+ assert.throws(()=>quoteModifiers(groups,[],1,1),/Choose/);
+ assert.throws(()=>quoteModifiers(groups,[{groupId:"sugar",choiceIds:["none","none"]}],1,1));
 });

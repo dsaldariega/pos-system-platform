@@ -267,3 +267,23 @@ test("measured products use universal checkout and backup without mixing units",
   const restored=await createCanonicalSession(b.db,"b").catalog();assert.equal(restored.find(p=>p.id===cable)?.stockQuantity,8750);assert.equal(restored.find(p=>p.id===water)?.stockQuantity,4250);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("production consumes ingredients atomically, adds finished stock and restores history",async()=>{
+ const a=await fixture(),b=await fixture();try{
+  a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Cafe','milk-tea-coffee','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+  const s=createCanonicalSession(a.db,"b");
+  const output=await s.inventory.create("b",{sku:"TEA",name:"Milk tea",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:0,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:8000,quantityScale:1}]});
+  const milk=await s.inventory.create("b",{sku:"MILK",name:"Milk",category:"Ingredients",subcategory:"",imageUri:null,stockUnit:"milliliter",openingStock:1000,lowStock:100,allowValueSale:false,options:[measuredOption("milliliter",10000)]});
+  await s.inventory.enableBatches("b",milk);
+  await s.inventory.saveRecipe("b",output,{ingredients:[{productId:milk,quantity:250}]});
+  await s.inventory.produce("b",output,3);
+  await assert.rejects(s.inventory.produce("b",output,2),/Insufficient/);
+  assert.equal((await s.catalog()).find(p=>p.id===milk)?.stockQuantity,250);
+  assert.equal((await s.catalog()).find(p=>p.id===output)?.stockQuantity,3);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,18);assert.equal(backup.preparation?.production.length,1);
+  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+  assert.equal((await createCanonicalSession(b.db,"b").preparation(output)).recipe?.ingredients[0].quantity,250);
+  await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
+  assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM production_runs").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

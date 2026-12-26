@@ -1,3 +1,7 @@
+import {allocateStockLots} from "../domain/batch-allocation";
+import {localDateKey} from "../features/pos/report-period";
+import {planProduction,type Recipe,type ModifierGroup} from "../domain/preparation";
+import {readPreparation,savePreparation} from "./preparation";
 import {isBatchTracked,enableBatchTracking,addLot,deductLot,assertLotBalance} from "./batch-inventory";
 import {buildVariantCombinations,buildVariantSkuDrafts,type VariantAxis,type VariantSkuInput} from "../templates/variant-drafts";
 import {getAvailableCapabilities} from "../templates/capabilities";
@@ -46,6 +50,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
  }
  async function movement(businessId:string,p:ProductRow,kind:MovementKind,delta:number,reference:string,lotHandled=false){
   if(!lotHandled&&await isBatchTracked(db,businessId,p.id))throw Error("Use batch stock management for this product.");
+  if(reference.startsWith("PROD-")&&!lotHandled)throw Error("Production references are reserved.");
   const next=applyStockMovement(p.stock_units,{businessId,productId:p.id,unit:p.stock_unit,kind,delta,reference});
   await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[next,businessId,p.id]);
   await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[businessId,p.id,p.stock_unit,kind,delta,next,reference]);return next;
@@ -169,6 +174,56 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await recordCatalogChange(db,businessId,id,before,"Manual edit");
    });
   },
+  saveRecipe(businessId:string,id:number,recipe:Recipe|null){
+   const input=recipe?JSON.parse(JSON.stringify(recipe)) as Recipe:null;
+   return transaction(businessId,async()=>{
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(!profile||!getAvailableCapabilities(profile.template_id).recipeInventory)throw Error("Recipes are unavailable for this template.");
+    const previous=await readPreparation(db,businessId,id);
+    await savePreparation(db,businessId,id,input,previous.modifiers);
+   });
+  },
+  saveModifiers(businessId:string,id:number,groups:readonly ModifierGroup[]){
+   const input=JSON.parse(JSON.stringify(groups)) as ModifierGroup[];
+   return transaction(businessId,async()=>{
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(!profile||!getAvailableCapabilities(profile.template_id).modifiers)throw Error("Checkout modifiers are not enabled for this template.");
+    const previous=await readPreparation(db,businessId,id);
+    await savePreparation(db,businessId,id,previous.recipe,input);
+   });
+  },
+  produce(businessId:string,id:number,quantity:number,outputBatch?:{number:string;expiry:string|null}){
+   const batch=outputBatch?{...outputBatch}:undefined;
+   return transaction(businessId,async()=>{
+    const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
+    if(!profile||!getAvailableCapabilities(profile.template_id).recipeInventory)throw Error("Production unavailable.");
+    const output=await getProduct(businessId,id),config=await readPreparation(db,businessId,id);
+    if(output.stock_unit!=="piece"||!config.recipe)throw Error("Save a finished-product recipe first.");
+    const plan=planProduction(id,config.recipe,quantity);
+    const tracked=await isBatchTracked(db,businessId,id);
+    if(tracked!==!!batch)throw Error(tracked?"Enter the output batch number and expiry.":"Enable batch tracking before receiving a production batch.");
+    const runId=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM production_runs WHERE business_id=?",[businessId]))?.id??1;
+    if(!Number.isSafeInteger(runId)||runId<=0)throw Error("Production sequence exhausted.");
+    const reference="PROD-"+runId;
+    if(await db.getFirstAsync("SELECT id FROM stock_movements WHERE business_id=? AND reference=?",[businessId,reference]))throw Error("Production reference already exists.");
+    const today=localDateKey(new Date());
+    for(const i of plan.ingredients){
+     const ingredient=await getProduct(businessId,i.productId);
+     if(await isBatchTracked(db,businessId,i.productId)){
+      const lots=await assertLotBalance(db,businessId,i.productId,ingredient.stock_units);
+      const allocated=allocateStockLots(lots.map(l=>({id:String(l.id),quantity:l.quantity,expiryDate:l.expiry_date,receivedAt:l.received_at})),i.quantity,today);
+      for(const lot of allocated)await deductLot(db,businessId,i.productId,Number(lot.lotId),lot.quantity,"deduction",reference);
+      await assertLotBalance(db,businessId,i.productId,ingredient.stock_units-i.quantity);
+     }else if(ingredient.expiry_date&&ingredient.expiry_date<today)throw Error("Ingredient has expired.");
+     await movement(businessId,ingredient,"adjustment",-i.quantity,reference,true);
+    }
+    if(tracked&&batch){await assertLotBalance(db,businessId,id,output.stock_units);await addLot(db,businessId,id,quantity,batch.number,batch.expiry,"restock",reference);}
+    const balance=await movement(businessId,output,"restock",quantity,reference,true);
+    if(tracked)await assertLotBalance(db,businessId,id,balance);
+    await db.runAsync("INSERT INTO production_runs(business_id,id,product_id,quantity,ingredients_json,reference) VALUES(?,?,?,?,?,?)",[businessId,runId,id,quantity,JSON.stringify(plan.ingredients),reference]);
+    return {id:runId,reference,balance};
+   });
+  },
   enableBatches(businessId:string,id:number){
    return transaction(businessId,async()=>{
     const p=await getProduct(businessId,id),profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
@@ -177,6 +232,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    });
   },
   receiveBatch(businessId:string,id:number,quantity:number,batchNumber:string,expiryDate:string|null,reference:string){
+   if(reference.startsWith("PROD-"))throw Error("Production references are reserved.");
    return transaction(businessId,async()=>{
     const p=await getProduct(businessId,id);if(!await isBatchTracked(db,businessId,id))throw Error("Enable batch tracking first.");
     await assertLotBalance(db,businessId,id,p.stock_units);
@@ -186,6 +242,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    });
   },
   deductBatch(businessId:string,id:number,lotId:number,quantity:number,kind:"adjustment"|"damage",reference:string){
+   if(reference.startsWith("PROD-"))throw Error("Production references are reserved.");
    return transaction(businessId,async()=>{
     const p=await getProduct(businessId,id);if(!await isBatchTracked(db,businessId,id)||!["adjustment","damage"].includes(kind))throw Error("Invalid batch deduction.");
     await assertLotBalance(db,businessId,id,p.stock_units);
