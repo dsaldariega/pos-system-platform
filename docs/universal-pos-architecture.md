@@ -92,3 +92,10 @@ The explicit transactional cutover function requires UPGRADE POS confirmation an
 
 ## Phase 9B.7A — Release stabilization
 Reviewed integration paths and fixed Retail pending-checkout test template mismatch, guarded layout and navigation changes, prevented repeated dialog add, corrected backup preview counts and limited update CSV parsing. Added release validation checklist. No runtime checks or APK build executed; upgrade gate remains false. Remaining universal AgriVet parity work is not a release blocker for the proposed legacy AgriVet + Retail scope, but must be resolved before enabling cutover.
+
+
+## v1.1.0 Phase 2 — Fresh universal setup (development)
+
+All four current templates now declare the universal engine for new business setup. Catalog input adapters normalize piece and AgriVet products into the same canonical draft contract. Real and sample businesses use the same transaction-owned creation writer, with canonical opening stock and catalog activity. Synthetic sample history uses canonical sales, snapshots and movement records, including AgriVet weight and value quotes.
+
+Existing v1.0.0 AgriVet businesses remain on their original data path until the separately verified migration and retirement phase. No existing records are converted or deleted by fresh setup. The production release and version are unchanged. Native device validation and the automated regression gate are still required. Future templates are not enabled by this change.

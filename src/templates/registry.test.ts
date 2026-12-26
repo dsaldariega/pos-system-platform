@@ -31,7 +31,9 @@ test("operational capabilities are distinct from planned capabilities",()=>{
  assert.equal(getOperationalTemplate("milk-tea-coffee").engine,"universal");
  assert.equal(getOperationalTemplate("milk-tea-coffee").capabilities.recipeInventory,false);
  assert.throws(()=>assertTemplateEngine("general-retail","legacy"));
- assert.doesNotThrow(()=>assertTemplateEngine("agrivet","legacy"));
+ assert.doesNotThrow(()=>assertTemplateEngine("agrivet","legacy")); // v1.0.0 migration compatibility
+ assert.doesNotThrow(()=>assertTemplateEngine("agrivet","universal"));
+ assert.ok(TEMPLATE_REGISTRY.every(t=>getOperationalTemplate(t.id).engine==="universal"));
  assert.throws(()=>assertAvailableStockUnit("general-retail","gram"));
 });
 

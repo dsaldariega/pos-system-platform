@@ -17,7 +17,8 @@ import { Button,Input } from "@/components/ui";
 import { useTheme,createTheme,type ThemeAccent } from "@/context/theme";
 import { BUSINESS_CURRENCY } from "@/utils/currency";
 import { TEMPLATE_REGISTRY } from "@/templates/registry";
-import { createBusiness,createRetailBusiness } from "@/db/business-repository";
+import {createUniversalBusiness} from "@/db/business-repository";
+import {agrivetSetupDraft,pieceSetupDraft} from "@/templates/setup-catalog";
 import { pickCatalog,shareCatalogTemplate,pickRetailCatalog,shareRetailTemplate } from "@/features/inventory/catalog-file";
 
 export function BusinessSetup({onComplete}:{onComplete:()=>void}){
@@ -69,13 +70,14 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const demoName="DEMO — "+(template==="general-retail"?"General":template==="agrivet"?"AgriVet":templateName);
   async function submitDemo(){
     if(!confirmed)throw Error("Confirm the template first.");
-    if(isPieceTemplate(template)){await createRetailBusiness({profile:{id:"demo-"+Date.now(),name:demoName,logoUri:null,address:null,contact:null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},template==="general-retail"?demoRetailCatalog():demoMenuCatalog(template));onComplete();return;}
-    await createBusiness({profile:{id:"demo-"+Date.now(),name:"DEMO — AgriVet",logoUri:null,address:null,contact:null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},demoCatalog());onComplete();
+    const products=isPieceTemplate(template)?(template==="general-retail"?demoRetailCatalog():demoMenuCatalog(template)).map(pieceSetupDraft):demoCatalog().map(agrivetSetupDraft);
+    await createUniversalBusiness({profile:{id:"demo-"+Date.now(),name:demoName,logoUri:null,address:null,contact:null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},products);
+    onComplete();
   }
   async function submit(){
     if(!name.trim()||!confirmed)throw Error("Enter a business name and confirm your template.");
-    if(isPieceTemplate(template)){await createRetailBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},retailCatalog?.products??[]);onComplete();return;}
-    await createBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:"agrivet",currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},catalog?.products??[]);
+    const products=isPieceTemplate(template)?(retailCatalog?.products??[]).map(pieceSetupDraft):(catalog?.products??[]).map(agrivetSetupDraft);
+    await createUniversalBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},products);
     onComplete();
   }
   const heading=(label:string)=><Text style={{fontWeight:"900",fontSize:16,color:C.text}}>{label}</Text>;

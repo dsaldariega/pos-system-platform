@@ -1,3 +1,8 @@
+import {createUniversalBusinessRecords} from "./universal-business-setup";
+import {agrivetSetupDraft,pieceSetupDraft} from "../templates/setup-catalog";
+import {demoCatalog} from "../templates/demo-catalog";
+import {demoRetailCatalog} from "../templates/demo-retail";
+import {AVAILABLE_TEMPLATE_IDS} from "../templates/types";
 import {buildAgriVetOptions} from "../templates/agrivet-options";
 import {validateBackup} from "./backup-format";
 import test from "node:test";
@@ -84,3 +89,37 @@ for(const template of ["general-retail","milk-tea-coffee","restaurant-quick-serv
   }finally{a.sqlite.close();b.sqlite.close();}
  });
 }
+
+test("fresh setup uses one universal engine for every existing template",async()=>{
+ for(const templateId of AVAILABLE_TEMPLATE_IDS){
+  const a=await fixture();try{
+   const id="new-"+templateId,products=templateId==="agrivet"?demoCatalog().slice(0,1).map(agrivetSetupDraft):demoRetailCatalog().slice(0,1).map(pieceSetupDraft);
+   await a.db.execAsync("BEGIN IMMEDIATE");
+   await createUniversalBusinessRecords(a.db,{profile:{id,name:"New business",templateId,currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},products);
+   await a.db.execAsync("COMMIT");
+   assert.equal(a.sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"universal");
+   assert.equal(a.sqlite.prepare("SELECT COUNT(*) n FROM products").get()?.n,0);
+   const session=createCanonicalSession(a.db,id),[p]=await session.catalog();
+   assert.equal(p.stockUnit,products[0].stockUnit);assert.equal(p.stockQuantity,products[0].openingStock);
+   const option=p.options.find(o=>o.id===(templateId==="agrivet"?"kilo":"piece"))!;
+   const request={requestId:"first-sale",tenderCentavos:option.priceCentavos,lines:[{productId:p.id,optionId:option.id,inputUnits:option.quantityScale,expectedPriceCentavos:option.priceCentavos,mode:"quantity" as const}]};
+   await session.prepare(request);await session.checkout(request);await session.resolve(request.requestId);
+   assert.equal((await session.catalog())[0].stockQuantity,p.stockQuantity-option.stockPerOption);
+   assert.equal((await snapshotBackup(a.db,async()=>"")).schemaVersion,13);
+  }finally{a.sqlite.close();}
+ }
+});
+
+test("AgriVet sample history is canonical and reconciles without legacy writes",async()=>{
+ const a=await fixture();try{
+  const id="demo-agrivet",products=demoCatalog().slice(0,4).map(agrivetSetupDraft);
+  await a.db.execAsync("BEGIN IMMEDIATE");
+  await createUniversalBusinessRecords(a.db,{profile:{id,name:"DEMO AgriVet",templateId:"agrivet",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},products,{now:new Date(2026,11,25,23,0),days:2});
+  await a.db.execAsync("COMMIT");
+  const backup=await snapshotBackup(a.db,async()=>"");
+  assert.equal(backup.schemaVersion,13);assert.equal(backup.tables.products.length,0);assert.equal(backup.tables.sales.length,0);assert.equal(backup.tables.audit_logs.length,0);
+  assert.ok((backup.universal?.universal_sales.length??0)>0);
+  assert.ok(backup.universal?.universal_products.every(p=>p.stock_unit==="gram"));
+  assert.doesNotThrow(()=>validateBackup(backup));
+ }finally{a.sqlite.close();}
+});

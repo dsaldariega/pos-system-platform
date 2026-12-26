@@ -1,22 +1,20 @@
-import {recordCatalogChange} from "./catalog-activity";
 import {isPieceTemplate} from "../templates/types";
-import {insertDemoRetailHistory} from "./demo-retail-history";
-import {insertDemoHistory} from "./demo-history-repository";
 import {assertTemplateEngine} from "../templates/capabilities";
 import type {AvailableTemplateId} from "../templates/types";
-import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
-import {THEME_PRESETS} from "../theme/types";
+import type {RetailProductInput} from "../templates/retail-product";
 import { validateAppearance } from "../theme/custom";
 import { assertActiveBusiness } from "./business-scope";
 import { serializeWrite } from "./write-queue";
-import { getOperationalTemplate } from "../templates/registry";
-import { insertCatalog } from "./catalog-repository";
 import type { NewProduct } from "../templates/agrivet-product";
 import { getDb } from "./database";
 import type { BusinessDefinition } from "../business/types";
 import type { PosLayoutId } from "../layouts/types";
 import type { AppearanceConfiguration } from "../theme/types";
 import { assertNewBusinessProfile } from "../business/validation";
+
+import type {CatalogDraft} from "./canonical-inventory";
+import {createUniversalBusinessRecords} from "./universal-business-setup";
+import {agrivetSetupDraft,pieceSetupDraft} from "../templates/setup-catalog";
 
 interface BusinessRow {
   id: string; name: string; logo_uri: string | null;
@@ -50,22 +48,15 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   return { profile, operationalEngine:row.operational_engine, configuration: { templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
 }
 
-export async function createBusiness(definition:BusinessDefinition, products:readonly NewProduct[] = []):Promise<void>{
-  const {profile,configuration}=definition;
-  if(profile.templateId!=="agrivet")throw Error("Use Retail business setup.");
-  assertNewBusinessProfile(profile);
-  const template=getOperationalTemplate(profile.templateId);
-  if(configuration.templateVersion!==template.version || configuration.layoutId!=="product-grid")throw Error("Unsupported initial configuration.");
-  if(!["light","dark"].includes(configuration.appearance.mode)||!(THEME_PRESETS as readonly string[]).includes(configuration.appearance.preset))throw Error("Unsupported initial appearance.");
-  const db=await getDb();
-  await serializeWrite(()=>db.withTransactionAsync(async()=>{
-    if((await db.getFirstAsync<{count:number}>("SELECT COUNT(*) count FROM business_profiles"))?.count)throw Error("A business already exists.");
-    await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency) VALUES(?,?,?,?,?,?,?)",[profile.id,profile.name.trim(),profile.logoUri,profile.address,profile.contact,profile.templateId,profile.currency]);
-    await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[profile.id,configuration.templateVersion,configuration.layoutId,JSON.stringify(configuration.appearance)]);
-    for(const category of template.defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,category]);
-    await insertCatalog(db,profile.id,products);
-    if(profile.id.startsWith("demo-"))await insertDemoHistory(db,profile.id,products);
-  }));
+export async function createUniversalBusiness(definition:BusinessDefinition,products:readonly CatalogDraft[]=[]){
+ const db=await getDb();
+ await serializeWrite(()=>db.withTransactionAsync(async()=>{await createUniversalBusinessRecords(db,definition,products);}));
+}
+
+// Source compatibility for callers; neither adapter selects a separate engine.
+export async function createBusiness(definition:BusinessDefinition,products:readonly NewProduct[]=[]){
+ if(definition.profile.templateId!=="agrivet")throw Error("AgriVet catalog requires AgriVet template.");
+ return createUniversalBusiness(definition,products.map(agrivetSetupDraft));
 }
 
 export async function saveAppearance(businessId:string,appearance:AppearanceConfiguration){
@@ -87,22 +78,6 @@ export async function updateBusinessProfile(id:string,fields:{name:string;addres
 }
 
 export async function createRetailBusiness(definition:BusinessDefinition,products:readonly RetailProductInput[]=[]){
- const {profile,configuration}=definition;assertNewBusinessProfile(profile);
- if(!isPieceTemplate(profile.templateId)||configuration.templateVersion!==1||configuration.layoutId!=="product-grid")throw Error("Invalid Retail configuration.");
- validateAppearance(configuration.appearance);
- for(const p of products){validateRetailProduct(p);if(p.unitPriceCentavos<=0)throw Error("Retail prices must be positive.");}
- const db=await getDb();await serializeWrite(()=>db.withTransactionAsync(async()=>{
- if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles"))?.n)throw Error("A business already exists.");
- await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,operational_engine) VALUES(?,?,?,?,?,?,?,'universal')",[profile.id,profile.name.trim(),profile.logoUri,profile.address,profile.contact,profile.templateId,profile.currency]);
- await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[profile.id,1,configuration.layoutId,JSON.stringify(configuration.appearance)]);
- for(const name of getOperationalTemplate(profile.templateId).defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,name]);
- for(const [i,p] of products.entries()){
- const id=i+1;await db.runAsync("INSERT OR IGNORE INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,p.category.trim()]);
- await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units) VALUES(?,?,?,?,?,?,?,'piece',?,?)",[profile.id,id,p.sku.trim(),p.name.trim(),p.category.trim(),p.subcategory,p.imageUri,p.stockPieces,p.lowStockPieces]);
- await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,'piece','Piece','piece',1,?,1)",[profile.id,id,p.unitPriceCentavos]);
- if(p.stockPieces)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,'piece','opening',?,?,'setup')",[profile.id,id,p.stockPieces,p.stockPieces]);
- await recordCatalogChange(db,profile.id,id,null,"Business setup");
- }
- if(profile.id.startsWith("demo-"))await insertDemoRetailHistory(db,profile.id,products);
- }));
+ if(!isPieceTemplate(definition.profile.templateId))throw Error("Piece catalog requires a piece template.");
+ return createUniversalBusiness(definition,products.map(pieceSetupDraft));
 }

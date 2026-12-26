@@ -1,4 +1,3 @@
-import {ENABLE_AGRIVET_UPGRADE} from "../platform/release";
 import type {BusinessTemplateId} from "./types";
 import type {StockUnit} from "../domain/selling";
 export type SellingMode="PIECE"|"KILO"|"SACK"|"PESO"|"PACK"|"VARIANT";
@@ -16,7 +15,7 @@ const menu:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIE
 const food:TemplateCapabilities={...none,stockUnits:["piece","gram"],sellingModes:["PIECE","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,orderTypes:true};
 /** Single capability source. Planned features are never authorization to perform an operation. */
 export const CAPABILITY_PROFILES:Readonly<Record<BusinessTemplateId,CapabilityProfile>>={
- agrivet:{engine:"legacy",available:agrivet,planned:agrivet},
+ agrivet:{engine:"universal",available:agrivet,planned:agrivet},
  "general-retail":{engine:"universal",available:retail,planned:{...retail,sellingModes:["PIECE","PACK"],batchExpiry:true,variants:true,barcode:true}},
  "milk-tea-coffee":{engine:"universal",available:menu,planned:food},
  "restaurant-quick-service":{engine:"universal",available:menu,planned:food}
@@ -28,7 +27,8 @@ export const TEMPLATE_CAPABILITIES:Readonly<Record<BusinessTemplateId,TemplateCa
  "milk-tea-coffee":CAPABILITY_PROFILES["milk-tea-coffee"].planned,"restaurant-quick-service":CAPABILITY_PROFILES["restaurant-quick-service"].planned
 };
 export function assertTemplateEngine(id:BusinessTemplateId,engine:string){
- if(id==="agrivet"&&engine==="universal"&&ENABLE_AGRIVET_UPGRADE)return;
+ // Existing v1.0.0 AgriVet installations remain readable until the verified migration.
+ if(id==="agrivet"&&engine==="legacy")return;
  if(getCapabilityProfile(id).engine!==engine)throw Error("Unsupported template and operational engine combination.");
 }
 export function assertAvailableStockUnit(id:BusinessTemplateId,unit:StockUnit){
