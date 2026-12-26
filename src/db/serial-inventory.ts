@@ -14,7 +14,7 @@ export async function checkSerialSelection(db:CheckoutDatabase,b:string,p:number
  const config=await serialConfig(db,b,p);
  if(!config){if(serials.length||expectedDays!==undefined)throw Error("Serial tracking changed.");return;}
  if(expectedDays!==config.warranty_days||serials.length!==quantity||new Set(serials).size!==serials.length||serials.some(s=>normalizeSerial(s)!==s))throw Error("Select one unique serial per sold unit.");
- for(const s of serials)if(!await db.getFirstAsync("SELECT serial FROM serial_units WHERE business_id=? AND product_id=? AND serial=? AND sale_id IS NULL",[b,p,s]))throw Error("Serial unavailable: "+s);
+ for(const s of serials)if(!await db.getFirstAsync("SELECT serial FROM serial_units WHERE business_id=? AND product_id=? AND serial=? AND sale_id IS NULL AND NOT EXISTS(SELECT 1 FROM warranty_claims w WHERE w.business_id=serial_units.business_id AND w.product_id=serial_units.product_id AND w.replacement_serial=serial_units.serial)",[b,p,s]))throw Error("Serial unavailable: "+s);
 }
 export async function assignSerials(db:CheckoutDatabase,b:string,p:number,serials:readonly string[],days:number|undefined,sale:number,line:number,day:string){
  if(!serials.length)return;
@@ -22,7 +22,7 @@ export async function assignSerials(db:CheckoutDatabase,b:string,p:number,serial
  for(const s of serials)await db.runAsync("UPDATE serial_units SET sale_id=?,line_no=?,warranty_until=? WHERE business_id=? AND product_id=? AND serial=? AND sale_id IS NULL",[sale,line,warrantyEnd(day,days!),b,p,s]);
 }
 export async function readSerialTables(db:CheckoutDatabase,b:string):Promise<SerialTables>{return {configs:await db.getAllAsync<Row>("SELECT "+SERIAL_CONFIG.join(",")+" FROM serial_configs WHERE business_id=?",[b]),units:await db.getAllAsync<Row>("SELECT "+SERIAL_UNITS.join(",")+" FROM serial_units WHERE business_id=?",[b])};}
-export function validateSerialTables(input:unknown,b:string,products:readonly Row[],options:readonly Row[],lines:readonly Row[],sales:readonly Row[],incompatible:readonly Row[]):SerialTables{
+export function validateSerialTables(input:unknown,b:string,products:readonly Row[],options:readonly Row[],lines:readonly Row[],sales:readonly Row[],incompatible:readonly Row[],claims:readonly Row[]=[]):SerialTables{
  if(!input||typeof input!=="object")throw Error("Missing serial data.");const t=input as SerialTables;
  if(!Array.isArray(t.configs)||!Array.isArray(t.units))throw Error("Invalid serial data.");
  const ps=new Map(products.map(p=>[p.id,p])),blocked=new Set(incompatible.map(p=>p.product_id)),configs=new Map<number,Row>(),available=new Map<number,number>(),seen=new Set<string>(),byLine=new Map<string,Row[]>();
@@ -32,6 +32,7 @@ export function validateSerialTables(input:unknown,b:string,products:readonly Ro
  for(const u of t.units){const k=key(u.product_id,u.serial);if(!exact(u,SERIAL_UNITS)||!configs.has(Number(u.product_id))||typeof u.serial!=="string"||normalizeSerial(u.serial)!==u.serial||seen.has(k))throw Error("Invalid serial unit.");seen.add(k);
  if(u.sale_id===null){if(u.line_no!==null||u.warranty_until!==null)throw Error("Invalid unsold serial.");available.set(Number(u.product_id),(available.get(Number(u.product_id))??0)+1);}
  else{const lk=key(u.sale_id,u.line_no),l=lineMap.get(lk);if(!l||l.product_id!==u.product_id||u.warranty_until!==null&&(typeof u.warranty_until!=="string"||!validDateKey(u.warranty_until)))throw Error("Invalid serial sale relationship.");const list=byLine.get(lk)??[];list.push(u);byLine.set(lk,list);}}
+ for(const claim of claims){const id=Number(claim.product_id);available.set(id,(available.get(id)??0)-1);}
  for(const [p] of configs)if((available.get(p)??0)!==ps.get(p)?.stock_units)throw Error("Serial stock does not reconcile.");
  const verified=new Set<string>();
  for(const sale of sales){if(typeof sale.request_payload!=="string")continue;const payload=JSON.parse(sale.request_payload);if(!Array.isArray(payload?.[1]))continue;for(const [i,l] of payload[1].entries()){if(!Array.isArray(l))continue;const snap=l.find((v:unknown)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.prototype.hasOwnProperty.call(v,"serials"));if(!snap)continue;const lk=key(sale.id,i+1),rows=byLine.get(lk)??[],sold=lineMap.get(lk);if(!sold||!Array.isArray(snap.serials)||rows.length!==sold.stock_units||rows.length!==snap.serials.length||new Set(snap.serials).size!==rows.length||rows.some(u=>!snap.serials.includes(u.serial)||u.product_id!==l[0])||!Number.isSafeInteger(snap.warrantyDays)||snap.warrantyDays<0||snap.warrantyDays>3650)throw Error("Serial receipt reconciliation failed.");verified.add(lk);}}

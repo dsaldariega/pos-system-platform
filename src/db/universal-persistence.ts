@@ -1,3 +1,5 @@
+import {deleteWarrantyClaims} from "./warranty-claims";
+import {deleteSettlementRows} from "./checkout-settlement";
 import {deleteKitchenRows} from "./kitchen-orders";
 import {deleteBarcodeRows} from "./product-barcodes";
 import {deleteSerialTables} from "./serial-inventory";
@@ -30,6 +32,8 @@ export async function insertUniversalTables(db:CheckoutDatabase,businessId:strin
  }
 }
 export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){
+ await deleteWarrantyClaims(db,businessId);
+ await deleteSettlementRows(db,businessId);
  await deleteKitchenRows(db,businessId);
  await deleteBarcodeRows(db,businessId);
  await deleteSerialTables(db,businessId);
@@ -86,7 +90,7 @@ export function createUniversalPersistence(db:CheckoutDatabase){
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM made_to_order_products WHERE business_id=?",[businessId]))?.n)throw Error("Made-to-order records require complete business restore.");
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM service_products WHERE business_id=?",[businessId]))?.n)throw Error("Service records require complete business restore.");
     if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM sale_refunds WHERE business_id=?",[businessId]))?.n)throw Error("Refund records require complete business restore.");
-    for(const table of ["serial_configs","container_deposits","product_barcodes","kitchen_orders"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[businessId]))?.n)throw Error("Serial or deposit records require complete business restore.");
+    for(const table of ["serial_configs","container_deposits","product_barcodes","kitchen_orders","checkout_settlements","warranty_claims"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[businessId]))?.n)throw Error("Serial or deposit records require complete business restore.");
     await deleteUniversalTables(db,businessId);
     await insertUniversalTables(db,businessId,snapshot);
     return readUniversalTables(db,businessId);

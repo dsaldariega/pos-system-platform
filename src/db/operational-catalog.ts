@@ -33,7 +33,7 @@ export async function readCanonicalCatalog(db:CheckoutDatabase,businessId:string
  const today=localDateKey(new Date()),rawAvailable=new Map<number,number>();
  for(const p of products)if(ingredientIds.has(p.id)){const lots=lotsByProduct.get(p.id);rawAvailable.set(p.id,lots?lots.reduce((n,l)=>n+(l.expiry_date===null||l.expiry_date>=today?l.quantity:0),0):p.expiry_date&&p.expiry_date<today?0:p.stock_units);}
  const serialConfigs=await db.getAllAsync<{product_id:number;warranty_days:number}>("SELECT product_id,warranty_days FROM serial_configs WHERE business_id=?",[businessId]);
- const serialUnits=await db.getAllAsync<{product_id:number;serial:string}>("SELECT product_id,serial FROM serial_units WHERE business_id=? AND sale_id IS NULL ORDER BY serial",[businessId]);
+ const serialUnits=await db.getAllAsync<{product_id:number;serial:string}>("SELECT product_id,serial FROM serial_units WHERE business_id=? AND sale_id IS NULL AND NOT EXISTS(SELECT 1 FROM warranty_claims w WHERE w.business_id=serial_units.business_id AND w.product_id=serial_units.product_id AND w.replacement_serial=serial_units.serial) ORDER BY serial",[businessId]);
  const serialMap=new Map(serialConfigs.map(c=>[c.product_id,{warrantyDays:c.warranty_days,available:[] as string[]}]));for(const u of serialUnits)serialMap.get(u.product_id)?.available.push(u.serial);
  for(const p of products)if(serialMap.has(p.id)&&serialMap.get(p.id)!.available.length!==p.stock_units)throw Error("Serial inventory does not reconcile.");
  const barcodeRows=await db.getAllAsync<{product_id:number;code:string}>("SELECT product_id,code FROM product_barcodes WHERE business_id=? ORDER BY code COLLATE NOCASE",[businessId]);

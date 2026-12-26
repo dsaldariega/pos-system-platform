@@ -519,3 +519,37 @@ test("food checkout creates one kitchen ticket and preserves preparation status 
  const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.kitchenQueue())[0].status,"ready");await restored.advanceKitchen(receipt.id,"ready");assert.equal((await restored.kitchenQueue()).length,0);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("exchange and deposit checkout settle atomically and recover without duplicate stock or credit",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"P",name:"Product",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:5,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+ const line={productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:5000,mode:"quantity" as const};
+ const first=await s.checkout({requestId:"original",tenderCentavos:5000,lines:[line]});
+ const exchange={requestId:"exchange1",tenderCentavos:0,lines:[line],settlement:{kind:"exchange" as const,expectedRefundCentavos:5000,refund:{saleId:first.id,reason:"Exchange",lines:[{lineNo:1,restock:true}]}}};
+ await assert.rejects(s.checkout({...exchange,lines:[{...line,inputUnits:100}]}));
+ assert.equal((await s.refundLines(first.id))[0].remainingUnits,1);
+ await s.checkout(exchange);assert.equal((await s.checkout(exchange)).replayed,true);
+ const deposit={requestId:"deposit-sale",tenderCentavos:20000,lines:[line],settlement:{kind:"deposit" as const,label:"Container",quantity:1,unitCentavos:15000}};
+ await s.checkout(deposit);assert.equal((await s.depositBalances())[0].remaining,1);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,28);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.checkout(exchange)).replayed,true);assert.equal((await restored.checkout(deposit)).replayed,true);assert.equal((await restored.settlements()).length,2);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("warranty replacement consumes one available serial and survives recovery",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b"),id=await s.inventory.create("b",{sku:"DEVICE",name:"Device",category:"Electronics",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:2,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+ await s.inventory.enrollSerials("b",id,["A1","A2"],365);
+ const p=(await s.catalog()).find(p=>p.id===id)!;
+ await s.checkout({requestId:"warranty-sale",tenderCentavos:5000,lines:checkoutLines(appendCanonicalLine([],p,"piece",1,"quantity",[],["A1"]))});
+ const claim={requestId:"claim1",productId:id,originalSerial:"A1",replacementSerial:"A2",reason:"Defective"};
+ await s.replaceWarranty(claim);assert.equal((await s.replaceWarranty(claim)).replayed,true);
+ assert.equal((await s.catalog()).find(p=>p.id===id)?.stockQuantity,0);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,28);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.replaceWarranty(claim)).replayed,true);assert.equal((await restored.warrantyClaims()).length,1);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

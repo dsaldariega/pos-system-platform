@@ -62,19 +62,19 @@ export async function readRefundLines(db:CheckoutDatabase,b:string,saleId:number
  return result;
 }
 /** Caller serializes with checkout and inventory on the shared connection. */
-export async function recordRefund(db:CheckoutDatabase,b:string,request:RefundRequest):Promise<RefundReceipt>{
+export async function recordRefund(db:CheckoutDatabase,b:string,request:RefundRequest,inCheckout=false):Promise<RefundReceipt>{
  const lines=request.lines.map(l=>({...l})).sort((a,b)=>a.lineNo-b.lineNo),reason=request.reason.trim();
  if(!positive(request.saleId)||!request.requestId.trim()||!reason||reason.length>500||!lines.length||lines.length>1000||lines.some(l=>!positive(l.lineNo)||typeof l.restock!=="boolean"||l.quantity!==undefined&&!positive(l.quantity))||new Set(lines.map(l=>l.lineNo)).size!==lines.length)throw Error("Invalid refund request.");
  const payload=JSON.stringify([request.saleId,reason,lines.map(l=>l.quantity===undefined?[l.lineNo,l.restock]:[l.lineNo,l.restock,l.quantity])]);
- await db.execAsync("BEGIN IMMEDIATE");
+ if(!inCheckout)await db.execAsync("BEGIN IMMEDIATE");
  try{
   if(await readEngine(db,b)!=="universal")throw Error("Universal POS required.");
   const prior=await db.getFirstAsync<{id:number;total_centavos:number;request_payload:string}>("SELECT id,total_centavos,request_payload FROM sale_refunds WHERE business_id=? AND request_id=?",[b,request.requestId]);
-  if(prior){if(prior.request_payload!==payload)throw Error("Refund request ID already used.");await db.execAsync("COMMIT");return {id:prior.id,reference:"RF-"+prior.id,totalCentavos:prior.total_centavos,replayed:true};}
-  if(await db.getFirstAsync("SELECT business_id FROM pending_checkouts WHERE business_id=?",[b]))throw Error("Resolve the pending checkout first.");
+  if(prior){if(inCheckout)throw Error("Exchange refund already exists without its checkout.");if(prior.request_payload!==payload)throw Error("Refund request ID already used.");await db.execAsync("COMMIT");return {id:prior.id,reference:"RF-"+prior.id,totalCentavos:prior.total_centavos,replayed:true};}
+  if(!inCheckout&&await db.getFirstAsync("SELECT business_id FROM pending_checkouts WHERE business_id=?",[b]))throw Error("Resolve the pending checkout first.");
   const sold=await db.getAllAsync<Sold>("SELECT line_no,product_id,product_name,option_label,stock_unit,stock_units,line_total_centavos FROM universal_sale_items WHERE business_id=? AND sale_id=?",[b,request.saleId]);
   const selected: {line:Sold;restock:boolean;quantity:number;amount:number;explicit:boolean}[]=[];
-  for(const l of lines){const line=sold.find(s=>s.line_no===l.lineNo);if(!line)throw Error("Sale line unavailable.");const prior=await priorReturn(db,b,request.saleId,line);if(prior.units===line.stock_units)throw Error("Sale line already refunded.");
+  for(const l of lines){const line=sold.find(s=>s.line_no===l.lineNo);if(!line)throw Error("Sale line unavailable.");if(await db.getFirstAsync("SELECT w.id FROM warranty_claims w JOIN serial_units u ON u.business_id=w.business_id AND u.product_id=w.product_id AND u.serial=w.original_serial WHERE w.business_id=? AND u.sale_id=? AND u.line_no=?",[b,request.saleId,l.lineNo]))throw Error("Warranty replacement already issued. Manual review required.");const prior=await priorReturn(db,b,request.saleId,line);if(prior.units===line.stock_units)throw Error("Sale line already refunded.");
    // Old callers without a quantity request a complete original line, not an ambiguous remaining balance.
    const quantity=l.quantity??line.stock_units,amount=refundAmount(line.line_total_centavos,line.stock_units,prior.units,quantity);
    if(!positive(amount))throw Error("Return quantity is too small to refund one centavo.");
@@ -93,8 +93,8 @@ export async function recordRefund(db:CheckoutDatabase,b:string,request:RefundRe
     await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[b,l.product_id,l.stock_unit,"return",quantity,next,ref]);
    }
   }
-  await db.execAsync("COMMIT");return {id,reference:"RF-"+id,totalCentavos:total,replayed:false};
- }catch(e){try{await db.execAsync("ROLLBACK");}catch{}throw e;}
+  if(!inCheckout)await db.execAsync("COMMIT");return {id,reference:"RF-"+id,totalCentavos:total,replayed:false};
+ }catch(e){if(!inCheckout)try{await db.execAsync("ROLLBACK");}catch{}throw e;}
 }
 export async function readRefundTables(db:CheckoutDatabase,b:string):Promise<RefundTables>{return {refunds:await db.getAllAsync<Row>("SELECT "+REFUND_COLUMNS.join(",")+" FROM sale_refunds WHERE business_id=? ORDER BY id",[b]),lines:await db.getAllAsync<Row>("SELECT "+REFUND_LINE_COLUMNS.join(",")+" FROM sale_refund_lines WHERE business_id=? ORDER BY refund_id,line_no",[b])};}
 export async function insertRefundTables(db:CheckoutDatabase,t:RefundTables){for(const [table,cols,rows] of [["sale_refunds",REFUND_COLUMNS,t.refunds],["sale_refund_lines",REFUND_LINE_COLUMNS,t.lines]] as const)for(const row of rows)await db.runAsync("INSERT INTO "+table+"("+cols.join(",")+") VALUES("+cols.map(()=>"?").join(",")+")",cols.map(k=>row[k]??null));}
