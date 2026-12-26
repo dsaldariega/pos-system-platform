@@ -129,3 +129,7 @@ New pure domain functions define exact measurement conversions (piece, gram/kg, 
 ## v1.1.0 Phase 5C.1 — Persistent variant families
 
 Schema 15 adds two relationship tables for variant families and independent piece-based SKUs. Creation is atomic, with ordinary universal product and stock movement records. General Retail and food-service profiles enable variant creation. Backup format 15 is emitted when variant records exist; prior backup versions remain readable, and businesses without families still export format 13. Variant identity is preserved through restore and removed through reset. No separate checkout engine, pricing engine, or stock ledger is introduced. Grouped checkout selection, family edits and the native editor are separate increments. Tests added but not run.
+
+## v1.1.0 Phase 5C.2 — Variant editor
+
+The shared inventory screen offers Add variants for profiles with implemented variant support. A two-step native dialog generates up to 100 combinations of up to three attributes and collects a unique SKU, price, opening stock and threshold for each. All combinations are committed together through the universal inventory writer; after a successful commit a failed refresh must not cause another creation attempt. The catalog and ordinary edit dialog display family metadata. Individual variant SKUs remain the checkout selection and stock source. Grouped cashier selection and family-wide editing are not implemented. Device and automated testing remain outstanding.
