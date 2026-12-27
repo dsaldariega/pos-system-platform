@@ -9,7 +9,7 @@ import {planProduction,type Recipe,type ModifierGroup} from "../domain/preparati
 import {readPreparation,savePreparation} from "./preparation";
 import {isBatchTracked,enableBatchTracking,addLot,deductLot,assertLotBalance} from "./batch-inventory";
 import {buildVariantCombinations,buildVariantSkuDrafts,type VariantAxis,type VariantSkuInput} from "../templates/variant-drafts";
-import {getAvailableCapabilities} from "../templates/capabilities";
+import {readBusinessCapabilities} from "./business-features";
 import {catalogSnapshot,recordCatalogChange} from "./catalog-activity";
 import {validDateKey} from "../features/pos/report-period";
 import {validateRetailProduct,type RetailProductInput} from "../templates/retail-product";
@@ -84,9 +84,9 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const rows=input.map(p=>({...p,options:p.options.map(o=>({...o}))}));
    if(!rows.length||rows.length>5000)throw Error("CSV must contain 1 to 5000 products.");
    const seen=new Set<string>();
-   for(const p of rows){validateCatalogDraft(p);if(p.barcodes!==undefined)throw Error("Manage barcodes in product editor, not CSV.");assertCatalogCapabilities("agrivet",p);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
+   for(const p of rows){validateCatalogDraft(p);if(p.barcodes!==undefined)throw Error("Manage barcodes in product editor, not CSV.");const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
    return transaction(businessId,async()=>{
-    if(!(await db.getFirstAsync("SELECT id FROM business_profiles WHERE id=? AND template_id='agrivet'",[businessId])))throw Error("AgriVet import requires an AgriVet business.");
+    const caps=await readBusinessCapabilities(db,businessId);for(const p of rows)assertCatalogCapabilities(caps,p);
     let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     for(const p of rows){
      const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
@@ -118,8 +118,8 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    for(const p of rows){validateRetailProduct(p);buildRetailOptions(p.unitPriceCentavos,[]);const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);}
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(!profile||!getAvailableCapabilities(profile.template_id).stockUnits.includes("piece"))throw Error("Piece import requires piece inventory.");
-    for(const p of rows)assertCatalogCapabilities(profile.template_id,{stockUnit:"piece",options:buildRetailOptions(p.unitPriceCentavos,[]),allowValueSale:false,batchNumber:p.batchNumber,expiryDate:p.expiryDate});
+    if(!profile||!(await readBusinessCapabilities(db,businessId)).stockUnits.includes("piece"))throw Error("Piece import requires piece inventory.");
+    for(const p of rows)assertCatalogCapabilities(await readBusinessCapabilities(db,businessId),{stockUnit:"piece",options:buildRetailOptions(p.unitPriceCentavos,[]),allowValueSale:false,batchNumber:p.batchNumber,expiryDate:p.expiryDate});
     let next=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM universal_products WHERE business_id=?",[businessId]))?.id??1;
     for(const p of rows){
      const old=await db.getFirstAsync<ProductRow>("SELECT id,stock_unit,stock_units,archived FROM universal_products WHERE business_id=? AND sku=? COLLATE NOCASE",[businessId,p.sku.trim()]);
@@ -151,7 +151,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(!profile)throw Error("Business unavailable.");
-    assertCatalogCapabilities(profile.template_id,p);
+    assertCatalogCapabilities(await readBusinessCapabilities(db,businessId),p);
     return insertProduct(businessId,p,"Manual creation");
    });
   },
@@ -160,8 +160,8 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    for(const p of drafts)validateCatalogDraft(p);
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(!profile||!getAvailableCapabilities(profile.template_id).variants)throw Error("Variants are unavailable for this template.");
-    for(const p of drafts)assertCatalogCapabilities(profile.template_id,p);
+    if(!profile||!(await readBusinessCapabilities(db,businessId)).variants)throw Error("Variants are unavailable for this template.");
+    for(const p of drafts)assertCatalogCapabilities(await readBusinessCapabilities(db,businessId),p);
     const familyId=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM variant_families WHERE business_id=?",[businessId]))?.id??1;
     if(!Number.isSafeInteger(familyId)||familyId<=0)throw Error("Variant family ID exhausted.");
     await db.runAsync("INSERT INTO variant_families(business_id,id,name) VALUES(?,?,?)",[businessId,familyId,name]);
@@ -182,7 +182,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     const before=await catalogSnapshot(db,businessId,id);
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
     if(!profile)throw Error("Business unavailable.");
-    assertCatalogCapabilities(profile.template_id,p);
+    assertCatalogCapabilities(await readBusinessCapabilities(db,businessId),p);
     const cat=await category(businessId,p.category);
     await db.runAsync("UPDATE universal_products SET sku=?,name=?,category=?,subcategory=?,image_uri=?,low_stock_units=?,allow_value_sale=?,batch_number=?,expiry_date=? WHERE business_id=? AND id=?",[p.sku.trim(),p.name.trim(),cat,p.subcategory.trim(),p.imageUri,p.lowStock,p.allowValueSale?1:0,p.batchNumber===undefined?old.batch_number??null:p.batchNumber?.trim()||null,p.expiryDate===undefined?old.expiry_date??null:p.expiryDate,businessId,id]);
     await db.runAsync("DELETE FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);await options(businessId,id,p.options);
@@ -193,7 +193,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   enrollSerials(businessId:string,id:number,values:readonly string[],days:number){
    const serials=values.map(normalizeSerial);
    if(!Number.isSafeInteger(days)||days<0||days>3650||serials.length>5000||new Set(serials).size!==serials.length)throw Error("Invalid serial enrollment.");
-   return transaction(businessId,async()=>{const p=await getProduct(businessId,id),opts=await db.getAllAsync<{id:string;stock_per_option:number;quantity_scale:number}>("SELECT id,stock_per_option,quantity_scale FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);
+   return transaction(businessId,async()=>{if(!(await readBusinessCapabilities(db,businessId)).serials)throw Error("Serial tracking is disabled.");const p=await getProduct(businessId,id),opts=await db.getAllAsync<{id:string;stock_per_option:number;quantity_scale:number}>("SELECT id,stock_per_option,quantity_scale FROM selling_options WHERE business_id=? AND product_id=?",[businessId,id]);
     if(p.stock_unit!=="piece"||p.batch_number||p.expiry_date||serials.length!==p.stock_units||await serialConfig(db,businessId,id)||await isService(db,businessId,id)||await isIngredientOnly(db,businessId,id)||await isMadeToOrder(db,businessId,id)||await isBatchTracked(db,businessId,id)||await db.getFirstAsync("SELECT product_id FROM product_preparation WHERE business_id=? AND product_id=?",[businessId,id])||opts.length!==1||opts[0].id!=="piece"||opts[0].stock_per_option!==1||opts[0].quantity_scale!==1)throw Error("Serial tracking requires individual ordinary pieces and exactly one serial per existing unit.");
     await db.runAsync("INSERT INTO serial_configs(business_id,product_id,warranty_days) VALUES(?,?,?)",[businessId,id,days]);for(const serial of serials)await db.runAsync("INSERT INTO serial_units(business_id,product_id,serial) VALUES(?,?,?)",[businessId,id,serial]);});
   },
@@ -202,7 +202,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const input=recipe?JSON.parse(JSON.stringify(recipe)) as Recipe:null;
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(!profile||!getAvailableCapabilities(profile.template_id).recipeInventory)throw Error("Recipes are unavailable for this template.");
+    if(!profile||!(await readBusinessCapabilities(db,businessId)).recipeInventory)throw Error("Recipes are unavailable for this template.");
     const previous=await readPreparation(db,businessId,id);
     await savePreparation(db,businessId,id,input,previous.modifiers);
     await setMadeToOrder(db,businessId,id,madeToOrder??previous.madeToOrder,input);
@@ -212,7 +212,8 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const input=JSON.parse(JSON.stringify(groups)) as ModifierGroup[];
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(!profile||!getAvailableCapabilities(profile.template_id).modifiers)throw Error("Checkout modifiers are not enabled for this template.");
+    if(!profile||!(await readBusinessCapabilities(db,businessId)).modifiers)throw Error("Checkout modifiers are not enabled for this template.");
+    if(input.some(g=>g.choices.some(c=>c.ingredients?.length))&&!(await readBusinessCapabilities(db,businessId)).recipeInventory)throw Error("Ingredient-linked modifiers require recipes.");
     const previous=await readPreparation(db,businessId,id);
     await savePreparation(db,businessId,id,previous.recipe,input);
    });
@@ -221,7 +222,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
    const batch=outputBatch?{...outputBatch}:undefined;
    return transaction(businessId,async()=>{
     const profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(!profile||!getAvailableCapabilities(profile.template_id).recipeInventory)throw Error("Production unavailable.");
+    if(!profile||!(await readBusinessCapabilities(db,businessId)).recipeInventory)throw Error("Production unavailable.");
     const output=await getProduct(businessId,id),config=await readPreparation(db,businessId,id);
     if(config.madeToOrder)throw Error("Made-to-order recipes are consumed at checkout, not production.");
     if(output.stock_unit!=="piece"||!config.recipe)throw Error("Save a finished-product recipe first.");
@@ -254,7 +255,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
   enableBatches(businessId:string,id:number){
    return transaction(businessId,async()=>{
     const p=await getProduct(businessId,id),profile=await db.getFirstAsync<{template_id:string}>("SELECT template_id FROM business_profiles WHERE id=?",[businessId]);
-    if(!profile||!getAvailableCapabilities(profile.template_id).batchExpiry)throw Error("Batch tracking is unavailable for this template.");
+    if(!profile||!(await readBusinessCapabilities(db,businessId)).batchExpiry)throw Error("Batch tracking is unavailable for this template.");
     if(await isService(db,businessId,id)||await isMadeToOrder(db,businessId,id))throw Error("Non-stock products cannot track finished batches.");
     if(await serialConfig(db,businessId,id))throw Error("Serial products cannot track batches.");
     await enableBatchTracking(db,businessId,id,p.stock_units);

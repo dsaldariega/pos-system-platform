@@ -1,3 +1,4 @@
+import {readBusinessCapabilities} from "./business-features";
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {Row} from "./backup-format";
@@ -13,7 +14,7 @@ async function transaction<T>(db:CheckoutDatabase,b:string,fn:()=>Promise<T>){aw
 export async function issueDeposit(db:CheckoutDatabase,b:string,r:{requestId:string;label:string;quantity:number;unitCentavos:number},inCheckout=false){
  const {requestId,quantity,unitCentavos}=r,label=r.label.trim(),total=amount(quantity,unitCentavos);
  if(!requestId.trim()||!label||label.length>120)throw Error("Enter a container description.");
- const write=async()=>{const old=await db.getFirstAsync<{id:number;label:string;quantity:number;unit_centavos:number}>("SELECT id,label,quantity,unit_centavos FROM container_deposits WHERE business_id=? AND request_id=?",[b,requestId]);
+ const write=async()=>{if(!(await readBusinessCapabilities(db,b)).deposits)throw Error("Deposits are disabled.");const old=await db.getFirstAsync<{id:number;label:string;quantity:number;unit_centavos:number}>("SELECT id,label,quantity,unit_centavos FROM container_deposits WHERE business_id=? AND request_id=?",[b,requestId]);
  if(old){if(inCheckout)throw Error("Deposit already exists without its checkout.");if(old.label!==label||old.quantity!==quantity||old.unit_centavos!==unitCentavos)throw Error("Deposit request already used.");return {id:old.id,totalCentavos:total,replayed:true};}
  const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM container_deposits WHERE business_id=?",[b]))?.id??1;if(!positive(id))throw Error("Deposit sequence exhausted.");
  await db.runAsync("INSERT INTO container_deposits(business_id,id,request_id,label,quantity,unit_centavos) VALUES(?,?,?,?,?,?)",[b,id,requestId,label,quantity,unitCentavos]);return {id,totalCentavos:total,replayed:false};};

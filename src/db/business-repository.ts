@@ -1,3 +1,5 @@
+import {readBusinessFeatures,saveBusinessFeatures} from "./business-features";
+import type {BusinessFeatures} from "../templates/business-features";
 import {isPieceTemplate} from "../templates/types";
 import {assertTemplateEngine} from "../templates/capabilities";
 import type {AvailableTemplateId} from "../templates/types";
@@ -45,7 +47,7 @@ export async function getBusinessDefinition(): Promise<BusinessDefinition | null
   assertNewBusinessProfile(profile);
   const appearance = JSON.parse(row.appearance_json) as AppearanceConfiguration;
   validateAppearance(appearance);
-  return { profile, operationalEngine:row.operational_engine, configuration: { templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
+  return { profile, operationalEngine:row.operational_engine, configuration: { features:await readBusinessFeatures(db,row.id),templateVersion: row.template_version, layoutId: row.layout_id, appearance } };
 }
 
 export async function createUniversalBusiness(definition:BusinessDefinition,products:readonly CatalogDraft[]=[]){
@@ -81,3 +83,5 @@ export async function createRetailBusiness(definition:BusinessDefinition,product
  if(!isPieceTemplate(definition.profile.templateId))throw Error("Piece catalog requires a piece template.");
  return createUniversalBusiness(definition,products.map(pieceSetupDraft));
 }
+
+export async function updateBusinessFeatures(id:string,features:BusinessFeatures){const db=await getDb();return serializeWrite(()=>saveBusinessFeatures(db,id,features));}

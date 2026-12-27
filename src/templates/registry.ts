@@ -39,6 +39,7 @@ export const RESTAURANT_TEMPLATE:OperationalTemplate={id:"restaurant-quick-servi
 export const HARDWARE_TEMPLATE:OperationalTemplate={id:"hardware-construction",name:"Hardware & Construction Supplies",description:"Sell tools, materials and supplies by piece, pack, kilogram, sack, meter or liter, with delivery services.",status:"available",version:1,defaultCategories:["Tools","Fasteners","Building Materials","Electrical","Plumbing","Paint & Finishes","Safety Equipment","Services"],saleModes:["KILO","SACK"],layouts:["product-grid","compact-list"],...operationalCapabilities("hardware-construction")};
 export const GROCERY_TEMPLATE:OperationalTemplate={id:"grocery-convenience",name:"Grocery & Convenience Store",description:"Everyday goods with piece and pack selling, barcode aliases, stock batches and expiry monitoring.",status:"available",version:1,defaultCategories:["Pantry","Beverages","Snacks","Canned Goods","Household","Personal Care","Frozen Goods","Other Goods"],saleModes:[],layouts:["product-grid","compact-list"],...operationalCapabilities("grocery-convenience")};
 export const MEDICAL_TEMPLATE:OperationalTemplate={id:"pharmacy-medical-supplies",name:"Pharmacy & Medical Supplies",description:"Retail medical supplies and non-prescription goods with batches and expiry. No prescription dispensing or patient records.",status:"available",version:1,defaultCategories:["First Aid","Medical Devices","Protective Equipment","Hygiene","Mobility Aids","Wellness Supplies","Clinical Consumables","Other Supplies"],saleModes:[],layouts:["product-grid","compact-list"],...operationalCapabilities("pharmacy-medical-supplies")};
+export const CUSTOM_TEMPLATE:OperationalTemplate={id:"custom-business",name:"Custom Business",description:"Start with basic retail and choose the capabilities your business needs.",status:"available",version:1,defaultCategories:["Products","Other"],saleModes:[],layouts:["product-grid","compact-list"],...operationalCapabilities("custom-business")};
 export const TEMPLATE_REGISTRY: readonly TemplateDescriptor[] = [
   RETAIL_TEMPLATE,
   AGRIVET_TEMPLATE,
@@ -47,6 +48,7 @@ export const TEMPLATE_REGISTRY: readonly TemplateDescriptor[] = [
   HARDWARE_TEMPLATE,
   GROCERY_TEMPLATE,
   MEDICAL_TEMPLATE,
+  CUSTOM_TEMPLATE,
 ];
 export function getOperationalTemplate(id: BusinessTemplateId): OperationalTemplate {
   if(id===RETAIL_TEMPLATE.id)return RETAIL_TEMPLATE;
@@ -55,6 +57,7 @@ export function getOperationalTemplate(id: BusinessTemplateId): OperationalTempl
   if(id===HARDWARE_TEMPLATE.id)return HARDWARE_TEMPLATE;
   if(id===GROCERY_TEMPLATE.id)return GROCERY_TEMPLATE;
   if(id===MEDICAL_TEMPLATE.id)return MEDICAL_TEMPLATE;
+  if(id===CUSTOM_TEMPLATE.id)return CUSTOM_TEMPLATE;
   if (id !== AGRIVET_TEMPLATE.id) throw new Error("Business template is not available.");
   return AGRIVET_TEMPLATE;
 }

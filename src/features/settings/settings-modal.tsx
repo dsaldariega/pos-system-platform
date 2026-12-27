@@ -1,3 +1,6 @@
+import {BusinessFeaturePicker} from "./business-feature-picker";
+import {defaultBusinessFeatures,type BusinessFeatures} from "../../templates/business-features";
+import {updateBusinessFeatures} from "../../db/business-repository";
 import {UniPOSBrand} from "@/components/unipos-brand";
 import {CheckoutFeedbackSettings} from "./checkout-feedback-settings";
 import {getOperationalTemplate} from "../../templates/registry";
@@ -16,15 +19,16 @@ import type {BusinessProfile} from "@/business/types";
 import {updateBusinessProfile} from "@/db/business-repository";
 import {exportBackup,restoreBackup} from "@/db/backup-repository";
 import {validateBackup,type Backup} from "@/db/backup-format";
-export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved,onRestored}:{visible:boolean;profile:BusinessProfile;canRestore:boolean;onClose:()=>void;onProfileSaved:()=>Promise<void>;onRestored:()=>void}){
+export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved,onRestored,features,canCustomize=false}:{visible:boolean;profile:BusinessProfile;canRestore:boolean;features?:BusinessFeatures;canCustomize?:boolean;onClose:()=>void;onProfileSaved:()=>Promise<void>;onRestored:()=>void}){
  const {colors:C}=useTheme();
  const [name,setName]=useState(profile.name),[address,setAddress]=useState(profile.address??""),[contact,setContact]=useState(profile.contact??""),[logo,setLogo]=useState(profile.logoUri);
  const [backup,setBackup]=useState<Backup|null>(null),[confirm,setConfirm]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [resetOpen,setResetOpen]=useState(false),[resetConfirm,setResetConfirm]=useState("");
  const [allowMissingImages,setAllowMissingImages]=useState(false);
+ const [featureDraft,setFeatureDraft]=useState<BusinessFeatures>(features??defaultBusinessFeatures(profile.templateId));
  const [showChanges,setShowChanges]=useState(false);
  const lock=useRef(false);
- useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);setShowChanges(false);}},[visible]);
+ useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);setShowChanges(false);setFeatureDraft(features??defaultBusinessFeatures(profile.templateId));}},[visible,profile.id,features]);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
  const close=()=>{if(!lock.current)onClose();};
  async function saveFile(b:Backup,recovery=false){
@@ -57,13 +61,14 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:16}}><DialogBackdrop onClose={close}/>
  <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:700,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:12}}>
  <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business settings</Text>
- <Text style={{color:C.muted}}>Business template: {getOperationalTemplate(profile.templateId).name} (locked)</Text>
+ <Text style={{color:C.muted}}>Business template: {getOperationalTemplate(profile.templateId).name} (starting preset)</Text>
  <Text style={{color:C.text}}>Business name</Text><Input value={name} onChangeText={setName}/>
  <Text style={{color:C.text}}>Address</Text><Input value={address} onChangeText={setAddress}/>
  <Text style={{color:C.text}}>Contact</Text><Input value={contact} onChangeText={setContact}/>
  <View style={{flexDirection:"row",alignItems:"center",gap:8}}>{logo?<Image source={{uri:logo}} style={{width:48,height:48}} resizeMode="contain"/>:null}<Button label="Choose logo" secondary disabled={busy} onPress={()=>void run(chooseLogo)}/><Button label="Remove logo" secondary disabled={busy||!logo} onPress={()=>setLogo(null)}/></View>
  <Button label="Save business details" disabled={busy||!name.trim()} onPress={()=>void run(async()=>{await updateBusinessProfile(profile.id,{name,address:address.trim()||null,contact:contact.trim()||null,logoUri:logo});await onProfileSaved();setMessage("Business details saved.");})}/>
  <View style={{height:1,backgroundColor:C.border}}/>
+ {visible&&canCustomize?<><BusinessFeaturePicker templateId={profile.templateId} value={featureDraft} disabled={busy||!canRestore} onChange={setFeatureDraft}/><Button label="Save business features" disabled={busy||!canRestore||JSON.stringify(featureDraft)===JSON.stringify(features??defaultBusinessFeatures(profile.templateId))} onPress={()=>void run(async()=>{await updateBusinessFeatures(profile.id,featureDraft);await onProfileSaved();setMessage("Business features saved.");})}/><View style={{height:1,backgroundColor:C.border}}/></>:null}
  {visible?<CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>:null}
  <View style={{height:1,backgroundColor:C.border}}/>
  <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>

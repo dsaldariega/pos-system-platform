@@ -10,7 +10,7 @@ import {planProduction,recipeConfiguration,mergeIngredientRequirements,type Reci
 import {isIngredientOnly} from "./ingredient-inventory";
 import {quotePreparedModifiers,type ModifierSelection} from "../domain/preparation";
 import {readPreparation} from "./preparation";
-import {getAvailableCapabilities} from "../templates/capabilities";
+import {readBusinessCapabilities} from "./business-features";
 import {allocateTrackedSale} from "./batch-inventory";
 import {localDateKey} from "../features/pos/report-period";
 import {assertCheckoutCapability} from "../templates/catalog-capabilities";
@@ -54,6 +54,8 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const existing=await db.getFirstAsync<SaleRow>("SELECT id,invoice_no,total_centavos,tender_centavos,change_centavos,request_payload FROM universal_sales WHERE business_id=? AND request_id=?",[r.businessId,r.requestId]);
     // Existing request IDs are lookup-only. Never deduct stock twice. Caller must retain IDs across retries.
     if(existing){if(existing.request_payload!==payload)throw Error("Request ID already used with a different or unverifiable order.");await db.execAsync("COMMIT");return receipt(existing,true);}
+    const caps=await readBusinessCapabilities(db,r.businessId);
+    if(r.settlement?.kind==="deposit"&&!caps.deposits)throw Error("Deposits are disabled.");
     let refundId:number|null=null,depositId:number|null=null;
     if(r.settlement?.kind==="exchange"){const refund=await recordRefund(db,r.businessId,{...r.settlement.refund,requestId:"exchange:"+r.requestId},true);if(refund.totalCentavos!==r.settlement.expectedRefundCentavos)throw Error("Refund credit changed. Rebuild exchange.");refundId=refund.id;}
     const pending:{line:CheckoutLine;product:ProductRow;option:SellingOption;stockUnits:number;lineTotalCentavos:number;balanceAfter:number;modifierLabel:string;effectivePrice:number;ingredients:RecipeIngredient[];madeToOrder:boolean;service:boolean}[]=[];
@@ -65,17 +67,17 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      if(!row||row.stock_unit!==product.stock_unit||row.price_centavos!==line.expectedPriceCentavos||(line.expectedStockPerOption!==undefined&&row.stock_per_option!==line.expectedStockPerOption)||(line.expectedQuantityScale!==undefined&&row.quantity_scale!==line.expectedQuantityScale))throw Error("Selling option or price changed.");
      const option:SellingOption={id:row.id,label:row.label,stockUnit:row.stock_unit,stockPerOption:row.stock_per_option,priceCentavos:row.price_centavos,quantityScale:row.quantity_scale};
      const service=await isService(db,r.businessId,line.productId);
-     if(service){if(!getAvailableCapabilities(profile.template_id).services||line.mode!=="quantity"||product.stock_units!==0)throw Error("Service unavailable.");assertServiceOption(option);}else assertCheckoutCapability(profile.template_id,option,line.mode);
+     if(service){if(!caps.services||line.mode!=="quantity"||product.stock_units!==0)throw Error("Service unavailable.");assertServiceOption(option);}else assertCheckoutCapability(caps,option,line.mode);
      if(line.mode==="value"&&(!product.allow_value_sale||option.id!=="kilo"))throw Error("Value selling is disabled for this product.");
      const quote=quoteOperationalOption(option,line.inputUnits,line.mode,option.stockUnit==="gram");
      const preparation=await readPreparation(db,r.businessId,line.productId),groups=preparation.modifiers,madeToOrder=preparation.madeToOrder;
      let recipeIngredients:RecipeIngredient[]=[];
      if(madeToOrder){
-      if(!getAvailableCapabilities(profile.template_id).recipeInventory||!preparation.recipe||product.stock_unit!=="piece"||product.stock_units!==0||line.mode!=="quantity"||option.stockPerOption!==1||option.quantityScale!==1)throw Error("Made-to-order configuration unavailable.");
+      if(!caps.recipeInventory||!preparation.recipe||product.stock_unit!=="piece"||product.stock_units!==0||line.mode!=="quantity"||option.stockPerOption!==1||option.quantityScale!==1)throw Error("Made-to-order configuration unavailable.");
       if(line.expectedRecipeConfiguration!==recipeConfiguration(preparation.recipe,line.productId))throw Error("Recipe changed. Rebuild the order.");
       recipeIngredients=planProduction(line.productId,preparation.recipe,line.inputUnits).ingredients;
      }else if(line.expectedRecipeConfiguration!==undefined)throw Error("Preparation method changed. Rebuild the order.");
-     if(groups.length&&(!getAvailableCapabilities(profile.template_id).modifiers||line.mode!=="quantity"||option.stockUnit!=="piece"||option.stockPerOption!==1))throw Error("Modifiers unavailable for this option.");
+     if(groups.length&&(!caps.modifiers||line.mode!=="quantity"||option.stockUnit!=="piece"||option.stockPerOption!==1))throw Error("Modifiers unavailable for this option.");
      const mod=quotePreparedModifiers(groups,line.modifierSelections??[],line.productId,line.inputUnits);
      const hasModifiers=groups.length>0||line.expectedModifierConfiguration!==undefined||line.modifierSelections!==undefined||line.expectedModifierExtraCentavos!==undefined;
      if(hasModifiers&&(line.expectedModifierConfiguration!==mod.configuration||line.expectedModifierExtraCentavos!==mod.extraCentavos))throw Error("Modifier configuration or price changed. Rebuild the order.");
@@ -103,7 +105,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     }
     if(r.settlement?.kind==="deposit"){const deposit=await issueDeposit(db,r.businessId,{requestId:"checkout:"+r.requestId,label:r.settlement.label,quantity:r.settlement.quantity,unitCentavos:r.settlement.unitCentavos},true);depositId=deposit.id;}
     if(r.settlement)await db.runAsync("INSERT INTO checkout_settlements(business_id,sale_id,kind,refund_id,deposit_id,cash_centavos,adjustment_centavos) VALUES(?,?,?,?,?,?,?)",[r.businessId,id,r.settlement.kind,refundId,depositId,r.tenderCentavos,Math.abs(settled.due-total)]);
-    if(getAvailableCapabilities(profile.template_id).recipeInventory&&pending.some(p=>!p.service))await createKitchenOrder(db,r.businessId,id);
+    if(caps.kitchen&&pending.some(p=>!p.service))await createKitchenOrder(db,r.businessId,id);
     await db.execAsync("COMMIT");
     return {id,invoice,totalCentavos:total,changeCentavos:change,replayed:false};
    }catch(e){try{await db.execAsync("ROLLBACK");}catch{/* preserve original failure */}throw e;}

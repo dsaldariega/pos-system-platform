@@ -1,3 +1,5 @@
+import {resolveBusinessCapabilities} from "../templates/business-features";
+import {writeBusinessFeatures} from "./business-features";
 import {replaceProductBarcodes} from "./product-barcodes";
 import type {BusinessDefinition} from "../business/types";
 import {assertNewBusinessProfile} from "../business/validation";
@@ -16,15 +18,17 @@ export async function createUniversalBusinessRecords(db:CheckoutDatabase,definit
  const template=getOperationalTemplate(profile.templateId);
  if(template.engine!=="universal"||definition.operationalEngine==="legacy"||configuration.templateVersion!==template.version||configuration.layoutId!=="product-grid")throw Error("Invalid universal setup configuration.");
  validateAppearance(configuration.appearance);
+ const caps=resolveBusinessCapabilities(profile.templateId,configuration.features);
  const seen=new Set<string>();
  for(const p of products){
-  validateCatalogDraft(p);assertCatalogCapabilities(profile.templateId,p);
+  validateCatalogDraft(p);assertCatalogCapabilities(caps,p);
   if(p.ingredientOnly||p.service)throw Error("Create ingredient inventory and services after business setup.");
   const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);
  }
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles"))?.n)throw Error("A business already exists.");
  await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,operational_engine) VALUES(?,?,?,?,?,?,?,'universal')",[profile.id,profile.name.trim(),profile.logoUri,profile.address,profile.contact,profile.templateId,profile.currency]);
  await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[profile.id,configuration.templateVersion,configuration.layoutId,JSON.stringify(configuration.appearance)]);
+ if(configuration.features!==undefined)await writeBusinessFeatures(db,profile.id,configuration.features);
  for(const name of template.defaultCategories)await db.runAsync("INSERT INTO business_categories(business_id,name) VALUES(?,?)",[profile.id,name]);
  for(const [i,p] of products.entries()){
   const id=i+1;
