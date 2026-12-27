@@ -343,7 +343,7 @@ test("ingredient-linked toppings consume stock once and preserve the sale snapsh
   const catalog=await s.catalog();assert.equal(catalog.find(p=>p.id===raw)?.stockQuantity,50);assert.equal(catalog.find(p=>p.id===id)?.stockQuantity,3);
   const larger=quotePreparedModifiers(p.modifiers??[],selections,id,3);
   await assert.rejects(s.checkout({...order,requestId:"too-many",tenderCentavos:28500,lines:[{...order.lines[0],inputUnits:3,expectedModifierExtraCentavos:larger.extraCentavos}]}),/Insufficient/);
-  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,20);assert.equal(backup.modifierConsumptions?.length,1);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,27);assert.equal(backup.kitchenOrders?.length,1);assert.equal(backup.modifierConsumptions?.length,1);
   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
   assert.equal((await createCanonicalSession(b.db,"b").catalog()).find(p=>p.id===raw)?.stockQuantity,50);
  }finally{a.sqlite.close();b.sqlite.close();}
@@ -371,7 +371,7 @@ test("made-to-order base recipes and overlapping toppings consume ingredients on
   assert.equal((await s.catalog()).find(p=>p.id===raw)?.stockQuantity,500);assert.equal((await s.catalog()).find(p=>p.id===id)?.stockQuantity,0);
   await assert.rejects(s.checkout({...order,requestId:"too-many",tenderCentavos:57000,lines:[...order.lines,...order.lines,...order.lines]}),/Insufficient/);
   assert.equal((await s.catalog()).find(p=>p.id===raw)?.stockQuantity,500);
-  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,21);assert.equal(backup.modifierConsumptions?.length,1);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,27);assert.equal(backup.kitchenOrders?.length,1);assert.equal(backup.modifierConsumptions?.length,1);
   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
   const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.preparation(id)).madeToOrder,true);assert.equal((await restored.checkout(order)).replayed,true);assert.equal((await restored.catalog()).find(p=>p.id===raw)?.stockQuantity,500);
  }finally{a.sqlite.close();b.sqlite.close();}

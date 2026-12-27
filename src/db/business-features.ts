@@ -1,6 +1,7 @@
 import type {MigrationDatabase} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {resolveBusinessCapabilities,validateBusinessFeatures,type BusinessFeatures} from "../templates/business-features";
+import {validateModifierGroups} from "../domain/preparation";
 import {assertCatalogCapabilities} from "../templates/catalog-capabilities";
 import type {StockUnit,SellingOption} from "../domain/selling";
 export async function createBusinessFeatureSchema(db:MigrationDatabase){await db.execAsync("CREATE TABLE IF NOT EXISTS business_features(business_id TEXT PRIMARY KEY NOT NULL REFERENCES business_profiles(id),features_json TEXT NOT NULL)");}
@@ -21,6 +22,7 @@ export async function saveBusinessFeatures(db:CheckoutDatabase,b:string,input:Bu
  for(const [enabled,table,label] of guards)if(!enabled&&await db.getFirstAsync("SELECT business_id FROM "+table+" WHERE business_id=? LIMIT 1",[b]))throw Error(label+" cannot be disabled while records depend on it.");
  const preparation=await db.getAllAsync<{recipe_json:string|null;modifiers_json:string}>("SELECT recipe_json,modifiers_json FROM product_preparation WHERE business_id=?",[b]);
  if(!caps.recipeInventory&&preparation.some(r=>r.recipe_json!==null))throw Error("Existing recipes require recipe inventory.");
+ if(!caps.recipeInventory){for(const row of await db.getAllAsync<{product_id:number;modifiers_json:string}>("SELECT product_id,modifiers_json FROM product_preparation WHERE business_id=?",[b]))if(validateModifierGroups(JSON.parse(row.modifiers_json),row.product_id).some(g=>g.choices.some(c=>c.ingredients?.length)))throw Error("Existing ingredient-linked modifiers require recipe inventory.");}
  if(!caps.modifiers&&preparation.some(r=>r.modifiers_json!=="[]"))throw Error("Existing modifiers require modifier support.");
  if(!caps.recipeInventory&&await db.getFirstAsync("SELECT business_id FROM modifier_consumptions WHERE business_id=? LIMIT 1",[b]))throw Error("Historical ingredient consumption requires recipe inventory.");
  await writeBusinessFeatures(db,b,features);await db.execAsync("COMMIT");return features;

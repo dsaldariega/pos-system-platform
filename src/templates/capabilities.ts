@@ -9,9 +9,9 @@ export interface TemplateCapabilities{
 export type Engine="legacy"|"universal";
 export type CapabilityProfile={engine:Engine|null;available:TemplateCapabilities;planned:TemplateCapabilities};
 const none:TemplateCapabilities={stockUnits:[],sellingModes:[],services:false,batchExpiry:false,variants:false,modifiers:false,recipeInventory:false,barcode:false,orderTypes:false};
-const agrivet:TemplateCapabilities={...none,services:true,stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true};
-const retail:TemplateCapabilities={...none,services:true,stockUnits:["piece","millimeter","milliliter"],sellingModes:["PIECE","PACK","METER","LITER"],batchExpiry:true,variants:true};
-const menu:TemplateCapabilities={...none,services:true,stockUnits:["piece","gram","milliliter"],sellingModes:["PIECE","LITER"],variants:true,batchExpiry:true,recipeInventory:true,modifiers:true};
+const agrivet:TemplateCapabilities={...none,services:true,barcode:true,stockUnits:["gram"],sellingModes:["KILO","SACK","PESO"],batchExpiry:true};
+const retail:TemplateCapabilities={...none,services:true,barcode:true,stockUnits:["piece","millimeter","milliliter"],sellingModes:["PIECE","PACK","METER","LITER"],batchExpiry:true,variants:true};
+const menu:TemplateCapabilities={...none,services:true,barcode:true,stockUnits:["piece","gram","milliliter"],sellingModes:["PIECE","LITER"],variants:true,batchExpiry:true,recipeInventory:true,modifiers:true};
 const hardware:TemplateCapabilities={...retail,stockUnits:["piece","gram","millimeter","milliliter"],sellingModes:["PIECE","PACK","KILO","SACK","METER","LITER"],barcode:true};
 const grocery:TemplateCapabilities={...retail,stockUnits:["piece"],sellingModes:["PIECE","PACK"],barcode:true};
 const medical:TemplateCapabilities={...grocery};

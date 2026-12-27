@@ -1,63 +1,61 @@
 <p align="center"><img src="assets/brand/symbol.png" alt="UniPOS symbol" width="96" /></p>
 <h1 align="center">UniPOS System Platform</h1>
 <p align="center"><strong>Your business. Your POS.</strong></p>
-<p align="center"><a href="https://github.com/dsaldariega/pos-system-platform/releases">Download Android APK</a> · <a href="CHANGELOG.md">What's new</a></p>
+<p align="center"><a href="https://github.com/dsaldariega/pos-system-platform/releases">Download Android APK</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/user-guide.md">User guide</a></p>
 
-UniPOS is an offline-first, customizable point-of-sale system for small businesses. Designed for Android tablets in landscape orientation, it brings checkout, inventory, sales insights and activity history together in a single application. It supports one configured business at a time, without requiring an account or hosted database.
+UniPOS is an offline-first, landscape Android POS for small businesses, built with Expo, React Native, TypeScript and SQLite. One configured business at a time; PHP only; no required account or hosted database.
 
-## Choose a business template
+**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 development candidate on dev, not a released or validated build.
 
-| Template | Selling experience |
+## Business presets
+
+| Template | Primary capabilities |
 | --- | --- |
-| General Template | Everyday retail products sold by piece, pack or box |
-| AgriVet & Feed Supply | Kilo, sack and peso-value selling |
-| Milk Tea & Coffee | Drinks, sizes configured as separate menu items, and snacks |
-| Restaurant & Quick Service | Counter-service meals, sides, drinks and desserts |
+| General Template | Pieces, packs, measured units, variants |
+| AgriVet & Feed Supply | Kilo, sack, peso-value selling |
+| Milk Tea & Coffee | Recipes, toppings, kitchen orders |
+| Restaurant & Quick Service | Menu items, preparation, modifiers |
+| Hardware & Construction Supplies | Pieces, packs, weight, meters, liters |
+| Grocery & Convenience Store | Barcodes, packs, batch expiry |
+| Pharmacy & Medical Supplies | Retail supplies, batches and expiry |
+| Bakery & Pastry Shop | Recipes, production, stock adjustments |
+| Fashion & Apparel | Size/color variants and exchanges |
+| Electronics & Mobile Accessories | Serial tracking and warranty replacement |
+| Water Refilling Station | Liters, container deposits and returns |
+| Salon & Barbershop | Non-stock services and retail products |
+| Custom Business | Choose supported capabilities |
 
-## Features
+All new businesses use the Universal POS engine. Existing AgriVet installations attempt a snapshot-backed catalog cutover; historical records remain readable, and blocked upgrades retain a recovery path. Business Features can customize a preset during setup or later in Settings. Incompatible changes are rejected when existing records depend on a feature.
 
-- Product grid and compact list layouts, product images and cashier-friendly checkout.
-- Product and inventory management, stock adjustments, low-stock indicators and CSV import/export.
-- Daily and monthly sales performance, transaction history and activity records.
-- Eight theme presets, custom colors, light/dark appearance and business logo customization.
-- Sample business setup with approximately two years of synthetic operational history.
-- Offline SQLite storage, local backup and restore, and optional backup sharing through the device's share menu.
+## Candidate features
 
-All amounts use Philippine pesos (PHP). Basic food-service menu selling is available; recipe-based ingredient inventory, modifiers and kitchen tickets are planned, not included in v1.0.0. UniPOS is not a certified fiscal invoicing or payment processing solution.
+- Product grid/list, images, SKU and barcode aliases (keyboard/HID scanner), stock adjustments and CSV import/export.
+- Piece, pack, kilo, sack, peso, meter and liter selling; variants, batches and FEFO; recipe production and made-to-order ingredients; modifiers and paid kitchen tickets.
+- Cash checkout, refund and exchange settlement, separate refundable container liabilities, serial inventory and same-product warranty replacements.
+- Gross/refund/net sales, calendar-day comparisons, reports and Activity; 10/20/30-row tables.
+- Appearance presets, custom colors, light/dark, logo and optional feedback.
+- Synthetic sample business with approximately two years of history; no automatic seeding of real businesses.
+- Local JSON backup and restore with optional manual cloud-file sharing.
 
-## Install on Android
+## Install and update
 
-1. Open [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases).
-2. Select v1.0.0 and download its APK attachment.
-3. Open the APK on your Android device. Allow installation from that source if Android asks.
-4. Launch UniPOS, choose a template and configure your business, or try a sample business.
+Download the **published v1.0.0** APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases). Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-Download only from the official repository. Keep the existing app installed when updating and back up your data before installing a newer version.
+The v1.1.0 candidate is not yet distributed. Follow [release validation](docs/release-validation.md) before promoting it.
 
-## Your data
+## Data and limitations
 
-Operational records are stored locally on your device. No account or internet connection is required for everyday POS operation. Backups can be exported and shared to a destination of your choice; cloud storage sharing is not automatic synchronization. Keep an independent backup before resetting the app or changing devices. Sample setup creates a local test business; reset it before entering real business records.
-
-## CSV catalog management
-
-Download the template for your selected business from setup or Inventory. Use the supplied headers, unique SKUs, plain numeric prices and UTF-8 CSV. Review imported records and stock quantities before confirming. General and food-service templates use whole-piece stock; AgriVet supports weight-based stock and separate kilo/sack prices. Use the appropriate add or update option for your template.
+Operational data stays on the device. Backup sharing is manual, not automatic cloud sync. A sample business is a disposable configured business, not an isolated demo workspace; back it up if needed and reset before real setup. Full JSON backups retain supported business records, while CSV is a catalog/report interchange format, not a full backup. Mixed-unit CSV, native camera scanning, regulated prescription dispensing, patient records, payment processing, certified fiscal invoicing, multi-device kitchen displays and scheduling are outside this release. Warranty replacements are limited to the supported same-product workflow; deposits do not track physical containers.
 
 ## Development
 
-Built with Expo, React Native, TypeScript and SQLite. Previously developed as AgriVet POS.
+Use Node.js 22.13+ or Node 24, then run:
 
 ```sh
 npm install
-npx expo start
 npm run check
 ```
 
-Use Node.js 22.13 or newer. Active development takes place on `dev`; `main` is reserved for stable releases. The production EAS profile produces a signed standalone Android APK for GitHub distribution, not an automatic store submission.
-
-- [Architecture notes](docs/architecture.md)
-- [Universal POS architecture](docs/universal-pos-architecture.md)
-- [Brand identity](docs/brand-identity.md)
-- [Release validation](docs/release-validation.md)
-- [Changelog](CHANGELOG.md)
+All development on dev; main is stable. Production APK packaging and version changes require explicit release approval. See [user guide](docs/user-guide.md), [architecture](docs/universal-pos-architecture.md), [release checklist](docs/release-checklist.md) and [changelog](CHANGELOG.md).
 
 **UniPOS — Your business. Your POS.**

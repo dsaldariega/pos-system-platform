@@ -20,7 +20,7 @@ export function defaultBusinessFeatures(templateId:string):BusinessFeature[]{
  const c=getAvailableCapabilities(templateId),m=c.sellingModes,values:BusinessFeature[]=[];
  const add=(on:boolean,f:BusinessFeature)=>{if(on)values.push(f);};
  add(m.includes("PIECE"),"pieces");add(m.includes("PACK"),"packs");add(m.includes("KILO"),"weight");add(m.includes("SACK"),"sacks");add(m.includes("PESO"),"value");add(m.includes("METER"),"meters");add(m.includes("LITER"),"liters");
- add(c.batchExpiry,"batches");add(c.variants,"variants");add(true,"barcodes");add(c.recipeInventory,"recipes");add(c.modifiers,"modifiers");add(c.recipeInventory,"kitchen");add(c.services,"services");const specialized=["bakery-pastry","fashion-apparel","electronics-accessories","water-refilling","salon-barbershop"].includes(templateId);
+ add(c.batchExpiry,"batches");add(c.variants,"variants");add(c.barcode,"barcodes");add(c.recipeInventory,"recipes");add(c.modifiers,"modifiers");add(c.recipeInventory,"kitchen");add(c.services,"services");const specialized=["bakery-pastry","fashion-apparel","electronics-accessories","water-refilling","salon-barbershop"].includes(templateId);
  add(m.includes("PIECE")&&(specialized?templateId==="electronics-accessories":templateId!=="custom-business"),"serials");add(specialized?templateId==="water-refilling":templateId!=="custom-business","deposits");
  return validateBusinessFeatures(values);
 }
