@@ -13,7 +13,7 @@ import * as FS from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as Picker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import {Button,Input} from "@/components/ui";
+import {Button,Input,FilterDropdown,InlineNotice} from "@/components/ui";
 import {useTheme} from "@/context/theme";
 import type {BusinessProfile} from "@/business/types";
 import {updateBusinessProfile} from "@/db/business-repository";
@@ -26,9 +26,10 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  const [resetOpen,setResetOpen]=useState(false),[resetConfirm,setResetConfirm]=useState("");
  const [allowMissingImages,setAllowMissingImages]=useState(false);
  const [featureDraft,setFeatureDraft]=useState<BusinessFeatures>(features??defaultBusinessFeatures(profile.templateId));
+ const [section,setSection]=useState("Business");
  const [showChanges,setShowChanges]=useState(false);
  const lock=useRef(false);
- useEffect(()=>{if(visible){setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);setShowChanges(false);setFeatureDraft(features??defaultBusinessFeatures(profile.templateId));}},[visible,profile.id,features]);
+ useEffect(()=>{if(visible){setSection("Business");setName(profile.name);setAddress(profile.address??"");setContact(profile.contact??"");setLogo(profile.logoUri);setBackup(null);setConfirm("");setMessage("");setResetOpen(false);setResetConfirm("");setAllowMissingImages(false);setShowChanges(false);setFeatureDraft(features??defaultBusinessFeatures(profile.templateId));}},[visible,profile.id,features]);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}}
  const close=()=>{if(!lock.current)onClose();};
  async function saveFile(b:Backup,recovery=false){
@@ -59,19 +60,21 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
   setBackup(null);setConfirm("");setMessage("Restored. Recovery copy: "+recovery);onRestored();
  }
  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:16}}><DialogBackdrop onClose={close}/>
- <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:700,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:16,gap:12}}>
- <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Business settings</Text>
+ <View style={{width:"100%",maxWidth:760,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal,padding:12,gap:8}}>
+ <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}><Text accessibilityRole="header" style={{flex:1,fontSize:20,fontWeight:"800",color:C.text}}>Settings</Text><Button compact secondary label="Close" disabled={busy} onPress={close}/></View>
+ <View style={{flexDirection:"row",alignItems:"center",gap:8}}><FilterDropdown label="Section" value={section} disabled={busy} options={["Business",...(canCustomize?["Features"]:[]),"Checkout","Backup","About"].map(v=>({label:v,value:v}))} onSelect={v=>{setSection(v);setMessage("");}}/><Text style={{flex:1,color:C.muted}}>{getOperationalTemplate(profile.templateId).name}</Text></View>
+ <ScrollView key={section} style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:4,gap:12}}>
+ {section==="Business"?<>
  <Text style={{color:C.muted}}>Business template: {getOperationalTemplate(profile.templateId).name} (starting preset)</Text>
  <Text style={{color:C.text}}>Business name</Text><Input value={name} onChangeText={setName}/>
  <Text style={{color:C.text}}>Address</Text><Input value={address} onChangeText={setAddress}/>
  <Text style={{color:C.text}}>Contact</Text><Input value={contact} onChangeText={setContact}/>
  <View style={{flexDirection:"row",alignItems:"center",gap:8}}>{logo?<Image source={{uri:logo}} style={{width:48,height:48}} resizeMode="contain"/>:null}<Button label="Choose logo" secondary disabled={busy} onPress={()=>void run(chooseLogo)}/><Button label="Remove logo" secondary disabled={busy||!logo} onPress={()=>setLogo(null)}/></View>
  <Button label="Save business details" disabled={busy||!name.trim()} onPress={()=>void run(async()=>{await updateBusinessProfile(profile.id,{name,address:address.trim()||null,contact:contact.trim()||null,logoUri:logo});await onProfileSaved();setMessage("Business details saved.");})}/>
- <View style={{height:1,backgroundColor:C.border}}/>
- {visible&&canCustomize?<><BusinessFeaturePicker templateId={profile.templateId} value={featureDraft} disabled={busy||!canRestore} onChange={setFeatureDraft}/><Button label="Save business features" disabled={busy||!canRestore||JSON.stringify(featureDraft)===JSON.stringify(features??defaultBusinessFeatures(profile.templateId))} onPress={()=>void run(async()=>{await updateBusinessFeatures(profile.id,featureDraft);await onProfileSaved();setMessage("Business features saved.");})}/><View style={{height:1,backgroundColor:C.border}}/></>:null}
- {visible?<CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>:null}
- <View style={{height:1,backgroundColor:C.border}}/>
- <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
+ </>:null}
+ {visible&&canCustomize&&section==="Features"?<><BusinessFeaturePicker templateId={profile.templateId} value={featureDraft} disabled={busy||!canRestore} onChange={setFeatureDraft}/><Button label="Save business features" disabled={busy||!canRestore||JSON.stringify(featureDraft)===JSON.stringify(features??defaultBusinessFeatures(profile.templateId))} onPress={()=>void run(async()=>{await updateBusinessFeatures(profile.id,featureDraft);await onProfileSaved();setMessage("Business features saved.");})}/><View style={{height:1,backgroundColor:C.border}}/></>:null}
+ {visible&&section==="Checkout"?<CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>:null}
+ {section==="Backup"?<><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
  <Text style={{color:C.muted}}>Export a complete JSON backup with products, sales, activity, settings and images. Save it locally or choose a cloud storage app from your device's share sheet. Direct cloud synchronization is not connected.</Text>
  <Button label="Export / share backup" disabled={busy} onPress={()=>void run(async()=>{const b=await exportBackup();const uri=await saveFile(b);if(await Sharing.isAvailableAsync())await Sharing.shareAsync(uri,{mimeType:"application/json"});setMessage("Backup saved: "+uri+(b.omittedImages?.length?" · "+b.omittedImages.length+" unreadable image reference(s) omitted; business records retained.":""));})}/>
  <Text style={{color:C.muted}}>If old photos are inaccessible, backups retain business records and report omitted images.</Text>
@@ -87,8 +90,8 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <Button label="Cancel restore" secondary disabled={busy} onPress={()=>setBackup(null)}/>
  </View>:null}
  <View style={{height:1,backgroundColor:C.border}}/><Text style={{color:C.red,fontWeight:"800"}}>Reset POS</Text><Text style={{color:C.muted}}>Delete this business and all its operational records, then return to setup. A recovery backup is required first. Export a copy outside the app before resetting.</Text><Button label="Reset POS…" secondary disabled={busy||!canRestore} onPress={()=>setResetOpen(true)}/>{resetOpen?<View style={{gap:8,borderWidth:1,borderColor:C.red,borderRadius:C.radiusCard,padding:12}}><Text style={{color:C.red}}>Type RESET POS to permanently remove the current business.</Text><Input value={resetConfirm} onChangeText={setResetConfirm} placeholder="RESET POS"/><Button label="Delete business and reset" disabled={busy||!canRestore||resetConfirm!=="RESET POS"} onPress={()=>void run(async()=>{await resetBusiness(profile.id,resetConfirm,allowMissingImages);onRestored();})}/><Button label="Cancel reset" secondary disabled={busy} onPress={()=>setResetOpen(false)}/></View>:null}
- <View style={{height:1,backgroundColor:C.border}}/><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>About UniPOS</Text><UniPOSBrand compact tagline surface="panel"/><Text style={{color:C.muted}}>Version {APP_VERSION} · {RELEASE_STATUS}</Text><Button secondary label={showChanges?"Hide changelog":"What’s new / Changelog"} onPress={()=>setShowChanges(v=>!v)}/>{showChanges?<View style={{gap:8,padding:12,borderWidth:1,borderColor:C.border,borderRadius:C.radiusCard}}><Text style={{color:C.text,fontWeight:"800"}}>Version {APP_VERSION}</Text>{RELEASE_NOTES.map(note=><Text key={note} style={{color:C.text,fontSize:14}}>• {note}</Text>)}</View>:null}
- {message?<Text accessibilityLiveRegion="polite" style={{color:C.text}}>{message}</Text>:null}
- <Button label={busy?"Working…":"Close"} secondary disabled={busy} onPress={close}/>
- </ScrollView></View></Modal>;
+ </>:null}
+ {section==="About"?<><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>About UniPOS</Text><UniPOSBrand compact tagline surface="panel"/><Text style={{color:C.muted}}>Version {APP_VERSION} · {RELEASE_STATUS}</Text><Button secondary label={showChanges?"Hide changelog":"What’s new / Changelog"} onPress={()=>setShowChanges(v=>!v)}/>{showChanges?<View style={{gap:8,padding:12,borderWidth:1,borderColor:C.border,borderRadius:C.radiusCard}}><Text style={{color:C.text,fontWeight:"800"}}>Version {APP_VERSION}</Text>{RELEASE_NOTES.map(note=><Text key={note} style={{color:C.text,fontSize:14}}>• {note}</Text>)}</View>:null}
+ </>:null}
+ </ScrollView>{message?<InlineNotice message={message}/>:null}{busy?<Text accessibilityLiveRegion="polite" style={{color:C.muted}}>Working…</Text>:null}</View></View></Modal>;
 }

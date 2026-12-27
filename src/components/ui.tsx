@@ -73,7 +73,8 @@ export function Button({
       <Text
         style={{
           fontSize: compact ? UI_TYPE.body : UI_TYPE.emphasis,
-          fontWeight: "900",
+          fontWeight: "800",
+          textAlign:"center",
           color: actionText,
         }}
       >
@@ -90,6 +91,7 @@ export function Input({
   keyboardType = "default",
   autoFocus = false,
   onSubmitEditing,
+  multiline=false,autoCapitalize="sentences",autoCorrect=true,editable=true,accessibilityLabel,
 }: {
   value: string;
   onChangeText: (value: string) => void;
@@ -97,6 +99,7 @@ export function Input({
   keyboardType?: any;
   autoFocus?: boolean;
   onSubmitEditing?: () => void;
+  multiline?:boolean;autoCapitalize?:"none"|"sentences"|"words"|"characters";autoCorrect?:boolean;editable?:boolean;accessibilityLabel?:string;
 }) {
   const { colors: C } = useTheme();
   return (
@@ -107,10 +110,13 @@ export function Input({
       placeholderTextColor={C.muted}
       keyboardType={keyboardType}
       autoFocus={autoFocus}
-      returnKeyType="done"
+      multiline={multiline} autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} editable={editable} accessibilityLabel={accessibilityLabel??placeholder}
+      returnKeyType={multiline?"default":"done"}
       onSubmitEditing={onSubmitEditing}
       style={{
-        minHeight: 48,
+        minHeight: multiline?96:TOUCH_TARGET,
+        textAlignVertical:multiline?"top":"center",
+        opacity:editable?1:0.65,
         paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: C.radiusControl,
@@ -128,12 +134,13 @@ export function FilterDropdown({
   label,
   value,
   options,
-  onSelect,
+  onSelect, actionMode=false,disabled=false,
 }: {
   label: string;
   value: string;
   options: { label: string; value: string }[];
   onSelect: (value: string) => void;
+  actionMode?:boolean;disabled?:boolean;
 }) {
   const { colors: C } = useTheme();
   const [open,setOpen]=useState(false);
@@ -145,18 +152,18 @@ export function FilterDropdown({
   const below=height-anchor.y-anchor.height-8,above=anchor.y-8;
   const top=below>=menuHeight||below>=above?Math.min(anchor.y+anchor.height+4,height-menuHeight-8):Math.max(8,anchor.y-menuHeight-4);
   const left=Math.max(8,Math.min(anchor.x,width-menuWidth-8));
-  useEffect(()=>{setOpen(false);},[width,height]);
-  function show(){trigger.current?.measureInWindow((x,y,w,h)=>{if(w>0&&h>0){setAnchor({x,y,width:w,height:h});setOpen(true);}});}
+  useEffect(()=>{setOpen(false);},[width,height,disabled]);
+  function show(){if(disabled||!options.length)return;trigger.current?.measureInWindow((x,y,w,h)=>{if(w>0&&h>0){setAnchor({x,y,width:w,height:h});setOpen(true);}});}
   return <View ref={trigger} collapsable={false}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label+": "+(options.find(o=>o.value===value)?.label??value)} accessibilityState={{expanded:open}} onPress={show} style={({pressed})=>({minHeight:TOUCH_TARGET,minWidth:116,maxWidth:220,paddingHorizontal:12,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:10,opacity:pressed?0.8:1})}>
-      <Text numberOfLines={1} style={{flex:1,fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{label}: {options.find(o=>o.value===value)?.label??value}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={actionMode?label:label+": "+(options.find(o=>o.value===value)?.label??value)} accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={show} style={({pressed})=>({minHeight:TOUCH_TARGET,minWidth:116,maxWidth:220,paddingHorizontal:12,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:10,opacity:disabled?0.48:pressed?0.8:1})}>
+      <Text numberOfLines={1} style={{flex:1,fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{actionMode?label:label+": "+(options.find(o=>o.value===value)?.label??value)}</Text>
       <View style={{width:14,height:14,alignItems:"center",justifyContent:"center"}}><View style={{width:8,height:8,borderRightWidth:2,borderBottomWidth:2,borderColor:C.muted,transform:[{rotate:open?"225deg":"45deg"},{translateY:-1}]}}/></View>
     </Pressable>
     <Modal visible={open} transparent animationType="none" onRequestClose={()=>setOpen(false)}>
       <View style={{flex:1}}>
         <Pressable accessibilityLabel="Dismiss menu" onPress={()=>setOpen(false)} style={StyleSheet.absoluteFill}/>
         <View style={{position:"absolute",left,top,width:menuWidth,maxHeight:menuHeight,padding:4,borderRadius:C.radiusControl,borderWidth:1,borderColor:C.border,backgroundColor:C.white,elevation:8,shadowColor:"#000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
-          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:o.value===value}} onPress={()=>{setOpen(false);onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"500"}}>{o.label}</Text>{o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:!actionMode&&o.value===value}} onPress={()=>{setOpen(false);onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"600"}}>{o.label}</Text>{!actionMode&&o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
         </View>
       </View>
     </Modal>
@@ -400,4 +407,13 @@ export function ToastNotification({
       </Text>
     </Animated.View>
   );
+}
+
+export function ActionMenu({label="Manage",actions,disabled=false}:{label?:string;actions:readonly {label:string;onPress:()=>void}[];disabled?:boolean}){
+ return <FilterDropdown label={label} value="" actionMode disabled={disabled||!actions.length} options={actions.map((a,i)=>({label:a.label,value:String(i)}))} onSelect={v=>actions[Number(v)]?.onPress()}/>;
+}
+export function InlineNotice({message,tone="info"}:{message:string;tone?:"info"|"error"|"success"|"warning"}){
+ const {colors:C}=useTheme();const color=tone==="error"?C.red:tone==="success"?C.success:tone==="warning"?C.warning:C.info;
+ const backgroundColor=tone==="error"?C.redBg:tone==="success"?C.successBg:tone==="warning"?C.warningBg:C.infoBg;
+ return <View accessibilityRole={tone==="error"?"alert":undefined} accessibilityLiveRegion="polite" style={{padding:8,gap:4,borderRadius:C.radiusControl,backgroundColor,borderWidth:1,borderColor:color}}><Text style={{color,fontSize:UI_TYPE.body,fontWeight:"700"}}>{message}</Text></View>;
 }

@@ -27,10 +27,12 @@ import { pickCatalog,shareCatalogTemplate,pickRetailCatalog,shareRetailTemplate 
 
 export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const {colors:C}=useTheme();
-  const {height}=useWindowDimensions();
+  const {height,width}=useWindowDimensions();
   const compact=height<450;
   const bottomSpace=compact?24:40;
   const [step,setStep]=useState(0);
+  const [templateSearch,setTemplateSearch]=useState("");
+  const shownTemplates=TEMPLATE_REGISTRY.filter(t=>(t.name+" "+t.description).toLowerCase().includes(templateSearch.trim().toLowerCase()));
   const [demo,setDemo]=useState(false);
   const [name,setName]=useState("");
   const [address,setAddress]=useState("");
@@ -117,10 +119,11 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>:null}
       {step===2?<View style={panel}>
             {heading("Business template")}
-            {TEMPLATE_REGISTRY.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(isAvailableTemplate(t.id)){setTemplate(t.id);setFeatures(defaultBusinessFeatures(t.id));setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
+            <Text style={{color:C.muted}}>Choose a starting preset. You can customize its features later.</Text><Input value={templateSearch} onChangeText={setTemplateSearch} placeholder="Find a business template"/><Text style={{color:C.text,fontWeight:"800"}}>Selected: {templateName}</Text>
+            <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{shownTemplates.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(isAvailableTemplate(t.id)){setTemplate(t.id);setFeatures(defaultBusinessFeatures(t.id));setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{width:width>=740?"48%":"100%",minHeight:94,padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?"Available":"Coming soon"}</Text>
               <Text style={{color:C.muted,fontSize:14}}>{t.description}</Text>
-            </Pressable>)}
+            </Pressable>)}{!shownTemplates.length?<Text style={{color:C.muted}}>No matching templates. Try another search.</Text>:null}</View>
             {!demo?<BusinessFeaturePicker templateId={template} value={features} onChange={changeFeatures} disabled={busy}/>:<Text style={{color:C.muted}}>Sample businesses use their preset features. Customize after setup.</Text>}
             <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{minHeight:48,paddingVertical:12,paddingHorizontal:10,justifyContent:"center",borderWidth:1,borderColor:confirmed?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:confirmed?C.pale:C.surfaceAlt}}>
               <Text style={{color:C.text}}>{confirmed?"☑":"☐"} I confirm this starting preset. Business Features can be customized later in Settings.</Text>

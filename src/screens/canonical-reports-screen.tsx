@@ -13,7 +13,7 @@ import type {HistoryRepository} from "../db/history-repository";
 import type {HistorySummary,HistoryPage,ActivityRow,HistoryFilter} from "../db/history-query";
 import React,{useEffect,useState,useRef} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
-import {Button,Input,TablePanel,FilterDropdown} from "../components/ui";
+import {Button,Input,TablePanel,FilterDropdown,ActionMenu} from "../components/ui";
 import {DataTable} from "../components/data-table";
 import {useTheme} from "../context/theme";
 import type {ReportSale,ReportLine} from "../db/canonical-reports";
@@ -67,7 +67,13 @@ export function CanonicalReportsScreen({session,activity=false,header,catalogCou
 
  {header}
  {activity&&kinds.length?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{text("All activity · "+kinds.reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Sales · "+kinds.filter(k=>k.kind.toLowerCase()==="sale").reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Stock updates · "+kinds.filter(k=>["stock_update","stock_adjust","restock","adjustment","damage","opening"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Catalog changes · "+kinds.filter(k=>["product_create","product_edit","price_update","product_archive","product_add","product_update"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}</View>:null}
- <TablePanel style={{flex:1,minHeight:0}} title={activity?"Activity history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity&&depositsEnabled&&session.depositBalances&&session.issueDeposit&&session.returnDeposit?<Button compact secondary label="Deposits" onPress={()=>setDepositsOpen(true)}/>:null}{!activity&&serialsEnabled&&session.serialRecords?<Button compact secondary label="Warranties" onPress={()=>setSerialLookup(true)}/>:null}{!activity&&session.refundSummary?<Button compact secondary label="Refunds" disabled={!valid} onPress={()=>setRefundReport(true)}/>:null}{!activity?<Button compact secondary label="Overview" onPress={()=>setOverview(true)}/>:null}{!activity&&onViewActivity?<Button compact secondary label="Activity" onPress={onViewActivity}/>:null}<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/></View>}>
+ <TablePanel style={{flex:1,minHeight:0}} title={activity?"Activity history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity?<ActionMenu label="More reports" actions={[
+ ...(depositsEnabled&&session.depositBalances&&session.issueDeposit&&session.returnDeposit?[{label:"Container deposits",onPress:()=>setDepositsOpen(true)}]:[]),
+ ...(serialsEnabled&&session.serialRecords?[{label:"Serials and warranties",onPress:()=>setSerialLookup(true)}]:[]),
+ ...(session.refundSummary&&valid?[{label:"Refund history",onPress:()=>setRefundReport(true)}]:[]),
+ {label:"Sales overview",onPress:()=>setOverview(true)},
+ ...(onViewActivity?[{label:"Activity history",onPress:onViewActivity}]:[])
+ ]}/>:null}<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/></View>}>
  <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Action" value={kind} options={["All",...kinds.map(k=>k.kind)].map(v=>({label:v.replace(/_/g," "),value:v}))} onSelect={setKind}/>:null}</View>
  {refundNotice?text(refundNotice,C.success):null}{!valid?text("Enter valid dates in chronological order.",C.red):null}{error?text(error,C.red):null}{kindError?text(kindError,C.red):null}
  {loading?text("Preparing records…",C.muted):current?text(count.toLocaleString()+" records"+(activity?"":" · Gross sales "+money(current.totalCentavos)),C.muted):null}

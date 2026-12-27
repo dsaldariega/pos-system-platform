@@ -1,3 +1,4 @@
+import {UI_RADIUS} from "../theme/ui-metrics";
 import {BRAND} from "../theme/brand";
 import {createDefaultBusinessConfiguration} from "../business/configuration";
 import React, { createContext, useContext, useMemo, useState } from "react";
@@ -118,11 +119,11 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
       warningBg: "rgba(217,119,6,0.20)",
       info: "#38BDF8",
       infoBg: "rgba(3,105,161,0.20)",
-      radiusCard: 10,
-      radiusModal: 10,
-      radiusControl: 10,
+      radiusCard: UI_RADIUS.card,
+      radiusModal: UI_RADIUS.modal,
+      radiusControl: UI_RADIUS.control,
       radiusCompact: 10,
-      radiusBadge: 10,
+      radiusBadge: UI_RADIUS.badge,
       radiusImage: 10,
       radiusToast: 10,
     };
@@ -141,19 +142,19 @@ export function createTheme(mode: ThemeMode, accent: ThemeAccent): ThemeColors {
     border: accent==="forest"?BRAND.lightBorder:"#CDD5CE",
     text: "#1E2420",
     muted: "#647068",
-    red: "#DC2626",
+    red: "#B91C1C",
     redBg: "#FEE2E2",
-    success: "#15803D",
+    success: "#166534",
     successBg: "#DCFCE7",
-    warning: "#B45309",
+    warning: "#92400E",
     warningBg: "#FEF3C7",
-    info: "#0369A1",
+    info: "#075985",
     infoBg: "#E0F2FE",
-    radiusCard: 10,
-    radiusModal: 10,
-    radiusControl: 10,
+    radiusCard: UI_RADIUS.card,
+    radiusModal: UI_RADIUS.modal,
+    radiusControl: UI_RADIUS.control,
     radiusCompact: 10,
-    radiusBadge: 10,
+    radiusBadge: UI_RADIUS.badge,
     radiusImage: 10,
     radiusToast: 10,
   };
