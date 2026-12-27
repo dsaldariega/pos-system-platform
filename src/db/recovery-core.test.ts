@@ -83,7 +83,10 @@ for(const template of ["general-retail","milk-tea-coffee","restaurant-quick-serv
    const id=await session.inventory.create("b",draft);
    const pack={id:"pack",label:"Pack",stockUnit:"piece" as const,stockPerOption:2,priceCentavos:20000,quantityScale:1};
    if(template==="general-retail")await session.inventory.edit("b",id,{...draft,options:[...draft.options,pack]});
-   else await assert.rejects(session.inventory.edit("b",id,{...draft,options:[...draft.options,pack]}),/one price/);
+   else {
+     await assert.rejects(session.inventory.edit("b",id,{...draft,options:[...draft.options,pack]}),/Piece or pack selling is unavailable for this business/);
+     assert.deepEqual((await session.catalog())[0].options.map(o=>o.id),["piece"]);
+    }
    const p={requestId:"parity",tenderCentavos:30000,lines:[{productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:12345,mode:"quantity" as const}]};
    await session.prepare(p);const receipt=await session.checkout(p);await session.resolve(p.requestId);
    assert.equal(receipt.totalCentavos,24690);assert.equal(receipt.changeCentavos,5310);
@@ -94,9 +97,13 @@ for(const template of ["general-retail","milk-tea-coffee","restaurant-quick-serv
    const backup=await snapshotBackup(a.db,async()=> "");
    assert.equal(backup.catalogActivity?.length,template==="general-retail"?2:1);
    const bad=JSON.parse(JSON.stringify(backup));bad.catalogActivity[0].product_id=999;assert.throws(()=>validateBackup(bad),/relationship/);
-   const old=JSON.parse(JSON.stringify(backup));old.schemaVersion=8;delete old.catalogActivity;assert.doesNotThrow(()=>validateBackup(old));
+   assert.equal(backup.schemaVersion,template==="general-retail"?13:27);
+    assert.equal(backup.kitchenOrders?.length??0,template==="general-retail"?0:1);
+    // Construct the historical schema-8 fixture without fields introduced in later formats.
+    const old=JSON.parse(JSON.stringify(backup));old.schemaVersion=8;delete old.catalogActivity;delete old.kitchenOrders;assert.doesNotThrow(()=>validateBackup(old));
    await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
    const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,18);assert.equal((await restored.checkout(p)).replayed,true);
+    assert.equal((await restored.kitchenQueue()).length,template==="general-retail"?0:1);
    assert.equal((await restored.salesPage({...filter,search:""},0,20)).count,1);
    assert.equal((await restored.activityPage({...filter,search:""},0,20)).count,template==="general-retail"?4:3);
    const event=await restored.activityPage({...filter,kind:"PRODUCT_CREATE"},0,20);assert.equal(event.count,1);assert.match(event.rows[0].balance,/001234/);
@@ -144,7 +151,9 @@ test("v1.0.0 AgriVet backup normalizes into universal records without rewriting 
  const a=await fixture(),b=await fixture();try{
   a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency) VALUES('old','Feeds','agrivet','PHP'); INSERT INTO business_settings VALUES('old',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}'); INSERT INTO products(id,business_id,sku,name,category,subcategory,price_per_kg,sack_kg,sack_price,stock_qty,allow_peso_sale) VALUES(1,'old','F','Feed','Feeds','',40,20,750,12.5,1); INSERT INTO sales(id,business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(1,'old','OLD-1',40,40,50,10); INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES('old',1,1,'Feed','Feeds','KILO',1,40,40)");
   const old=await snapshotBackup(a.db,async()=>"");const normalized=normalizeBackupForUniversal(old);
-  assert.deepEqual(normalized.tables.sales,old.tables.sales);assert.deepEqual(normalized.tables.sale_items,old.tables.sale_items);
+  // node:sqlite uses null-prototype rows; JSON normalization returns plain objects.
+  // Compare every field strictly without treating driver-specific prototypes as historical data.
+  assert.deepEqual(normalized.tables.sales,old.tables.sales.map(row=>({...row})));assert.deepEqual(normalized.tables.sale_items,old.tables.sale_items.map(row=>({...row})));
   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,normalized,null,new Map());await b.db.execAsync("COMMIT");
   const session=createCanonicalSession(b.db,"old");assert.equal((await session.catalog())[0].stockQuantity,12500);
   assert.equal((await session.reports()).sales.length,1);
@@ -173,7 +182,9 @@ test("header metrics reconcile with dashboard and local calendar boundaries",asy
   const now=new Date(2026,11,26,12,0);
   const rows=[{date:new Date(2026,11,26,0,0),amount:12500},{date:new Date(2026,11,25,23,59),amount:10000},{date:new Date(2026,10,30,12,0),amount:8000},{date:new Date(2026,9,31,12,0),amount:5000}];
   for(const [i,r] of rows.entries())await a.db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at) VALUES(?,?,?,?,?,?,0,?)",[id,i+1,"req-"+i,"INV-"+i,r.amount,r.amount,r.date.toISOString().slice(0,19).replace("T"," ")]);
-  assert.deepEqual(await readSalesMetrics(a.db,id,now),{todayCentavos:12500,yesterdayCentavos:10000,monthCentavos:22500,previousMonthCentavos:8000,todayCount:1,refunds:{todayRefundCentavos:0,yesterdayRefundCentavos:0,monthRefundCentavos:0,previousMonthRefundCentavos:0}});
+  const metrics=await readSalesMetrics(a.db,id,now);
+  assert.ok(metrics.refunds);
+  assert.deepEqual({...metrics,refunds:{...metrics.refunds}},{todayCentavos:12500,yesterdayCentavos:10000,monthCentavos:22500,previousMonthCentavos:8000,todayCount:1,refunds:{todayRefundCentavos:0,yesterdayRefundCentavos:0,monthRefundCentavos:0,previousMonthRefundCentavos:0}});
  }finally{a.sqlite.close();}
 });
 
@@ -310,7 +321,9 @@ test("prepared modifiers require selection, preserve surcharge history and repla
   assert.equal((await s.catalog())[0].stockQuantity,3);
   const detail=await s.saleDetails("universal",receipt.id);assert.match(detail[0].optionLabel,/Pearls/);
   assert.equal(detail[0].priceCentavos,9500);
-  assert.equal((await snapshotBackup(a.db,async()=>"")).schemaVersion,18);
+  const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,27);
+  assert.equal(backup.preparation?.configurations.length,1);
+  assert.equal(backup.kitchenOrders?.length,1);assert.equal(backup.kitchenOrders?.[0].sale_id,receipt.id);
  }finally{a.sqlite.close();}
 });
 
