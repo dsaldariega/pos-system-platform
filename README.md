@@ -14,6 +14,27 @@ UniPOS is a free, offline-first, customizable point-of-sale application for smal
 
 **Latest stable release:** [UniPOS v1.1.0 — Universal Expansion Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0), published December 27, 2026.
 
+## Application showcase
+
+Actual UniPOS v1.1.0 screenshots from an Android device. Operational screens use synthetic sample business data.
+
+<p align="center">
+  <img src="docs/screenshots/v1.1.0/pos-light.jpg" alt="Point of sale with a populated cart in light mode" width="850" />
+</p>
+
+| Light mode checkout | Dark mode POS |
+| --- | --- |
+| <img src="docs/screenshots/v1.1.0/checkout-light.jpg" alt="Cash checkout and change calculation" width="420" /> | <img src="docs/screenshots/v1.1.0/pos-dark.jpg" alt="Product grid and order panel in dark mode" width="420" /> |
+| **Dashboard** | **Inventory** |
+| <img src="docs/screenshots/v1.1.0/dashboard-dark.jpg" alt="Sales dashboard in dark mode" width="420" /> | <img src="docs/screenshots/v1.1.0/inventory-light.jpg" alt="Inventory records in light mode" width="420" /> |
+| **Business templates** | **Business Features** |
+| <img src="docs/screenshots/v1.1.0/business-templates.jpg" alt="Business template selection during setup" width="420" /> | <img src="docs/screenshots/v1.1.0/business-features.jpg" alt="Configurable business features" width="420" /> |
+
+<details>
+<summary>View sales history</summary>
+<p align="center"><img src="docs/screenshots/v1.1.0/reports-dark.jpg" alt="Sales history in dark mode" width="850" /></p>
+</details>
+
 ## Business presets
 
 | Template | Primary capabilities |
