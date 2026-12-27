@@ -5,7 +5,7 @@
 
 UniPOS is an offline-first, landscape Android POS for small businesses, built with Expo, React Native, TypeScript and SQLite. One configured business at a time; PHP only; no required account or hosted database.
 
-**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 development candidate on dev, not a released or validated build.
+**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 release build on dev, pending APK verification and publication.
 
 ## Business presets
 
@@ -27,7 +27,7 @@ UniPOS is an offline-first, landscape Android POS for small businesses, built wi
 
 All new businesses use the Universal POS engine. Existing AgriVet installations attempt a snapshot-backed catalog cutover; historical records remain readable, and blocked upgrades retain a recovery path. Business Features can customize a preset during setup or later in Settings. Incompatible changes are rejected when existing records depend on a feature.
 
-## Candidate features
+## v1.1.0 features
 
 - Product grid/list, images, SKU and barcode aliases (keyboard/HID scanner), stock adjustments and CSV import/export.
 - Piece, pack, kilo, sack, peso, meter and liter selling; variants, batches and FEFO; recipe production and made-to-order ingredients; modifiers and paid kitchen tickets.
@@ -41,7 +41,7 @@ All new businesses use the Universal POS engine. Existing AgriVet installations 
 
 Download the **published v1.0.0** APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases). Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-The v1.1.0 candidate is not yet distributed. Follow [release validation](docs/release-validation.md) before promoting it.
+The v1.1.0 build is not yet distributed. Follow [release validation](docs/release-validation.md) before promoting it.
 
 ## Data and limitations
 
