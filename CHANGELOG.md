@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 — Universal Expansion Update (release build preparation)
+## 1.1.0 — Universal Expansion Update (pending APK publication)
 
 - Expand from four to thirteen business presets, with sixteen configurable Business Features.
 - Use one universal engine for new businesses and snapshot-backed AgriVet cutover with read-only historical records.
@@ -9,7 +9,7 @@
 - Simplify setup, Settings, inventory actions, business-branded navbar and landscape layouts; batch sample generation and receipt queries.
 - Preserve supported legacy and current backup formats; add regression definitions and release validation checklist.
 
-**Distribution status:** owner reports candidate checks are OK. Signed APK build and upgrade verification remain pending; the published APK remains v1.0.0.
+**Distribution status:** owner reports candidate checks are OK. Source merged into main. A matching signed v1.1.0 (5) APK and upgrade verification remain pending; the published APK remains v1.0.0.
 
 ## 1.0.0 — Initial release (December 25, 2026)
 

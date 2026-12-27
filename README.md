@@ -5,7 +5,7 @@
 
 UniPOS is an offline-first, landscape Android POS for small businesses, built with Expo, React Native, TypeScript and SQLite. One configured business at a time; PHP only; no required account or hosted database.
 
-**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 release build on dev, pending APK verification and publication.
+**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 source merged into main, pending a verified production APK and GitHub release.
 
 ## Business presets
 
@@ -27,6 +27,18 @@ UniPOS is an offline-first, landscape Android POS for small businesses, built wi
 
 All new businesses use the Universal POS engine. Existing AgriVet installations attempt a snapshot-backed catalog cutover; historical records remain readable, and blocked upgrades retain a recovery path. Business Features can customize a preset during setup or later in Settings. Incompatible changes are rejected when existing records depend on a feature.
 
+## Make it your own
+
+Choose a starting template, then customize compatible capabilities in **Settings → Features** without resetting the business. Dependencies are enabled automatically. Disabling a feature is blocked when existing data requires it.
+
+| Feature group | Configurable capabilities |
+| --- | --- |
+| Selling and inventory | Pieces, packs/boxes, kilogram, sack, peso-value, meter, liter, batch/expiry, variants, barcode aliases/scanner |
+| Food and preparation | Recipes/production, modifiers/toppings, kitchen orders |
+| Additional operations | Services, serial numbers/warranties, container deposits/returns |
+
+Your uploaded business logo and name appear in the shared navbar; the sidebar is dedicated to navigation.
+
 ## v1.1.0 features
 
 - Product grid/list, images, SKU and barcode aliases (keyboard/HID scanner), stock adjustments and CSV import/export.
@@ -39,7 +51,7 @@ All new businesses use the Universal POS engine. Existing AgriVet installations 
 
 ## Install and update
 
-Download the **published v1.0.0** APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases). Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
+Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). The v1.1.0 APK will appear there after verification and publication. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
 The v1.1.0 build is not yet distributed. Follow [release validation](docs/release-validation.md) before promoting it.
 
