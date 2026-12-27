@@ -2,7 +2,7 @@ import {BusinessPageHeading} from "../components/business-page-heading";
 import {HeaderAction} from "@/components/header-action";
 import {catalogColumnCount,SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
-import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
+import {OperationalNavigation,type OperationalTab} from "../components/operational-navigation";
 import { getOperationalTemplate } from "@/templates/registry";
 import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-file";
 import { importNewCatalog } from "@/db/catalog-repository";
@@ -528,7 +528,7 @@ export function MainScreen() {
             gap: 10,
           }}
         >
-          <BusinessPageHeading profile={business.profile} title={OPERATIONAL_TITLES[tab]} compact={isCompact} sampleNotice={businessId.startsWith("demo-")}/>
+          <BusinessPageHeading profile={business.profile} compact={isCompact} sampleNotice={businessId.startsWith("demo-")}/>
           <View
             style={{
               flexDirection: "row",

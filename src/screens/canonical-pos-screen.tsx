@@ -26,7 +26,7 @@ import {CurrentOrder} from "../features/pos/current-order";
 import {quoteOperationalOption} from "../domain/agrivet-selling";
 import {sumCentavos} from "../domain/selling";
 import {RetailCsvDialog} from "../features/inventory/retail-csv-dialog";
-import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
+import {OperationalNavigation,type OperationalTab} from "../components/operational-navigation";
 import {CanonicalDashboardScreen} from "./canonical-dashboard-screen";
 import {SettingsModal} from "../features/settings/settings-modal";
 import {AppearanceModal} from "../features/appearance/appearance-modal";
@@ -128,7 +128,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
  return <View style={{flex:1,backgroundColor:C.bg}}>
  <View style={{backgroundColor:C.white,borderBottomWidth:1,borderColor:C.border,paddingHorizontal:10,paddingVertical:6,flexDirection:"row",alignItems:"center",gap:8}}>
- <BusinessPageHeading profile={business.profile} title={OPERATIONAL_TITLES[tab]} compact={!wide}/>
+ <BusinessPageHeading profile={business.profile} compact={!wide} sampleNotice={session.businessId.startsWith("demo-")}/>
  {capabilities.kitchen?<Button compact secondary label="Kitchen" disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setKitchenOpen(true)}/>:null}<SalesComparisonIndicator state={metrics.state} onRetry={metrics.refresh} compact={!wide}/><StockAlertIndicator count={stockAlerts.length} loading={initializing} compact={!wide} disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setAlertsOpen(true)}/>
  <HeaderAction icon="settings" label="Settings" disabled={frozen||!!settlement||cart.length>0} onPress={()=>setSettings(true)}/><HeaderAction icon="appearance" label="Appearance" disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><HeaderAction icon={mode==="dark"?"sun":"moon"} label={mode==="dark"?"Switch to light mode":"Switch to dark mode"} disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next={...currentAppearance,mode:mode==="dark"?"light" as const:"dark" as const};void saveAppearance(session.businessId,next).then(()=>setAppearance(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/>
  </View>
