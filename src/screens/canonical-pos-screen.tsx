@@ -1,3 +1,4 @@
+import {BusinessPageHeading} from "../components/business-page-heading";
 import {settlementTender,type CheckoutSettlement} from "../db/checkout-settlement";
 import {KitchenDialog} from "../features/pos/kitchen-dialog";
 import {SerialManager} from "../features/inventory/serial-manager";
@@ -127,12 +128,12 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
  return <View style={{flex:1,backgroundColor:C.bg}}>
  <View style={{backgroundColor:C.white,borderBottomWidth:1,borderColor:C.border,paddingHorizontal:10,paddingVertical:6,flexDirection:"row",alignItems:"center",gap:8}}>
- <View style={{flex:1,minWidth:0,gap:2}}><Text numberOfLines={1} style={{color:C.muted,fontSize:13,fontWeight:"700"}}>{business.profile.name}</Text><Text numberOfLines={1} style={{color:C.text,fontWeight:"900",fontSize:wide?20:16}}>{OPERATIONAL_TITLES[tab]}</Text></View>
+ <BusinessPageHeading profile={business.profile} title={OPERATIONAL_TITLES[tab]} compact={!wide}/>
  {capabilities.kitchen?<Button compact secondary label="Kitchen" disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setKitchenOpen(true)}/>:null}<SalesComparisonIndicator state={metrics.state} onRetry={metrics.refresh} compact={!wide}/><StockAlertIndicator count={stockAlerts.length} loading={initializing} compact={!wide} disabled={frozen||orderDialogOpen||!!selected} onPress={()=>setAlertsOpen(true)}/>
  <HeaderAction icon="settings" label="Settings" disabled={frozen||!!settlement||cart.length>0} onPress={()=>setSettings(true)}/><HeaderAction icon="appearance" label="Appearance" disabled={frozen} onPress={()=>setAppearanceOpen(true)}/><HeaderAction icon={mode==="dark"?"sun":"moon"} label={mode==="dark"?"Switch to light mode":"Switch to dark mode"} disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next={...currentAppearance,mode:mode==="dark"?"light" as const:"dark" as const};void saveAppearance(session.businessId,next).then(()=>setAppearance(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/>
  </View>
  <View style={{flex:1,flexDirection:sideNav?"row":"column",minHeight:0}}>
- {sideNav?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide narrow={!wide} disabled={navDisabled}/>:null}
+ {sideNav?<OperationalNavigation tab={tab} onChange={navigate} wide narrow={!wide} disabled={navDisabled}/>:null}
  <View style={{flex:1,minWidth:0,minHeight:0,padding,gap:6}}>
  {tab==="POS"?<View style={{flexDirection:"row",gap:6,alignItems:"center",flexWrap:"wrap"}}><View style={{flex:1,minWidth:wide?220:180}}><PosProductSearch barcodeEnabled={capabilities.barcode} products={cashierItems} value={search} onChange={setSearch} onSelect={selectProduct} disabled={frozen||!!selected||orderDialogOpen||settings||appearance||!!edit||!!adjust||csvOpen||quick.manageOpen}/></View><CatalogQuickAccess items={cashierItems} quick={quick} disabled={frozen||!!selected||orderDialogOpen||settings||appearance||!!edit||!!adjust||csvOpen}/>{categoryFilter}{sortFilter}<Button compact label={list?"Grid":"List"} secondary disabled={frozen} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);const next=!list;void savePosLayout(session.businessId,next?"compact-list":"product-grid").then(()=>setList(next)).catch(e=>setError(String(e))).finally(()=>{lock.current=false;setBusy(false);});}}/></View>:null}
  {error?<InlineNotice tone="error" message={error}/>:message?<InlineNotice tone="success" message={message}/>:null}
@@ -155,7 +156,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  {tab==="POS"?<CurrentOrder depositsEnabled={capabilities.deposits} cart={cart} compact={!wide} panelWidth={panelWidth} frozen={frozen} busy={busy} blocked={blocked} initializing={initializing} pendingTender={pending.current?.tender??null} pendingTotal={pendingTotal} settlement={pending.current?.settlement??settlement} onSettlement={v=>{if(!lock.current&&!pending.current)setSettlement(v);}} tender={tender} onTender={v=>{if(!lock.current&&!pending.current)setTender(v);}} onStep={adjustLine} onRemove={removeLine} undoName={removal.label} onUndo={undoRemoved} onPaymentOpen={removal.discard} onDialogChange={setOrderDialogOpen} onClear={()=>{changeCart([]);setSettlement(undefined);}} onSubmit={()=>void submit()} onCancelPending={()=>Alert.alert("Cancel checkout?","Only an order that has not been saved can be cancelled.",[{text:"Keep order",style:"cancel"},{text:"Cancel order",style:"destructive",onPress:()=>void cancelPending()}])} error={error}/>:null}
  </View>}
  </View></View>
- {!sideNav?<OperationalNavigation profile={business.profile} tab={tab} onChange={navigate} wide={false} disabled={navDisabled}/>:null}
+ {!sideNav?<OperationalNavigation tab={tab} onChange={navigate} wide={false} disabled={navDisabled}/>:null}
  {alertsOpen?<StockAlertsDialog alerts={stockAlerts} expiry={capabilities.batchExpiry} today={today} onClose={()=>setAlertsOpen(false)} onInventory={cart.length||frozen?undefined:()=>{setAlertsOpen(false);setTab("Inventory");}}/>:null}
  {csvOpen?<RetailCsvDialog weight={capabilities.stockUnits.includes("gram")&&!capabilities.stockUnits.includes("piece")} metadata={capabilities.batchExpiry} session={session} items={items} onClose={()=>setCsvOpen(false)} onSaved={async()=>{try{await reload();setMessage("Inventory import saved.");}catch{setBlocked(true);setError("Import saved. Reopen POS to refresh inventory.");}}}/>:null}
  {kitchenOpen?<KitchenDialog session={session} onClose={()=>setKitchenOpen(false)}/>:null}

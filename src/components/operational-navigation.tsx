@@ -1,15 +1,12 @@
-import {UniPOSMark} from "./unipos-brand";
-import {BRAND,BRAND_LAYOUT} from "../theme/brand";
 import React from "react";
-import {Image,Pressable,ScrollView,Text,View} from "react-native";
+import {Pressable,ScrollView,Text,View} from "react-native";
 import {useTheme} from "../context/theme";
 import {SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
-import type {BusinessProfile} from "../business/types";
 export const OPERATIONAL_TABS=["POS","Dashboard","Inventory","Reports","Activity"] as const;
 export type OperationalTab=(typeof OPERATIONAL_TABS)[number];
 export const OPERATIONAL_TITLES:Record<OperationalTab,string>={POS:"Point of sale",Dashboard:"Dashboard",Inventory:"Inventory",Reports:"Reports",Activity:"Activity history"};
 const icons:Record<OperationalTab,string>={POS:"▣",Dashboard:"▦",Inventory:"⬡",Reports:"▥",Activity:"☷"};
-export function OperationalNavigation({profile,tab,onChange,wide,disabled,narrow=false}:{profile:BusinessProfile;tab:OperationalTab;onChange:(tab:OperationalTab)=>void;wide:boolean;narrow?:boolean;disabled?:(tab:OperationalTab)=>boolean}){
+export function OperationalNavigation({tab,onChange,wide,disabled,narrow=false}:{tab:OperationalTab;onChange:(tab:OperationalTab)=>void;wide:boolean;narrow?:boolean;disabled?:(tab:OperationalTab)=>boolean}){
  const {colors:C}=useTheme();
  const buttons=OPERATIONAL_TABS.map(t=>{
  const inactive=disabled?.(t)??false,selected=tab===t;
@@ -20,6 +17,6 @@ export function OperationalNavigation({profile,tab,onChange,wide,disabled,narrow
  });
  if(!wide)return <View style={{flexDirection:"row",backgroundColor:C.white,borderTopWidth:1,borderTopColor:C.border}}>{buttons}</View>;
  return <View style={{width:narrow?82:SIDE_NAV_WIDTH,backgroundColor:C.sidebar,paddingHorizontal:5,paddingVertical:7}}><ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{gap:5}}>
- {!narrow?<View style={{alignItems:"center",paddingVertical:8,borderBottomWidth:1,borderBottomColor:"rgba(255,255,255,0.22)",marginBottom:3}}><View accessible accessibilityLabel={profile.logoUri?"Business logo":BRAND.name} style={{width:BRAND_LAYOUT.sidebar.cell,height:BRAND_LAYOUT.sidebar.cell,alignItems:"center",justifyContent:"center",borderRadius:C.radiusImage,...(!profile.logoUri?{backgroundColor:BRAND.forest}:{})}}>{profile.logoUri?<Image accessible={false} source={{uri:profile.logoUri}} resizeMode="contain" style={{width:BRAND_LAYOUT.sidebar.mark,height:BRAND_LAYOUT.sidebar.mark,borderRadius:C.radiusImage}}/>:<UniPOSMark inverse/>}</View></View>:null}
+
  {buttons}</ScrollView></View>;
 }
