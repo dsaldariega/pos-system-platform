@@ -1,11 +1,35 @@
-# UniPOS v1.1.0 candidate — User guide
+# UniPOS v1.1.0 — User guide
 
-This guide describes the development candidate, not the published v1.0.0 APK. Verify workflows on a disposable sample business before real use.
+This guide covers version 1.1.0. Check Settings → About for the installed version. Older versions may not include these features. Download verified APKs from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). Verify workflows on a disposable sample business before real use.
 
 ## Get started
 1. Choose a business name and starting preset. Search the thirteen presets or choose Custom Business.
 2. Choose Business Features, layout and appearance. Dependencies are selected automatically. Real setup starts with empty inventory unless you import a supported CSV.
 3. Confirm setup. Alternatively generate a synthetic sample business. Sample data is local and must be reset before real setup; back up first if needed.
+
+## Business presets
+
+| Preset | Typical use |
+| --- | --- |
+| General Template | Everyday retail |
+| AgriVet & Feed Supply | Kilo, sack and peso-value sales |
+| Milk Tea & Coffee | Drinks, recipes and toppings |
+| Restaurant & Quick Service | Menu items and kitchen orders |
+| Hardware & Construction Supplies | Pieces, weight, length and volume |
+| Grocery & Convenience Store | Packs, barcodes and expiry |
+| Pharmacy & Medical Supplies | Medical retail, not prescription dispensing |
+| Bakery & Pastry Shop | Ingredients and production |
+| Fashion & Apparel | Size and color variants |
+| Electronics & Mobile Accessories | Serial inventory and warranties |
+| Water Refilling Station | Liter sales and refundable deposits |
+| Salon & Barbershop | Services and retail |
+| Custom Business | Combine supported capabilities |
+
+## Customize the business
+
+Open Settings → Features, expand a feature group, select capabilities and save. Dependencies are selected automatically. Restoring preset defaults is subject to existing data checks. For example, a feed store can retain kilogram and sack selling while adding piece selling and coffee recipes. The template identity remains unchanged.
+
+Use Settings → Business to update the business name and upload or replace its logo. The navbar displays the business name and uploaded logo, or just the name if no logo exists. Use the sidebar to navigate.
 
 ## Daily operations
 - **POS:** search by name or SKU, filter categories, switch grid/list. Scan a configured barcode using a keyboard-compatible scanner with Enter. Choose the selling option and quantity, then review the order. Select modifiers or serials when required.
@@ -26,6 +50,14 @@ This guide describes the development candidate, not the published v1.0.0 APK. Ve
 Settings sections: Business, Features, Checkout, Backup and About. Customize enabled features without resetting the template. The app rejects disabling capabilities that existing records require. Back up before upgrade, restore or reset. Export JSON, keep a separate copy outside the app, verify the file can be restored on a disposable installation, and retain the original backup. Do not delete the installed app to update. Manual cloud sharing is not synchronization.
 
 CSV imports use the supplied format. Preserve SKU and barcode leading zeros. Mixed-unit CSV and barcode-alias CSV import/export are not supported; use JSON for complete backups. Restore is restricted by business identity and engine compatibility; an older AgriVet backup may require the supported normalization path. Do not bypass a pending checkout or recovery error. Large backups and native scanner behavior require device validation.
+
+## Update from v1.0.0
+
+1. Resolve pending checkout and export a JSON backup to a separate location.
+2. Install the verified v1.1.0 APK over the existing app. Do not uninstall or reset.
+3. Check Settings → About for version 1.1.0.
+4. Verify product balances, receipt history, photos and settings. For existing AgriVet businesses, verify the universal migration and retain the recovery backup.
+5. If the upgrade is paused, resolve the issue before making further sales. Do not reset to force an upgrade.
 
 ## Support and limits
 UniPOS is a local cash POS, not a regulated dispensing, medical record, payment gateway or certified fiscal invoicing system. See [release validation](release-validation.md) for outstanding checks.

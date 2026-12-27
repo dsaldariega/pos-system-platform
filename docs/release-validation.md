@@ -1,8 +1,8 @@
-# UniPOS v1.1.0 candidate — release validation
+# UniPOS v1.1.0 — release validation
 
-**Status: source changes and regression definitions prepared. NOT certified, NOT released.** Published version remains v1.0.0. Database schema 31; JSON backup format up to 30. No production merge or APK in this phase.
+**Status: v1.1.0 published December 27, 2026.** Owner reported local checks OK and confirmed APK installation. Production build and GitHub tag both reference commit eb1a304. APK attachment is present; binary checksum comparison and the full device/upgrade matrix are not independently verified. Database schema 31; JSON backup format up to 30.
 
-## Automated gates (all pending)
+## Automated gates (owner-reported OK; exact logs not captured)
 Run on the owner’s development machine using Node 22.13+ or Node 24:
 ```sh
 npm install
@@ -29,5 +29,15 @@ This runs typecheck, the full registered test suite, Expo doctor and Android exp
 ## Known release boundaries
 Legacy AgriVet records remain read-only after successful cutover; a blocked upgrade retains legacy operation until resolved. Sample is not isolated. No regulated dispensing, camera scanning, mixed-unit CSV, appointments, warranty transfer, multi-device kitchen displays or physical container tracking. Backup/export still uses full-memory processing; compare large-file export and restore limits. No measured speedup claimed.
 
-## Release decision
-Do not bump version, merge main, tag, or distribute until all gates pass or the owner explicitly approves a documented exception that does not compromise data integrity. Verify Android package identity and signing, increasing versionCode, in-app notes, README and changelog, then build signed APK and exercise update/install on device. No production actions in Phase 11.
+## Production build and release decision
+
+Build only from the latest main revision using the existing production EAS profile. Confirm app.json reports 1.1.0, Android versionCode 5, and application ID com.dsaldariega.agrivetpos.
+
+```sh
+git checkout main
+git pull origin main
+git log -1 --oneline
+npx eas-cli build --platform android --profile production
+```
+
+Verify the EAS artifact version, signing and source revision. Exercise update/install without uninstalling on a disposable device and complete the data-integrity checks above. Do not publish a v1.0.0 artifact under the v1.1.0 tag.

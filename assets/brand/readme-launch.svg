@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="456" viewBox="0 0 1000 456" role="img" aria-labelledby="title desc">
+<title id="title">Introducing UniPOS System Platform</title>
+<desc id="desc">Your business. Your POS. 13 business templates, 16 configurable capabilities, one Universal POS. Offline-first, customizable, free for Android.</desc>
+<rect x="1" y="1" width="998" height="454" rx="24" fill="#F4F8F6" stroke="#D9E3DE" stroke-width="2"/>
+<g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+<text x="500" y="38" font-size="14" font-weight="700" letter-spacing="3" fill="#087F5B">OFFICIALLY INTRODUCING</text>
+<g transform="translate(460 49) scale(.8)"><path d="M50 13 86 29 50 45 14 29Z" fill="#22C58B" stroke="#22C58B" stroke-width="12" stroke-linejoin="round"/><path d="M14 50 50 66 86 50" fill="none" stroke="#087F5B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 71 50 87 86 71" fill="none" stroke="#064E3B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="500" y="174" font-size="56" font-weight="700" letter-spacing="-1.5" fill="#064E3B">UniPOS</text>
+<text x="500" y="203" font-size="17" letter-spacing="4" font-weight="600" fill="#064E3B">SYSTEM PLATFORM</text>
+<text x="500" y="245" font-size="26" font-weight="700" fill="#087F5B">Your business. Your POS.</text>
+<path d="M100 266H900" stroke="#D9E3DE" stroke-width="1.5"/>
+<g fill="#064E3B" font-weight="700" font-size="38">
+<text x="230" y="315">13</text><text x="500" y="315">16</text><text x="770" y="315">1</text>
+</g>
+<g fill="#426859" font-size="17">
+<text x="230" y="343">Business templates</text><text x="500" y="343">Configurable capabilities</text><text x="770" y="343">Universal POS</text>
+</g>
+<path d="M365 287V350M635 287V350" stroke="#D9E3DE" stroke-width="1.5"/>
+<text x="500" y="393" fill="#064E3B" font-size="19" font-weight="600">Offline-first. Flexible. Built for small businesses.</text>
+<text x="500" y="422" fill="#087F5B" font-size="16" font-weight="600">Free for Android  ·  v1.1.0</text>
+</g>
+</svg>

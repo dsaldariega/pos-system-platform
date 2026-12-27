@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 — Universal Expansion Update (release build preparation)
+## 1.1.0 — Universal Expansion Update (December 27, 2026)
 
 - Expand from four to thirteen business presets, with sixteen configurable Business Features.
 - Use one universal engine for new businesses and snapshot-backed AgriVet cutover with read-only historical records.
@@ -9,7 +9,7 @@
 - Simplify setup, Settings, inventory actions, business-branded navbar and landscape layouts; batch sample generation and receipt queries.
 - Preserve supported legacy and current backup formats; add regression definitions and release validation checklist.
 
-**Distribution status:** owner reports candidate checks are OK. Signed APK build and upgrade verification remain pending; the published APK remains v1.0.0.
+**Availability:** [Android APK, version 1.1.0 (5)](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0). Production build from main completed; owner confirmed installation. Full device and upgrade validation is not independently documented.
 
 ## 1.0.0 — Initial release (December 25, 2026)
 
