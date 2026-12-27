@@ -1,3 +1,4 @@
+import {demoSpecializedCatalog,isSpecializedTemplate} from "@/templates/demo-specialized";
 import {BusinessFeaturePicker} from "../settings/business-feature-picker";
 import {defaultBusinessFeatures,resolveBusinessCapabilities,type BusinessFeatures} from "../../templates/business-features";
 import {demoSpecialtyRetail,isSpecialtyRetail} from "@/templates/demo-specialty-retail";
@@ -77,7 +78,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const demoName="DEMO — "+(template==="general-retail"?"General":template==="agrivet"?"AgriVet":templateName);
   async function submitDemo(){
     if(!confirmed)throw Error("Confirm the template first.");
-    const products=isSpecialtyRetail(template)?demoSpecialtyRetail(template):template==="agrivet"?demoCatalog().map(agrivetSetupDraft):(template==="general-retail"||template==="custom-business"?demoRetailCatalog():demoMenuCatalog(template)).map(pieceSetupDraft);
+    const products=isSpecializedTemplate(template)?demoSpecializedCatalog(template):isSpecialtyRetail(template)?demoSpecialtyRetail(template):template==="agrivet"?demoCatalog().map(agrivetSetupDraft):(template==="general-retail"||template==="custom-business"?demoRetailCatalog():demoMenuCatalog(template)).map(pieceSetupDraft);
     await createUniversalBusiness({profile:{id:"demo-"+Date.now(),name:demoName,logoUri:null,address:null,contact:null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},products);
     onComplete();
   }

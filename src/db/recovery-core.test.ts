@@ -1,3 +1,5 @@
+import {demoSpecializedCatalog,SPECIALIZED_TEMPLATE_IDS} from "../templates/demo-specialized";
+import {resolveBusinessCapabilities} from "../templates/business-features";
 import {demoSpecialtyRetail} from "../templates/demo-specialty-retail";
 import {findBarcodeProduct} from "../features/pos/barcode-lookup";
 import {refundAmount} from "./sale-refunds";
@@ -119,7 +121,7 @@ test("fresh setup uses one universal engine for every existing template",async()
    const request={requestId:"first-sale",tenderCentavos:option.priceCentavos,lines:[{productId:p.id,optionId:option.id,inputUnits:option.quantityScale,expectedPriceCentavos:option.priceCentavos,mode:"quantity" as const}]};
    await session.prepare(request);await session.checkout(request);await session.resolve(request.requestId);
    assert.equal((await session.catalog())[0].stockQuantity,p.stockQuantity-option.stockPerOption);
-   assert.equal((await snapshotBackup(a.db,async()=>"")).schemaVersion,13);
+   assert.equal((await snapshotBackup(a.db,async()=>"")).schemaVersion,resolveBusinessCapabilities(templateId).kitchen?27:13);
   }finally{a.sqlite.close();}
  }
 });
@@ -576,3 +578,23 @@ test("new retail presets create distinct valid catalogs, sell measured and piece
 import {saveBusinessFeatures,readBusinessFeatures} from "./business-features";
 import {defaultBusinessFeatures,toggleBusinessFeature} from "../templates/business-features";
 test("business capability selection survives restore and protects dependent products",async()=>{const a=await fixture(),b=await fixture();try{await a.db.execAsync("BEGIN IMMEDIATE");await createUniversalBusinessRecords(a.db,{profile:{id:"b",name:"Mixed",logoUri:null,address:null,contact:null,templateId:"agrivet",currency:"PHP"},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},[]);await a.db.execAsync("COMMIT");const features=toggleBusinessFeature(defaultBusinessFeatures("agrivet"),"recipes",true);await saveBusinessFeatures(a.db,"b",features);const s=createCanonicalSession(a.db,"b");await s.inventory.create("b",{sku:"CUP",name:"Cup",category:"Drinks",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:5,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});await assert.rejects(saveBusinessFeatures(a.db,"b",defaultBusinessFeatures("agrivet")));const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,30);await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");assert.deepEqual(await readBusinessFeatures(b.db,"b"),features);assert.equal((await createCanonicalSession(b.db,"b").catalog()).length,1);}finally{a.sqlite.close();b.sqlite.close();}});
+
+test("five specialized presets create valid synthetic catalog and recover sales and services",async()=>{
+ for(const templateId of SPECIALIZED_TEMPLATE_IDS){
+  const a=await fixture(),b=await fixture();try{
+   const products=demoSpecializedCatalog(templateId),id="demo-"+templateId;
+   assert.equal(products.length,80);assert.equal(new Set(products.map(p=>p.sku)).size,80);
+   await a.db.execAsync("BEGIN IMMEDIATE");
+   await createUniversalBusinessRecords(a.db,{profile:{id,name:"DEMO specialized",templateId,currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},products,{now:new Date(2026,11,25,23),days:2});
+   await a.db.execAsync("COMMIT");
+   const session=createCanonicalSession(a.db,id),items=await session.catalog();assert.equal(items.length,80);
+   const item=items.find(p=>p.service)??items.find(p=>p.stockQuantity>0)!;const option=item.options[0];
+   const cart=appendCanonicalLine([],item,option.id,option.quantityScale);
+   const receipt=await session.checkout({requestId:"specialized-sale",tenderCentavos:option.priceCentavos,lines:checkoutLines(cart)});assert.equal(receipt.totalCentavos,option.priceCentavos);
+   if(item.service)assert.equal((await session.catalog()).find(p=>p.id===item.id)?.stockQuantity,0);
+   const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.tables.business_profiles[0].template_id,templateId);assert.ok(backup.universal!.universal_sales.length>1);
+   await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+   assert.equal((await createCanonicalSession(b.db,id).catalog()).length,80);
+  }finally{a.sqlite.close();b.sqlite.close();}
+ }
+});

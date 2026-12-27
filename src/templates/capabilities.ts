@@ -15,6 +15,11 @@ const menu:TemplateCapabilities={...none,services:true,stockUnits:["piece","gram
 const hardware:TemplateCapabilities={...retail,stockUnits:["piece","gram","millimeter","milliliter"],sellingModes:["PIECE","PACK","KILO","SACK","METER","LITER"],barcode:true};
 const grocery:TemplateCapabilities={...retail,stockUnits:["piece"],sellingModes:["PIECE","PACK"],barcode:true};
 const medical:TemplateCapabilities={...grocery};
+const bakery:TemplateCapabilities={...menu,sellingModes:["PIECE","PACK","LITER"],barcode:true};
+const fashion:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE","PACK"],variants:true,barcode:true};
+const electronics:TemplateCapabilities={...fashion,services:true};
+const water:TemplateCapabilities={...none,stockUnits:["piece","milliliter"],sellingModes:["PIECE","PACK","LITER"],batchExpiry:true,barcode:true,services:true};
+const salon:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE"],variants:true,batchExpiry:true,barcode:true,services:true};
 const custom:TemplateCapabilities={...none,stockUnits:["piece"],sellingModes:["PIECE"],barcode:true};
 const food:TemplateCapabilities={...menu,stockUnits:["piece","gram","milliliter"],sellingModes:["PIECE","LITER","VARIANT"],batchExpiry:true,variants:true,modifiers:true,recipeInventory:true,orderTypes:true};
 /** Single capability source. Planned features are never authorization to perform an operation. */
@@ -26,6 +31,11 @@ export const CAPABILITY_PROFILES:Readonly<Record<BusinessTemplateId,CapabilityPr
  "hardware-construction":{engine:"universal",available:hardware,planned:hardware},
  "grocery-convenience":{engine:"universal",available:grocery,planned:grocery},
  "pharmacy-medical-supplies":{engine:"universal",available:medical,planned:medical},
+ "bakery-pastry":{engine:"universal",available:bakery,planned:bakery},
+ "fashion-apparel":{engine:"universal",available:fashion,planned:fashion},
+ "electronics-accessories":{engine:"universal",available:electronics,planned:electronics},
+ "water-refilling":{engine:"universal",available:water,planned:water},
+ "salon-barbershop":{engine:"universal",available:salon,planned:salon},
  "custom-business":{engine:"universal",available:custom,planned:custom}
 };
 export function getCapabilityProfile(id:BusinessTemplateId){const p=CAPABILITY_PROFILES[id];if(!p)throw Error("Unknown business template.");return p;}
@@ -33,7 +43,7 @@ export function getCapabilityProfile(id:BusinessTemplateId){const p=CAPABILITY_P
 export const TEMPLATE_CAPABILITIES:Readonly<Record<BusinessTemplateId,TemplateCapabilities>>={
  agrivet:CAPABILITY_PROFILES.agrivet.planned,"general-retail":CAPABILITY_PROFILES["general-retail"].planned,
  "milk-tea-coffee":CAPABILITY_PROFILES["milk-tea-coffee"].planned,"restaurant-quick-service":CAPABILITY_PROFILES["restaurant-quick-service"].planned,
- "hardware-construction":hardware,"grocery-convenience":grocery,"pharmacy-medical-supplies":medical,"custom-business":custom
+ "hardware-construction":hardware,"grocery-convenience":grocery,"pharmacy-medical-supplies":medical,"bakery-pastry":bakery,"fashion-apparel":fashion,"electronics-accessories":electronics,"water-refilling":water,"salon-barbershop":salon, "custom-business":custom
 };
 export function assertTemplateEngine(id:BusinessTemplateId,engine:string){
  // Existing v1.0.0 AgriVet installations remain readable until the verified migration.

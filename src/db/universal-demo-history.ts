@@ -40,14 +40,14 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
    await db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at,request_payload) VALUES(?,?,?,?,?,?,?,?,?)",[businessId,id,requestId,invoice,total,tender,tender-total,time,payload]);
    for(const [i,l] of lines.entries()){
     const {p,row,option,quote}=l;
-    if(row.stock_units<quote.stockUnits){
+    if(!p.service&&row.stock_units<quote.stockUnits){
      const restock=Math.max(quote.stockUnits-row.stock_units,p.stockUnit==="piece"?40+random(5)*10:100000+random(5)*25000);
      row.stock_units+=restock;
      await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,'restock',?,?,?,?)",[businessId,row.id,p.stockUnit,restock,row.stock_units,"Sample delivery",time]);
     }
-    row.stock_units-=quote.stockUnits;
-    await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,i+1,row.id,p.name.trim(),option.label,p.stockUnit,quote.stockUnits,option.priceCentavos,quote.lineTotalCentavos,p.category.trim()]);
-    await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,'sale',?,?,?,?)",[businessId,row.id,p.stockUnit,-quote.stockUnits,row.stock_units,invoice,time]);
+    if(!p.service)row.stock_units-=quote.stockUnits;
+    await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,i+1,row.id,p.name.trim(),p.service?"Service":option.label,p.stockUnit,quote.stockUnits,option.priceCentavos,quote.lineTotalCentavos,p.category.trim()]);
+    if(!p.service)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,'sale',?,?,?,?)",[businessId,row.id,p.stockUnit,-quote.stockUnits,row.stock_units,invoice,time]);
    }
   }
  }

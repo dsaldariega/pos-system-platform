@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { AGRIVET_TEMPLATE, TEMPLATE_REGISTRY, getOperationalTemplate } from "./registry";
 import { validateAgriVetProduct, type NewProduct } from "./agrivet-product";
 test("AgriVet and Retail are operational",()=> {
-  assert.equal(TEMPLATE_REGISTRY.filter(t=>t.status==="available").length,8);
+  assert.equal(TEMPLATE_REGISTRY.filter(t=>t.status==="available").length,13);
   assert.deepEqual(getOperationalTemplate("agrivet").saleModes,["KILO","SACK","PESO"]);
   assert.equal(getOperationalTemplate("general-retail").capabilities.weightInventory,false);
   assert.equal(AGRIVET_TEMPLATE.defaultCategories.length,3);

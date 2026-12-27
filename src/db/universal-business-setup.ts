@@ -22,7 +22,7 @@ export async function createUniversalBusinessRecords(db:CheckoutDatabase,definit
  const seen=new Set<string>();
  for(const p of products){
   validateCatalogDraft(p);assertCatalogCapabilities(caps,p);
-  if(p.ingredientOnly||p.service)throw Error("Create ingredient inventory and services after business setup.");
+  if(p.ingredientOnly||p.service&&(!profile.id.startsWith("demo-")||!profile.name.startsWith("DEMO")))throw Error("Create ingredient inventory and services after business setup.");
   const key=p.sku.trim().toLowerCase();if(seen.has(key))throw Error("Duplicate SKU.");seen.add(key);
  }
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM business_profiles"))?.n)throw Error("A business already exists.");
@@ -37,6 +37,7 @@ export async function createUniversalBusinessRecords(db:CheckoutDatabase,definit
   if(!category)throw Error("Category unavailable.");
   await db.runAsync("INSERT INTO universal_products(business_id,id,sku,name,category,subcategory,image_uri,stock_unit,stock_units,low_stock_units,allow_value_sale,batch_number,expiry_date) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",[profile.id,id,p.sku.trim(),p.name.trim(),category.name,p.subcategory.trim(),p.imageUri,p.stockUnit,p.openingStock,p.lowStock,p.allowValueSale?1:0,p.batchNumber?.trim()||null,p.expiryDate??null]);
   for(const o of p.options)await db.runAsync("INSERT INTO selling_options(business_id,product_id,id,label,stock_unit,stock_per_option,price_centavos,quantity_scale) VALUES(?,?,?,?,?,?,?,?)",[profile.id,id,o.id,o.label,o.stockUnit,o.stockPerOption,o.priceCentavos,o.quantityScale]);
+  if(p.service)await db.runAsync("INSERT INTO service_products(business_id,product_id) VALUES(?,?)",[profile.id,id]);
   if(p.openingStock)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,'opening',?,?,'setup')",[profile.id,id,p.stockUnit,p.openingStock,p.openingStock]);
   if(p.barcodes!==undefined)await replaceProductBarcodes(db,profile.id,id,p.barcodes);
   await recordCatalogChange(db,profile.id,id,null,"Business setup");

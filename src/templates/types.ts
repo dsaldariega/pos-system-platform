@@ -1,8 +1,8 @@
-export const TEMPLATE_IDS = ["agrivet", "general-retail", "milk-tea-coffee", "restaurant-quick-service","hardware-construction","grocery-convenience","pharmacy-medical-supplies","custom-business"] as const;
+export const TEMPLATE_IDS = ["agrivet", "general-retail", "milk-tea-coffee", "restaurant-quick-service","hardware-construction","grocery-convenience","pharmacy-medical-supplies","bakery-pastry","fashion-apparel","electronics-accessories","water-refilling","salon-barbershop","custom-business"] as const;
 export type BusinessTemplateId = (typeof TEMPLATE_IDS)[number];
 
 // Available templates expose only implemented capabilities.
-export const AVAILABLE_TEMPLATE_IDS = ["general-retail","agrivet","milk-tea-coffee","restaurant-quick-service","hardware-construction","grocery-convenience","pharmacy-medical-supplies","custom-business"] as const;
+export const AVAILABLE_TEMPLATE_IDS = ["general-retail","agrivet","milk-tea-coffee","restaurant-quick-service","hardware-construction","grocery-convenience","pharmacy-medical-supplies","bakery-pastry","fashion-apparel","electronics-accessories","water-refilling","salon-barbershop","custom-business"] as const;
 export type AvailableTemplateId = (typeof AVAILABLE_TEMPLATE_IDS)[number];
 export function isAvailableTemplate(id: string): id is AvailableTemplateId {
   return AVAILABLE_TEMPLATE_IDS.some((available) => available === id);
