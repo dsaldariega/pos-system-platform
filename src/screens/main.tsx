@@ -1,7 +1,8 @@
+import {BusinessPageHeading} from "../components/business-page-heading";
 import {HeaderAction} from "@/components/header-action";
 import {catalogColumnCount,SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
-import {OperationalNavigation,OPERATIONAL_TITLES,type OperationalTab} from "../components/operational-navigation";
+import {OperationalNavigation,type OperationalTab} from "../components/operational-navigation";
 import { getOperationalTemplate } from "@/templates/registry";
 import { pickCatalog, shareCatalogTemplate } from "@/features/inventory/catalog-file";
 import { importNewCatalog } from "@/db/catalog-repository";
@@ -527,19 +528,7 @@ export function MainScreen() {
             gap: 10,
           }}
         >
-          <View style={{ flex: 1, gap: 2 }}>
-            {businessId.startsWith("demo-")?<Text style={{color:C.warning,fontSize:12,fontWeight:"900"}}>DEMO — sample data only</Text>:null}
-            {isCompact?<Text numberOfLines={1} style={{color:C.muted,fontSize: 13,fontWeight:"700"}}>{business.profile.name}</Text>:null}
-            <Text numberOfLines={1}
-              style={{
-                fontSize: isCompact ? 16 : 20,
-                fontWeight: "900",
-                color: C.text,
-              }}
-            >
-              {OPERATIONAL_TITLES[tab]}
-            </Text>
-          </View>
+          <BusinessPageHeading profile={business.profile} compact={isCompact} sampleNotice={businessId.startsWith("demo-")}/>
           <View
             style={{
               flexDirection: "row",
@@ -721,7 +710,7 @@ export function MainScreen() {
       </Modal>
 
       <View style={{ flex: 1, flexDirection: isWide ? "row" : "column" }}>
-        {isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide/>:null}
+        {isWide?<OperationalNavigation tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide/>:null}
 
         <View style={{ flex: 1, minWidth: 0 }}>
           {tab === "POS" && <PosScreen screenProps={screenProps} />}
@@ -736,7 +725,7 @@ export function MainScreen() {
         </View>
       </View>
 
-      {!isWide?<OperationalNavigation profile={business.profile} tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide={false}/>:null}
+      {!isWide?<OperationalNavigation tab={tab} onChange={t=>{if(!navigationBlocked(t))setTab(t);}} disabled={navigationBlocked} wide={false}/>:null}
 
       <Modal
         visible={!!selected}

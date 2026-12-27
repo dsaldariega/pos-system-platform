@@ -92,3 +92,143 @@ The explicit transactional cutover function requires UPGRADE POS confirmation an
 
 ## Phase 9B.7A — Release stabilization
 Reviewed integration paths and fixed Retail pending-checkout test template mismatch, guarded layout and navigation changes, prevented repeated dialog add, corrected backup preview counts and limited update CSV parsing. Added release validation checklist. No runtime checks or APK build executed; upgrade gate remains false. Remaining universal AgriVet parity work is not a release blocker for the proposed legacy AgriVet + Retail scope, but must be resolved before enabling cutover.
+
+
+## v1.1.0 Phase 2 — Fresh universal setup (development)
+
+All four current templates now declare the universal engine for new business setup. Catalog input adapters normalize piece and AgriVet products into the same canonical draft contract. Real and sample businesses use the same transaction-owned creation writer, with canonical opening stock and catalog activity. Synthetic sample history uses canonical sales, snapshots and movement records, including AgriVet weight and value quotes.
+
+Existing v1.0.0 AgriVet businesses remain on their original data path until the separately verified migration and retirement phase. No existing records are converted or deleted by fresh setup. The production release and version are unchanged. Native device validation and the automated regression gate are still required. Future templates are not enabled by this change.
+
+
+## v1.1.0 Phase 3A — Upgrade and backup compatibility (development)
+
+Startup attempts a validated AgriVet catalog cutover before mounting the operational host. A standalone SQLite recovery copy is created and checked before activation. The existing historical products, sales and activity tables are preserved as read-only history, not copied as duplicate sales. New transactions and stock movements use only the universal engine. Older backup imports normalize to the universal format for fresh or already-universal targets. If a pending checkout, incompatible precision, or failed snapshot prevents migration, the original operational path remains available with a visible upgrade warning so the user can recover and restart. This is a temporary compatibility fallback, not the intended final architecture. Destructive table removal and deleting the historical checkout recovery path are deferred until migration and regression validation. No production version changed.
+
+
+## v1.1.0 Phase 4A — Operational parity (development)
+
+Universal operational screens include the daily comparison and stock alert indicators. The comparison uses an aggregate-only sales query shared with dashboard reporting, integer centavos, the full previous local calendar day, explicit loading/error/no-baseline/neutral states, and invalidation after completed checkout, foreground resume and date rollover. Stock alerts use the shared catalog, include gram and piece quantities, and provide an inventory action when safe. Legacy migration-blocked businesses retain their existing UI temporarily. New regression definitions are included; no tests or device checks were executed. Query-plan optimization, compact overflow layout and complete legacy retirement remain follow-up work.
+
+
+## v1.1.0 Phase 5A — Reusable catalog capability policy (development)
+
+Setup, inventory, checkout, and backup validation use shared implemented capability policies. General Retail now supports optional SKU-level batch and expiry metadata like AgriVet, with a 30-calendar-day warning and combined inventory alerts. Existing rounding and schema remain unchanged. This is one batch/expiry reference per SKU, not multi-lot inventory, FEFO allocation or prescription dispensing. Warnings are informational, not checkout restrictions. Piece CSV metadata and other reusable capabilities remain follow-up work. Regression definitions added; tests not executed.
+
+
+## v1.1.0 Phase 5B.1 — Piece CSV metadata
+
+Piece-based catalog CSV accepts optional batch and expiry columns, with template capability validation before any mutation. Missing columns preserve existing values on update; present empty values clear them. Setup and inventory offer metadata-aware templates and exports where enabled. Existing CSV headers, prices, packs, images and integer stock behavior are preserved. Regression definitions added, not executed. No database schema change.
+
+
+## v1.1.0 Phase 5B.2 — Domain expansion foundations
+
+New pure domain functions define exact measurement conversions (piece, gram/kg, millimeter/cm/m and milliliter/liter), FEFO lot allocation with explicit date/unknown-expiry policy, and independent variant SKU draft generation with bounded combinations. These are deliberately not enabled in operational profiles yet. New persisted base units require a coordinated SQLite and backup migration. Lot allocation needs an atomic stock ledger and reconciliation with checkout, and variant families require durable identity and UI. Existing quote rounding and historical stock are not changed. Regression definitions added to existing test entrypoints; no tests executed.
+
+
+## v1.1.0 Phase 5C.1 — Persistent variant families
+
+Schema 15 adds two relationship tables for variant families and independent piece-based SKUs. Creation is atomic, with ordinary universal product and stock movement records. General Retail and food-service profiles enable variant creation. Backup format 15 is emitted when variant records exist; prior backup versions remain readable, and businesses without families still export format 13. Variant identity is preserved through restore and removed through reset. No separate checkout engine, pricing engine, or stock ledger is introduced. Grouped checkout selection, family edits and the native editor are separate increments. Tests added but not run.
+
+## v1.1.0 Phase 5C.2 — Variant editor
+
+The shared inventory screen offers Add variants for profiles with implemented variant support. A two-step native dialog generates up to 100 combinations of up to three attributes and collects a unique SKU, price, opening stock and threshold for each. All combinations are committed together through the universal inventory writer; after a successful commit a failed refresh must not cause another creation attempt. The catalog and ordinary edit dialog display family metadata. Individual variant SKUs remain the checkout selection and stock source. Grouped cashier selection and family-wide editing are not implemented. Device and automated testing remain outstanding.
+
+## v1.1.0 Phase 5D.1 — Batch persistence and FEFO checkout
+
+Schema 16 adds opt-in per-SKU tracking, independent lot balances and lot movement records linked to universal sale lines. Enrollment assigns old stock to an explicitly unassigned lot without inventing past batch data. New receipts and deductions reconcile aggregate stock transactionally. Tracked checkout excludes expired lots and allocates earliest expiry first; unknown expiry is eligible last and due-today is eligible. Generic stock changes (including CSV stock replacement) are rejected for tracked products. Backup schema 16 carries lot data and optional variants; old formats remain readable. Native management, sellable-stock display, expiry alert integration and device validation remain follow-up work. No tests executed.
+
+## v1.1.0 Phase 5D.2 — Native batch workflow
+
+The inventory action opens a batch management dialog for eligible profiles, explicitly enrolls existing stock, receives new lots, and records lot-specific deductions or damage. Tracked products use this dialog instead of generic stock adjustment. The catalog keeps physical quantities and exposes lot metadata so POS cart availability excludes expired tracked lots; header alerts include lot expiry warnings. Legacy untracked SKU expiry metadata remains informational. Batch enrollment is irreversible in this increment, historical unknown lots remain eligible last, and CSV stock replacement of tracked products is rejected. No native or automated tests executed.
+
+## v1.1.0 Phase 5E.1 — Persisted measurement foundation
+
+Database schema 17 widens canonical stock-unit constraints to millimeter and milliliter. Existing databases are snapshotted and migrated with bidirectional row comparison, preserved indexes/triggers and foreign-key integrity checks. Length and volume quotes use exact integer base units and centavos; no existing weight rounding changes. Backup format 17 supports new units and optional batch/variant records; previous formats remain readable. Existing capability profiles do not enable new units until the shared editor and display paths are integrated. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5E.2 — Shared measured product workflow
+
+General Retail enables pieces, meters and liters through the existing product editor, with immutable stock dimension after creation. The shared POS, inventory adjustment, batches, alerts and reports format the appropriate stock units. Mixed carts display separate totals per dimension rather than adding unlike units. Piece CSV remains piece-only and explicitly excludes measured products from export; full JSON backup retains all records. AgriVet keeps its existing weight options. Meter/liter use one selling price per unit; gallon, alternative measured packages and measured CSV remain future work. Tests added but not executed.
+
+## v1.1.0 Phase 5F.1 — Preparation and modifier foundation
+
+Schema 18 adds persistent preparation definitions and immutable production run records. Food templates support piece and liter ingredients with batch tracking. Production consumes actual ingredient stock (FEFO for tracked lots) and adds finished piece stock in a single existing inventory transaction; selling finished stock does not deduct the same recipe again. Production history reconciles to canonical stock movements and is included in backup format 18. Modifier group validation, required/optional selections, price and ingredient calculations are implemented as pure domain functions, with storage reserved; checkout modifiers remain disabled until cashier selection, durable request snapshots and receipt/ingredient integration are implemented. The initial food workflow is batch production, not made-to-order recipe checkout. Native recipe UI and gram ingredient support remain follow-up work. Tests added, not executed.
+
+## v1.1.0 Phase 5F.2 — Recipe and production UI
+
+The shared Inventory screen provides a Recipe action on piece-based food items. The dialog edits ingredient quantities per finished item, saves definitions, previews scaled ingredient requirements and requires explicit review before production. Existing ingredient SKUs supply physical inventory; eligible balances exclude expired lots. A tracked finished product requires an output batch reference. Successful production cannot be retried from a failed catalog refresh. The UI supports prepared finished goods, not per-order ingredient consumption; gram-based ingredient setup, ingredient-only SKU roles, recipe revision audit, modifier cashier UI and recipe costing remain future work. Automated and physical validation not performed.
+
+## v1.1.0 Phase 5G.1 — Prepared-stock modifier checkout
+
+Food profiles support required/optional modifier groups, free choices and per-item surcharges. Cashier selection is part of the cart, durable pending request and replay identity. Checkout revalidates the configuration and surcharge, writes historical choice labels and effective per-item price, and deducts finished stock once. Modifier-linked ingredient deductions are explicitly rejected for now. Modifier configuration UI follows separately. No schema change; existing schema 18 carries configuration and historical universal sale lines. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5G.2 — Modifier editor
+
+The shared inventory offers Modifiers for piece products in enabled food profiles. The editor supports up to 20 groups, 50 choices per group, required/optional selection limits and free or paid options. Changes are validated and saved in the existing preparation transaction, with catalog refresh after commit. Ingredient-linked choices remain unavailable. No database schema change or local tests performed. Ingredient-only roles, gram ingredients and direct made-to-order recipe consumption are separate increments.
+
+## v1.1.0 Phase 5H.1 — Ingredient-only inventory
+
+Schema 19 adds an explicit ingredient role for new food inventory items. Ingredient-only products have no selling options, remain in inventory and recipes, and cannot be sold directly by the cashier or checkout API. Food ingredient stock supports pieces, grams and milliliters. Product role and stock dimension are immutable in this increment; existing sellable products are not silently converted. Ingredient records are included in backup schema 19, and piece CSV excludes them. Batch production consumes these stocks through the existing ledger. Direct made-to-order and ingredient-linked modifiers are not activated yet. Tests added, not executed.
+
+## v1.1.0 Phase 5H.2 — Ingredient-linked modifiers
+
+Prepared-stock add-ons can reference ingredient-only SKUs and exact quantities per sold item. The modifier editor links existing ingredient inventory; checkout consumes eligible lots using FEFO and records an immutable per-sale-line consumption reference in schema 20, within the same sale transaction. Replay does not consume twice. Backup format 20 validates ingredient references, historical quote snapshots and movement reconciliation; earlier formats remain readable. Finished stock is still deducted once. Add-on stock sufficiency is enforced at checkout, not yet previewed for the whole cart. Made-to-order base recipes remain pending. Tests added, not executed.
+
+## v1.1.0 Phase 5I — Made-to-order checkout
+
+Schema 21 adds an explicit made-to-order mode. Active piece products require zero finished stock, no finished batch tracking and a recipe referencing ingredient-only SKUs. Checkout snapshots the recipe, merges base and add-on requirements, consumes eligible ingredient lots in the same sale transaction and records sold servings without a finished-stock movement. PREP references distinguish these records from historical ADDON records. Cart availability reserves ingredients across different products and add-ons using the loaded catalog; checkout remains authoritative. The recipe dialog selects preparation mode; production and stock writes are blocked in made-to-order mode. Backup format 21 preserves modes and consumption history even after switching back. Corrects prior schema 20 catalog-activity compatibility predicates. Piece CSV excludes made-to-order products. Regression definitions added, not executed. Catalog availability is a snapshot, not a live reservation across sessions.
+
+## v1.1.0 Phase 5J — Services and configurable business direction
+
+Schema 22 adds explicit non-stock service SKUs to all existing universal templates. Services use one whole-service price and the ordinary checkout, sales, history and replay identity, without creating stock movements. Inventory role is fixed at creation. Service records persist in backup format 22, including mixed food configurations. Generic stock adjustment, batch enrollment, recipes on service outputs and CSV replacement of services are blocked. Services are excluded from stock alerts; piece CSV excludes services. Regression definitions added, not executed.
+
+Future Phase 8 design: templates are initial presets; persistent per-business capability configuration will support combining compatible features across templates. Resolve effective capabilities centrally at business scope in setup, catalog validation, checkout, backup and UI. Never authorize planned-only features. Require dependencies (e.g. ingredient inventory for recipes), preserve historical records, and block disabling features with active dependent products or unresolved transactions. Preserve template identity and existing data; customization must not require reset or template switching. This is a design direction, not yet an operational setting.
+
+
+## v1.1.0 Phase 5K.1 — Receipt-linked refunds
+
+Schema 23 adds immutable refund headers and complete receipt-line refunds, with unique request and sale-line identities. Original sales and tender records are preserved. Eligible inspected ordinary stock may be explicitly restored in the same transaction; batch-tracked or expiry-marked products, recipe outputs, services, archived items and made-to-order lines are refund-only. Refund records are visible in Activity and separate date-based refund reporting, with original sales labeled gross and the difference shown in the refund report. The current UI records a refund but does not transfer payment. Backup schema 23 reconciles refund amounts, original lines and stock movements. Legacy receipts, partial quantities within a line, atomic exchanges, external payment settlement and net dashboard metrics remain follow-up work. Regression definitions added; no local tests executed.
+
+## v1.1.0 Phase 5K.2A — Partial returns
+
+Schema 24 permits multiple returns against a receipt line, limited by its original quantity. Quantities are expressed in base stock units; cumulative floor allocation of the original line amount preserves the final centavo, including discounts or historical rounding embodied in that amount. Returns below one centavo are rejected. Restocking remains explicit and subject to the existing eligibility checks. Older complete-line refund records use a null returned quantity; original request payloads remain replayable. Backup format 24 is emitted for explicit quantities, while schema 23 full-line backups remain readable. The refund dialog previews quantities and amounts. Partial returns of pack/sack sales are proportional to underlying stock units, not a new sale quote. Exchange settlement and net dashboard integration are separate increments. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5L and 5M — Serialized inventory and container liabilities
+
+Schema 25 adds serial configurations, unique per-SKU serial units and sale-linked warranty expiration. Existing ordinary individual-piece stock must be fully enumerated at enrollment; subsequent receipts require unique serials. Cashier selection reserves serials in the cart, and checkout assigns them atomically with the sale. Warranty lookup is available in Reports. Serialized refunds do not automatically restore units; claims, replacement serial workflows and warranty editing remain pending. Container Deposits in Reports records standalone collections and returns against numbered deposit records, with cumulative quantity limits and outstanding liability separate from sales. It records cash movements without electronically transferring funds or moving physical stock. Combined checkout and container inventory linkage remain pending. Backup schema 25 includes both ledgers; previous formats remain readable. Regression definitions added, not executed. These features are currently available across compatible universal products; business-level capability switches follow in Phase 8.
+
+## v1.1.0 Phase 5 — Refund-aware sales reporting
+
+Operational header and dashboard comparisons use net sales (gross receipt amounts less refunds recorded in the same local calendar period). Negative net sales are valid; percentages are shown only against a positive prior net baseline. Gross order totals, gross category breakdown and original receipt history remain separately labeled. The refund report calculates gross and net for its actual date range independently of search and pagination. No schema changes. Deposit liabilities are excluded from sales and refund totals. Regression definitions added, not executed. Atomic exchange settlement still requires coordinated transaction and recovery design; it is not enabled in this increment.
+
+## v1.1.0 Phase 5N — Barcode aliases
+
+Schema 26 adds up to twenty independent barcode aliases per sellable product, preserving leading zeros. Existing SKU lookup remains supported. Business-scoped case-insensitive uniqueness and SKU collision triggers protect manual creation, editing and CSV imports. Archived products retain code reservations. The product editor manages aliases and catalog activity captures changes. Exact cashier matching searches the entire active sellable catalog, independent of filters, and uses the ordinary selling option flow. Keyboard-wedge scanners with Enter are supported; native camera scanning and option-specific barcodes are not included. Full JSON backup schema 26 preserves aliases; CSV does not import or export aliases. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5O — Kitchen queue
+
+Schema 27 records a single paid-sale kitchen ticket atomically for recipe-enabled food profiles with at least one non-service line. The local queue shows immutable receipt lines and advances received → preparing → ready → completed; retries do not create duplicate tickets. Completed tickets remain in backups. No unpaid orders, printer, multi-device kitchen display, order types or automatic refund cancellation in this increment. Regression definitions added, not executed.
+
+## v1.1.0 Phase 5P–5R — Settlement and warranty replacement
+
+Schema 28 adds checkout-linked settlement records and warranty replacement claims. A refund credit selected from Reports can be applied to a replacement cart; the original receipt remains unchanged and the return and new sale share one transaction. An optional deposit can be applied during checkout and recorded as a separate liability. Cash tender is stored explicitly in settlement records; the historical sale tender field represents effective tender for compatibility. Warranty replacement consumes an available same-SKU serial and records a non-revenue stock deduction; the defective unit is not restocked. This increment supports one replacement per original sold serial, not warranty transfer or repeat claims against replacement units. Claims on refunded receipt lines require manual review. All ledgers are included in backup schema 28. Regression definitions added; tests not executed. Physical device, financial report presentation and migration validation are mandatory before release.
+
+## v1.1.0 Phase 6 — Retail presets
+
+Seven available presets now share the universal engine. Hardware adds piece, pack, kilogram, sack, meter and liter selling; Grocery and Pharmacy & Medical Supplies use piece and pack selling with batch/expiry, barcode aliases and variants. Service selling remains shared. Pharmacy is retail inventory only, with no regulated prescription dispensing, patient records or clinical workflows. Schema 29 widens the business template constraint with a recovery snapshot and integrity checks for existing installations. Each new preset has 80 synthetic demo products and the existing two-year sample history generator; real setup remains empty by default. Hardware setup and inventory CSV remain piece-only; measured items are managed manually. Full JSON backups retain the template identity and all stock dimensions. Regression definitions added, not executed. Cross-template capability switches remain Phase 8.
+
+## v1.1.0 Phase 8 — Business feature customization
+
+Schema 30 stores an optional per-business feature selection. Existing businesses inherit preset-compatible defaults until saved. Setup and Settings expose sixteen supported feature switches; dependency validation and record checks prevent incompatible changes. Template identity remains stable. Custom Business starts with pieces and barcode support. Inventory and checkout resolve the effective selection; JSON backup format 30 preserves it. Older backups use preset defaults. Refunds and exchanges remain core operations, not feature switches. Sample setup uses the selected preset defaults. CSV setup supports pieces or the original full AgriVet weight format, not mixed-unit CSV. Regression definitions added, not executed.
+
+## v1.1.0 Phase 7 — Specialized presets
+
+Schema 31 widens the business template identity constraint for Bakery & Pastry, Fashion & Apparel, Electronics & Mobile Accessories, Water Refilling and Salon & Barbershop. All thirteen presets use the universal engine; the sixteen configurable business features remain available through setup and Settings. Existing preset defaults and saved configurations are unchanged. Specialized defaults enable their relevant stock dimensions, variants, recipes, services, serials or deposits. Each new preset has 80 synthetic catalog entries and uses the shared sample-history generator; sample service lines create revenue without stock movements. Real setup remains empty by default. Sample recipes, variant families, serial enrollments, deposit liabilities and warranty claims are not pre-generated; configure these with normal operations. Wastage uses existing damage/stock-adjustment workflows. Appointment scheduling, commissions and physical container tracking remain outside scope. Backup format is unchanged (up to 30); new template IDs are supported by the expanded registry. Regression definitions added, not executed.
+
+## v1.1.0 Phase 9 — Shared UI refinement
+
+Shared screen layout uses short-landscape side navigation, measured dashboard columns, consistent radius tokens and 48-point controls. Inventory row operations and supplementary reports use anchored action menus; settings is divided into Business, Features, Checkout, Backup and About sections. Setup supports template search and a two-column selection grid on wider screens, and feature groups collapse independently. Optional checkout deposit fields are collapsed until requested. Shared text inputs support multiline, editability and explicit accessibility labels. No database or financial rules changed. Layout regression definitions added; device screenshots and runtime checks remain pending. Further visual refinement must be based on actual tablet/phone screenshots.
+
+## v1.1.0 Phase 10 — Performance and stability
+
+Sample history inserts sales, receipt lines and stock movements in bounded batches (at most 900 SQL bind parameters per call), preserving deterministic order, original values and the surrounding transaction. Dashboard recent receipt summaries reuse the existing paged-report batch reader, replacing up to eight item-summary queries with at most two for the eight displayed receipts. The POS memoizes normalized search text, categories, filtered/sorted results, quick-access selection and cart reservation lookups; each visible card computes its presentation once. Pending receipt preview uses a product-ID map. Fixed an extra JSX closing sequence in the Phase 9 inventory action column. No schema or checkout-write changes. Regression definitions added, not executed. Full catalog hydration, local-date predicates, full-memory backup/export, image memory, and queue latency under large datasets still need device profiling; no measured speedup claimed. Runtime, typecheck and physical device validation remain release gates.

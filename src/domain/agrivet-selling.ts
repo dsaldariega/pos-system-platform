@@ -17,8 +17,7 @@ export function quoteAgriVetOption(option:SellingOption,inputUnits:number,mode:"
  if(!Number.isSafeInteger(stockUnits)||stockUnits<=0||!Number.isSafeInteger(lineTotalCentavos)||lineTotalCentavos<=0)throw Error("Sale is outside the supported range.");
  return {optionId:option.id,stockUnit:option.stockUnit,inputUnits,stockUnits,lineTotalCentavos,priceCentavos:option.priceCentavos};
 }
-/** Shared cart and checkout dispatch; weight is currently only offered by AgriVet.
- * Explicit legacy mode is required for future weight-based templates to opt in. */
+/** Shared gram-based selling convention; cart, checkout and sample history must use the same rounding. */
 export function quoteOperationalOption(option:SellingOption,inputUnits:number,mode:"quantity"|"value",legacyAgriVet:boolean):SaleQuote{
  if(legacyAgriVet)return quoteAgriVetOption(option,inputUnits,mode);
  return mode==="value"?quoteStockByValue(option,inputUnits):quoteSellingOption(option,inputUnits);

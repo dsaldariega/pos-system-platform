@@ -1,3 +1,17 @@
+import {deleteWarrantyClaims} from "./warranty-claims";
+import {deleteSettlementRows} from "./checkout-settlement";
+import {deleteKitchenRows} from "./kitchen-orders";
+import {deleteBarcodeRows} from "./product-barcodes";
+import {deleteSerialTables} from "./serial-inventory";
+import {deleteDepositTables} from "./container-deposits";
+import {deleteRefundTables} from "./sale-refunds";
+import {deleteServiceRows} from "./service-products";
+import {deleteMadeToOrderRows} from "./made-to-order";
+import {deleteModifierConsumptions} from "./modifier-consumption";
+import {deleteIngredientRows} from "./ingredient-inventory";
+import {deletePreparationTables} from "./preparation";
+import {deleteBatchTables} from "./batch-inventory";
+import {deleteVariantTables} from "./variant-family";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables,validateUniversalTables,type UniversalBackupTables} from "./universal-backup";
 import type {Row} from "./backup-format";
@@ -18,6 +32,20 @@ export async function insertUniversalTables(db:CheckoutDatabase,businessId:strin
  }
 }
 export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){
+ await deleteWarrantyClaims(db,businessId);
+ await deleteSettlementRows(db,businessId);
+ await deleteKitchenRows(db,businessId);
+ await deleteBarcodeRows(db,businessId);
+ await deleteSerialTables(db,businessId);
+ await deleteDepositTables(db,businessId);
+ await deleteRefundTables(db,businessId);
+ await deleteServiceRows(db,businessId);
+ await deleteMadeToOrderRows(db,businessId);
+ await deleteModifierConsumptions(db,businessId);
+ await deletePreparationTables(db,businessId);
+ await deleteIngredientRows(db,businessId);
+ await deleteBatchTables(db,businessId);
+ await deleteVariantTables(db,businessId);
  for(const table of [...universalNames].reverse())await db.runAsync("DELETE FROM "+table+" WHERE business_id=?",[businessId]);
 }
 /** Atomic preparation on a dedicated staging database. Never call this on the active legacy database. */
@@ -54,6 +82,15 @@ export function createUniversalPersistence(db:CheckoutDatabase){
    const snapshot=JSON.parse(JSON.stringify(tables)) as UniversalBackupTables;
    return transaction(async()=>{
     await requireBusiness(businessId);
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM variant_families WHERE business_id=?",[businessId]))?.n)throw Error("Variant records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM batch_tracking WHERE business_id=?",[businessId]))?.n)throw Error("Batch records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM product_preparation WHERE business_id=?",[businessId]))?.n||(await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM production_runs WHERE business_id=?",[businessId]))?.n)throw Error("Preparation records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM ingredient_products WHERE business_id=?",[businessId]))?.n)throw Error("Ingredient records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM modifier_consumptions WHERE business_id=?",[businessId]))?.n)throw Error("Modifier consumption records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM made_to_order_products WHERE business_id=?",[businessId]))?.n)throw Error("Made-to-order records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM service_products WHERE business_id=?",[businessId]))?.n)throw Error("Service records require complete business restore.");
+    if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM sale_refunds WHERE business_id=?",[businessId]))?.n)throw Error("Refund records require complete business restore.");
+    for(const table of ["serial_configs","container_deposits","product_barcodes","kitchen_orders","checkout_settlements","warranty_claims"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table+" WHERE business_id=?",[businessId]))?.n)throw Error("Serial or deposit records require complete business restore.");
     await deleteUniversalTables(db,businessId);
     await insertUniversalTables(db,businessId,snapshot);
     return readUniversalTables(db,businessId);

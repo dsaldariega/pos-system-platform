@@ -1,3 +1,4 @@
+import type {BusinessFeatures} from "../templates/business-features";
 import type { AvailableTemplateId } from "../templates/types";
 import type { PosLayoutId } from "../layouts/types";
 import type { AppearanceConfiguration } from "../theme/types";
@@ -14,6 +15,7 @@ export interface BusinessProfile {
 }
 export interface BusinessConfiguration {
   templateVersion: number;
+  features?: BusinessFeatures;
   layoutId: PosLayoutId;
   appearance: AppearanceConfiguration;
 }

@@ -10,7 +10,7 @@ export async function createUniversalSchema(db:MigrationDatabase){
   sku TEXT NOT NULL COLLATE NOCASE CHECK(length(trim(sku))>0),
   name TEXT NOT NULL CHECK(length(trim(name))>0),
   category TEXT NOT NULL CHECK(length(trim(category))>0),
-  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram')),
+  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram','millimeter','milliliter')),
   stock_units INTEGER NOT NULL CHECK(typeof(stock_units)='integer' AND stock_units BETWEEN 0 AND 9007199254740991),
   low_stock_units INTEGER NOT NULL CHECK(typeof(low_stock_units)='integer' AND low_stock_units BETWEEN 0 AND 9007199254740991),
   archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)),
@@ -19,7 +19,7 @@ export async function createUniversalSchema(db:MigrationDatabase){
  CREATE TABLE selling_options (
   business_id TEXT NOT NULL, product_id INTEGER NOT NULL, id TEXT NOT NULL CHECK(length(trim(id))>0),
   label TEXT NOT NULL CHECK(length(trim(label))>0),
-  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram')),
+  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram','millimeter','milliliter')),
   stock_per_option INTEGER NOT NULL CHECK(typeof(stock_per_option)='integer' AND stock_per_option BETWEEN 1 AND 9007199254740991),
   price_centavos INTEGER NOT NULL CHECK(typeof(price_centavos)='integer' AND price_centavos BETWEEN 1 AND 9007199254740991),
   quantity_scale INTEGER NOT NULL CHECK(typeof(quantity_scale)='integer' AND quantity_scale BETWEEN 1 AND 9007199254740991 AND (stock_unit<>'piece' OR quantity_scale=1)),
@@ -28,7 +28,7 @@ export async function createUniversalSchema(db:MigrationDatabase){
  );
  CREATE TABLE stock_movements (
   id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT NOT NULL, product_id INTEGER NOT NULL,
-  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram')),
+  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram','millimeter','milliliter')),
   kind TEXT NOT NULL CHECK(kind IN ('opening','restock','sale','adjustment','return','damage')),
   delta INTEGER NOT NULL CHECK(typeof(delta)='integer' AND delta BETWEEN -9007199254740991 AND 9007199254740991 AND delta<>0),
   balance_after INTEGER NOT NULL CHECK(typeof(balance_after)='integer' AND balance_after BETWEEN 0 AND 9007199254740991),
@@ -49,7 +49,7 @@ export async function createUniversalSchema(db:MigrationDatabase){
  CREATE TABLE universal_sale_items (
   business_id TEXT NOT NULL, sale_id INTEGER NOT NULL, line_no INTEGER NOT NULL CHECK(typeof(line_no)='integer' AND line_no>0),
   product_id INTEGER NOT NULL, product_name TEXT NOT NULL, option_label TEXT NOT NULL,
-  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram')),
+  stock_unit TEXT NOT NULL CHECK(stock_unit IN ('piece','gram','millimeter','milliliter')),
   stock_units INTEGER NOT NULL CHECK(typeof(stock_units)='integer' AND stock_units BETWEEN 1 AND 9007199254740991),
   price_centavos INTEGER NOT NULL CHECK(typeof(price_centavos)='integer' AND price_centavos BETWEEN 1 AND 9007199254740991),
   line_total_centavos INTEGER NOT NULL CHECK(typeof(line_total_centavos)='integer' AND line_total_centavos BETWEEN 1 AND 9007199254740991),

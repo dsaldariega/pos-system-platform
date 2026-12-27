@@ -1,5 +1,5 @@
 import type {Row} from "./backup-format";
-import {sumCentavos} from "../domain/selling";
+import {isStockUnit,sumCentavos} from "../domain/selling";
 export const UNIVERSAL_BACKUP_COLUMNS={
  universal_products:["business_id","id","sku","name","category","stock_unit","stock_units","low_stock_units","archived","subcategory","image_uri","batch_number","expiry_date","allow_value_sale"],
  selling_options:["business_id","product_id","id","label","stock_unit","stock_per_option","price_centavos","quantity_scale"],
@@ -13,7 +13,7 @@ export const universalNames=Object.keys(UNIVERSAL_BACKUP_COLUMNS) as UniversalTa
 export function emptyUniversalTables():UniversalBackupTables{return {universal_products:[],selling_options:[],stock_movements:[],universal_sales:[],universal_sale_items:[]};}
 const integer=(v:unknown,min=0)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min;
 const text=(v:unknown)=>typeof v==="string"&&!!v.trim();
-const unit=(v:unknown)=>v==="gram"||v==="piece";
+const unit=isStockUnit;
 export function validateUniversalTables(value:unknown,businessId:string):UniversalBackupTables{
  if(!value||typeof value!=="object")throw Error("Missing universal backup tables.");
  const tables=value as UniversalBackupTables;

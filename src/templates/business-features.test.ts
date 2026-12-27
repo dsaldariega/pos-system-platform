@@ -1,0 +1,5 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {defaultBusinessFeatures,toggleBusinessFeature,resolveBusinessCapabilities,validateBusinessFeatures} from "./business-features";
+test("AgriVet can enable food and retail features without losing weight selling",()=>{const original=defaultBusinessFeatures("agrivet");const mixed=toggleBusinessFeature(toggleBusinessFeature(original,"recipes",true),"modifiers",true);const caps=resolveBusinessCapabilities("agrivet",mixed);assert.ok(caps.sellingModes.includes("KILO"));assert.ok(caps.sellingModes.includes("PIECE"));assert.ok(caps.recipeInventory&&caps.modifiers);assert.ok(!original.includes("recipes"));});
+test("feature dependencies and minimum selling method are enforced",()=>{assert.throws(()=>validateBusinessFeatures(["packs"]));assert.throws(()=>validateBusinessFeatures(["pieces","unknown"]));assert.throws(()=>toggleBusinessFeature(["pieces"],"pieces",false));assert.deepEqual(toggleBusinessFeature(["pieces","packs","weight"],"pieces",false),["weight"]);});

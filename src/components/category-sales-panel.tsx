@@ -21,7 +21,7 @@ export function CategorySalesPanel({
   return (
     <Panel>
       <Text style={{ fontWeight: "800", color: C.text }}>
-        Sales by category · Today
+        Gross sales by category · Today
       </Text>
       {categorySales.length ? (
         categorySales.map((item) => (

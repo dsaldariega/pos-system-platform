@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 — Universal Expansion Update (release build preparation)
+
+- Expand from four to thirteen business presets, with sixteen configurable Business Features.
+- Use one universal engine for new businesses and snapshot-backed AgriVet cutover with read-only historical records.
+- Add measured selling, variants, batches/expiry, recipes, production, modifiers, kitchen orders and service sales.
+- Add refunds, exchanges, net sales, barcode aliases, serials, warranties and container deposits.
+- Simplify setup, Settings, inventory actions, business-branded navbar and landscape layouts; batch sample generation and receipt queries.
+- Preserve supported legacy and current backup formats; add regression definitions and release validation checklist.
+
+**Distribution status:** owner reports candidate checks are OK. Signed APK build and upgrade verification remain pending; the published APK remains v1.0.0.
+
 ## 1.0.0 — Initial release (December 25, 2026)
 
 - Choose General, AgriVet, Milk Tea & Coffee or Restaurant & Quick Service, with approximately two years of sample history to explore.
@@ -13,10 +24,3 @@
 **Availability:** Android APK through [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases). One configured business at a time. Food-service templates support basic menu sales; ingredient recipes, modifiers and kitchen tickets are planned.
 
 Existing AgriVet records remain supported without requiring a data conversion.
-
-## Planned for 1.0.1
-
-- Simplify sidebar branding and refine navigation spacing.
-- Address issues reported by users after the initial release.
-
-Planned items are not included in v1.0.0.

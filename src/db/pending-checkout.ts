@@ -8,7 +8,7 @@ export async function readPendingCheckout(db:CheckoutDatabase,businessId:string)
  const row=await db.getFirstAsync<{request_id:string;request_json:string}>("SELECT request_id,request_json FROM pending_checkouts WHERE business_id=?",[businessId]);
  if(!row)return null;
  const p=JSON.parse(row.request_json) as PendingCheckout;
- if(!p||p.requestId!==row.request_id||!Array.isArray(p.lines)||!p.lines.length||!Number.isSafeInteger(p.tenderCentavos)||p.tenderCentavos<=0)throw Error("Invalid pending checkout. Recovery required.");
+ if(!p||p.requestId!==row.request_id||!Array.isArray(p.lines)||!p.lines.length||!Number.isSafeInteger(p.tenderCentavos)||p.tenderCentavos<0||(!p.settlement&&p.tenderCentavos===0))throw Error("Invalid pending checkout. Recovery required.");
  return p;
 }
 /** Caller serializes on its exclusive connection. Never overwrite an uncertain sale. */

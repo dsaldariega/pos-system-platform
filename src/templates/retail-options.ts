@@ -1,3 +1,4 @@
+import {getAvailableCapabilities} from "./capabilities";
 import {validateSellingOption,type SellingOption} from "../domain/selling";
 export type RetailPackInput={id:string;label:string;pieces:number;priceCentavos:number};
 export function buildRetailOptions(priceCentavos:number,packs:readonly RetailPackInput[]):SellingOption[]{
@@ -20,4 +21,4 @@ export function assertRetailOptions(options:readonly SellingOption[]){
 }
 
 /** Menu items have one whole-item price; size-specific SKUs are separate products. */
-export function assertPieceTemplateOptions(template:string,options:readonly SellingOption[]){assertRetailOptions(options);if(template!=="general-retail"&&options.length!==1)throw Error("Menu items support one price per SKU. Add a separate item for another size.");}
+export function assertPieceTemplateOptions(template:string,options:readonly SellingOption[]){assertRetailOptions(options);if(!getAvailableCapabilities(template).sellingModes.includes("PACK")&&options.length!==1)throw Error("Menu items support one price per SKU. Add a separate item for another size.");}

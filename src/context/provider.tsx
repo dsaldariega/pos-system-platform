@@ -7,6 +7,7 @@ import type { Product } from "@/types";
 import type { BusinessDefinition } from "@/business/types";
 import { getBusinessDefinition } from "@/db/business-repository";
 import { getProducts } from "@/db/repository";
+import {upgradeExistingAgriVet} from "@/db/upgrade-existing-business";
 import { useTheme } from "@/context/theme";
 import { BusinessSetup } from "@/features/onboarding/business-setup";
 type Value = {
@@ -24,6 +25,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [upgradeIssue,setUpgradeIssue]=useState("");
   const { colors: C, setAppearance } = useTheme();
   const refresh = async () => {
     if (!business) throw new Error("Business is not configured.");
@@ -34,10 +36,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setError(null);
+    setError(null);setUpgradeIssue("");
     async function initialize() {
       try {
-        const definition = await getBusinessDefinition();
+        let definition = await getBusinessDefinition();
+        if(definition?.operationalEngine==="legacy"&&definition.profile.templateId==="agrivet"){
+          try{await upgradeExistingAgriVet(definition.profile.id);definition=await getBusinessDefinition();}
+          catch(e){if(active)setUpgradeIssue(e instanceof Error?e.message:String(e));}
+        }
         const products = definition&&definition.operationalEngine!=="universal"&&definition.profile.templateId==="agrivet" ? await getProducts(definition.profile.id) : [];
         if (active) {
           // An unconfigured database must never inherit a deleted business’s theme.
@@ -73,7 +79,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   if (!business) return <BusinessSetup onComplete={() => { setLoading(true); setAttempt(n=>n+1); }} />;
   if(business.operationalEngine==="universal"||business.profile.templateId==="general-retail")return <CanonicalHost key={business.profile.id} business={business} restart={restart} refreshProfile={refreshProfile}/>;
   return (
-    <Ctx.Provider value={{ items, loading, business, refresh, refreshProfile, restart }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ items, loading, business, refresh, refreshProfile, restart }}><View style={{flex:1}}>{upgradeIssue?<View style={{backgroundColor:C.warningBg,paddingHorizontal:12,paddingVertical:8,gap:4}}><Text style={{color:C.text,fontWeight:"800"}}>Universal upgrade paused — existing data preserved</Text><Text style={{color:C.text}} numberOfLines={3}>{upgradeIssue}</Text><Text style={{color:C.text}}>Resolve the issue and reopen UniPOS when no order is active.</Text></View>:null}<View style={{flex:1}}>{children}</View></View></Ctx.Provider>
   );
 }
 export function useApp() {
