@@ -1,11 +1,18 @@
-<p align="center"><img src="assets/brand/symbol.png" alt="UniPOS symbol" width="96" /></p>
+<p align="center">
+  <img src="assets/brand/readme-launch.svg" alt="Officially introducing UniPOS System Platform — Your business. Your POS. 13 business templates, 16 configurable capabilities, one Universal POS." width="900" />
+</p>
+
 <h1 align="center">UniPOS System Platform</h1>
 <p align="center"><strong>Your business. Your POS.</strong></p>
-<p align="center"><a href="https://github.com/dsaldariega/pos-system-platform/releases">Download Android APK</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/user-guide.md">User guide</a></p>
+<p align="center">
+  <a href="https://github.com/dsaldariega/pos-system-platform/releases/latest"><strong>Download Android APK</strong></a> &nbsp;·&nbsp;
+  <a href="docs/user-guide.md">User Guide</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-UniPOS is an offline-first, landscape Android POS for small businesses, built with Expo, React Native, TypeScript and SQLite. One configured business at a time; PHP only; no required account or hosted database.
+UniPOS is a free, offline-first, customizable point-of-sale application for small businesses. Choose a business preset, combine supported capabilities, and personalize the system with your own business name, logo and colors. Designed primarily for Android tablets, with landscape mobile support. Built with Expo, React Native, TypeScript and SQLite; one configured business at a time, PHP only, no required account or hosted database.
 
-**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 source merged into main, pending a verified production APK and GitHub release.
+**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 source merged into main, with a completed production APK (1.1.0 / versionCode 5) from main. GitHub release publication remains pending.
 
 ## Business presets
 
@@ -53,7 +60,7 @@ Your uploaded business logo and name appear in the shared navbar; the sidebar is
 
 Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). The v1.1.0 APK will appear there after verification and publication. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-The v1.1.0 build is not yet distributed. Follow [release validation](docs/release-validation.md) before promoting it.
+The v1.1.0 production APK has been built and the owner confirmed installation. GitHub release publication and remaining release validation are pending. See [release validation](docs/release-validation.md).
 
 ## Data and limitations
 
