@@ -12,7 +12,7 @@
 
 UniPOS is a free, offline-first, customizable point-of-sale application for small businesses. Choose a business preset, combine supported capabilities, and personalize the system with your own business name, logo and colors. Designed primarily for Android tablets, with landscape mobile support. Built with Expo, React Native, TypeScript and SQLite; one configured business at a time, PHP only, no required account or hosted database.
 
-**Release status:** v1.0.0 is the published APK. The features below describe the v1.1.0 source merged into main, with a completed production APK (1.1.0 / versionCode 5) from main. GitHub release publication remains pending.
+**Latest stable release:** [UniPOS v1.1.0 — Universal Expansion Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0), published December 27, 2026.
 
 ## Business presets
 
@@ -58,9 +58,9 @@ Your uploaded business logo and name appear in the shared navbar; the sidebar is
 
 ## Install and update
 
-Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). The v1.1.0 APK will appear there after verification and publication. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
+Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). The v1.1.0 APK is available in the release Assets section. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-The v1.1.0 production APK has been built and the owner confirmed installation. GitHub release publication and remaining release validation are pending. See [release validation](docs/release-validation.md).
+The production APK was built from main and installation was confirmed by the owner. See [release validation](docs/release-validation.md) for the remaining device and migration checks.
 
 ## Data and limitations
 

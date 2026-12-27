@@ -12,6 +12,6 @@ Every checkbox is pending until there is evidence from the actual candidate revi
 - [ ] Build signed Android APK with the existing EAS project and production profile; verify update without uninstall and offline operation.
 - [x] Owner merged release source into main (eb1a304).
 - [ ] Confirm production build uses latest main revision and reports 1.1.0 / versionCode 5.
-- [ ] Publish GitHub release v1.1.0 and attach verified APK.
+- [x] Publish GitHub release v1.1.0 and attach UniPOS-v1.1.0.apk (upload and latest-release status confirmed December 27, 2026; independent binary comparison pending).
 
-Distribution: GitHub Releases; no Play Store submission. Phase 12 source merged; matching signed APK verification and publication remain outstanding.
+Distribution: GitHub Releases; no Play Store submission. v1.1.0 is published. Production build 1.1.0 (5) from eb1a304 finished and owner confirmed installation. Full upgrade, physical-device matrix and binary checksum comparison remain undocumented.

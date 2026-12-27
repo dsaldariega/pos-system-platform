@@ -1,6 +1,6 @@
-# UniPOS v1.1.0 candidate — release validation
+# UniPOS v1.1.0 — release validation
 
-**Status: source merged into main; owner reported local checks OK.** Published version remains v1.0.0 until a matching signed APK is verified and released. Database schema 31; JSON backup format up to 30.
+**Status: v1.1.0 published December 27, 2026.** Owner reported local checks OK and confirmed APK installation. Production build and GitHub tag both reference commit eb1a304. APK attachment is present; binary checksum comparison and the full device/upgrade matrix are not independently verified. Database schema 31; JSON backup format up to 30.
 
 ## Automated gates (owner-reported OK; exact logs not captured)
 Run on the owner’s development machine using Node 22.13+ or Node 24:
