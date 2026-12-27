@@ -1,3 +1,4 @@
+import {insertBoundRows} from "./bulk-insert";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {CatalogDraft} from "./canonical-inventory";
 import {quoteOperationalOption} from "../domain/agrivet-selling";
@@ -16,6 +17,14 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
  const start=demoTimestamp(demoCalendarDay(now,days-1));
  await db.runAsync("UPDATE stock_movements SET created_at=? WHERE business_id=?",[start,businessId]);
  await db.runAsync("UPDATE catalog_activity SET created_at=? WHERE business_id=? AND reference='Business setup'",[start,businessId]);
+ type Value=string|number|null;
+ const sales:Value[][]=[],items:Value[][]=[],movements:Value[][]=[];
+ async function flush(){
+  await insertBoundRows(db,"INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at,request_payload) VALUES",9,sales);
+  await insertBoundRows(db,"INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES",11,items);
+  await insertBoundRows(db,"INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES",8,movements);
+  sales.length=items.length=movements.length=0;
+ }
  let seed=20261224,id=0;
  const random=(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
  for(let day=days-1;day>=0;day--){
@@ -37,19 +46,21 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
    const time=demoTimestamp(date),invoice="DEMO-"+String(++id).padStart(6,"0"),requestId="sample-"+id;
    const total=sumCentavos(lines.map(l=>l.quote.lineTotalCentavos)),tender=Math.ceil(total/5000)*5000;
    const payload=JSON.stringify([tender,lines.map(l=>[l.row.id,l.option.id,l.quote.inputUnits,l.option.priceCentavos,l.mode,l.option.stockPerOption,l.option.quantityScale])]);
-   await db.runAsync("INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at,request_payload) VALUES(?,?,?,?,?,?,?,?,?)",[businessId,id,requestId,invoice,total,tender,tender-total,time,payload]);
+   sales.push([businessId,id,requestId,invoice,total,tender,tender-total,time,payload]);
    for(const [i,l] of lines.entries()){
     const {p,row,option,quote}=l;
     if(!p.service&&row.stock_units<quote.stockUnits){
      const restock=Math.max(quote.stockUnits-row.stock_units,p.stockUnit==="piece"?40+random(5)*10:100000+random(5)*25000);
      row.stock_units+=restock;
-     await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,'restock',?,?,?,?)",[businessId,row.id,p.stockUnit,restock,row.stock_units,"Sample delivery",time]);
+     movements.push([businessId,row.id,p.stockUnit,"restock",restock,row.stock_units,"Sample delivery",time]);
     }
     if(!p.service)row.stock_units-=quote.stockUnits;
-    await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[businessId,id,i+1,row.id,p.name.trim(),p.service?"Service":option.label,p.stockUnit,quote.stockUnits,option.priceCentavos,quote.lineTotalCentavos,p.category.trim()]);
-    if(!p.service)await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,'sale',?,?,?,?)",[businessId,row.id,p.stockUnit,-quote.stockUnits,row.stock_units,invoice,time]);
+    items.push([businessId,id,i+1,row.id,p.name.trim(),p.service?"Service":option.label,p.stockUnit,quote.stockUnits,option.priceCentavos,quote.lineTotalCentavos,p.category.trim()]);
+    if(!p.service)movements.push([businessId,row.id,p.stockUnit,"sale",-quote.stockUnits,row.stock_units,invoice,time]);
    }
   }
+  // Bounded batches preserve movement order, keep memory bounded and yield between writes.
+  if(sales.length>=100||day===0)await flush();
  }
  for(const row of rows)await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[row.stock_units,businessId,row.id]);
 }

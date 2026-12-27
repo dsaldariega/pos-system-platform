@@ -42,7 +42,7 @@ import {useTheme} from "../context/theme";
 import type {CanonicalSession} from "../db/canonical-session";
 import type {OperationalProduct} from "../db/operational-catalog";
 import {presentCanonicalProduct} from "../features/pos/catalog-presentation";
-import {canonicalTotal,checkoutLines,directSellingOption,addCanonicalPieces,stepCanonicalLine,remainingCanonicalStock,type CanonicalCartLine} from "../features/pos/canonical-cart";
+import {canonicalTotal,checkoutLines,directSellingOption,addCanonicalPieces,stepCanonicalLine,remainingCanonicalStock,createCartAvailability,type CanonicalCartLine} from "../features/pos/canonical-cart";
 import {SellingOptionDialog} from "../features/pos/selling-option-dialog";
 import {RetailProductDialog} from "../features/inventory/retail-product-dialog";
 import {parseScaledInput} from "../features/pos/quantity-input";
@@ -58,7 +58,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [initializing,setInitializing]=useState(true);
  const [salesRevision,setSalesRevision]=useState(0),[alertsOpen,setAlertsOpen]=useState(false);
  const metrics=useSalesMetrics(session,salesRevision);
- const capabilities=resolveBusinessCapabilities(business.profile.templateId,business.configuration.features);
+ const capabilities=useMemo(()=>resolveBusinessCapabilities(business.profile.templateId,business.configuration.features),[business.profile.templateId,business.configuration.features]);
  const today=localDateKey(new Date());
  const stockAlerts=useMemo(()=>getOperationalStockAlerts(items,capabilities.batchExpiry,today),[items,capabilities.batchExpiry,today]);
  const [settings,setSettings]=useState(false),[appearance,setAppearanceOpen]=useState(false);
@@ -75,7 +75,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const quick=useQuickAccess(session.businessId,cashierItems,tab==="POS");
  const {wide,sideNav,navWidth,panelWidth,padding}=operationalLayout(width,height);
  const [catalogWidth,setCatalogWidth]=useState(0);
- const total=canonicalTotal(cart),columns=list?1:catalogColumnCount(catalogWidth>0?catalogWidth:width-(sideNav?navWidth:0)-(wide?panelWidth+44:24));
+ const total=useMemo(()=>canonicalTotal(cart),[cart]),columns=list?1:catalogColumnCount(catalogWidth>0?catalogWidth:width-(sideNav?navWidth:0)-(wide?panelWidth+44:24));
  const tileWidth=catalogWidth>0?Math.max(1,Math.floor((catalogWidth-(columns-1)*8)/columns)):0;
  useEffect(()=>{removal.discard();},[session,items,tab,settings,removal.discard]);
  async function reload(){setItems(await session.catalog());}
@@ -99,7 +99,8 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
   changeCart(cartRef.current.filter((_,i)=>i!==index),expected.product.name);
  }
  function undoRemoved(){if(frozen||lock.current)return;const next=removal.take(cartRef.current);if(next)changeCart(next);}
- function availablePresentation(product:OperationalProduct){return presentCanonicalProduct({...product,stockQuantity:Math.max(0,remainingCanonicalStock(cart,product))});}
+ const remaining=useMemo(()=>createCartAvailability(cart,today),[cart,today]);
+ function availablePresentation(product:OperationalProduct){return presentCanonicalProduct({...product,stockQuantity:Math.max(0,remaining(product))});}
 
  async function submit(){if(lock.current||blocked||initializing||(!cartRef.current.length&&!pending.current))return;removal.discard();lock.current=true;setBusy(true);setError("");try{
   if(!pending.current){const amount=/^0+(?:\.0{1,2})?$/.test(tender.trim())?0:parseScaledInput(tender,100);settlementTender(canonicalTotal(cartRef.current),amount,settlement);pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cartRef.current),settlement};}
@@ -107,9 +108,12 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
   try{await reload();}catch{setBlocked(true);setError("Sale saved. Reopen POS to refresh inventory.");}
  }catch(e){setError(pending.current?"Checkout not confirmed. Retry the same order. "+String(e):String(e));}finally{lock.current=false;setBusy(false);}}
  const price=(p:OperationalProduct)=>p.options.find(o=>o.id===(p.stockUnit==="gram"?"kilo":"piece"))?.priceCentavos??p.options[0]?.priceCentavos??0;
- const categories=["All",...Array.from(new Set(items.map(p=>p.category))).sort()];
- const filtered=items.filter(p=>(tab!=="POS"||!p.ingredientOnly)&&(p.name+" "+p.sku+" "+(p.barcodes??[]).join(" ")+" "+p.category+" "+p.subcategory+" "+(p.batchNumber??"")+" "+(p.expiryDate??"")).toLowerCase().includes(search.trim().toLowerCase())&&(category==="All"||p.category===category)&&(tab!=="Inventory"||status==="All"||(status==="Out of stock"?p.stockQuantity===0:status==="Low stock"?p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity:p.stockQuantity>p.lowStockQuantity))).sort((a,b)=>sort==="Z–A"?b.name.localeCompare(a.name):sort==="Price ↑"?price(a)-price(b):sort==="Price ↓"?price(b)-price(a):sort==="Stock ↑"?a.stockQuantity-b.stockQuantity:sort==="Stock ↓"?b.stockQuantity-a.stockQuantity:a.name.localeCompare(b.name));
- const visible=filterQuickAccess(filtered,quick.mode,quick.data);
+ const itemsById=useMemo(()=>new Map(items.map(p=>[p.id,p])),[items]);
+ const categories=useMemo(()=>["All",...Array.from(new Set(items.map(p=>p.category))).sort()],[items]);
+ const searchIndex=useMemo(()=>new Map(items.map(p=>[p.id,(p.name+" "+p.sku+" "+(p.barcodes??[]).join(" ")+" "+p.category+" "+p.subcategory+" "+(p.batchNumber??"")+" "+(p.expiryDate??"")).toLowerCase()])),[items]);
+ const query=search.trim().toLowerCase();
+ const filtered=useMemo(()=>items.filter(p=>(tab!=="POS"||!p.ingredientOnly)&&(searchIndex.get(p.id)??"").includes(query)&&(category==="All"||p.category===category)&&(tab!=="Inventory"||status==="All"||(status==="Out of stock"?p.stockQuantity===0:status==="Low stock"?p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity:p.stockQuantity>p.lowStockQuantity))).sort((a,b)=>sort==="Z–A"?b.name.localeCompare(a.name):sort==="Price ↑"?price(a)-price(b):sort==="Price ↓"?price(b)-price(a):sort==="Stock ↑"?a.stockQuantity-b.stockQuantity:sort==="Stock ↓"?b.stockQuantity-a.stockQuantity:a.name.localeCompare(b.name)),[items,tab,searchIndex,query,category,status,sort]);
+ const visible=useMemo(()=>filterQuickAccess(filtered,quick.mode,quick.data),[filtered,quick.mode,quick.data]);
  const choices=(values:string[])=>values.map(v=>({label:v,value:v}));
  const categoryFilter=<FilterDropdown label="Category" value={category} options={choices(categories)} onSelect={setCategory}/>;
  const sortFilter=<FilterDropdown label="Sort" value={sort} options={choices(["A–Z","Z–A","Price ↑","Price ↓","Stock ↑","Stock ↓"])} onSelect={setSort}/>;
@@ -117,7 +121,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const frozen=initializing||busy||!!pending.current||blocked;
  // Pending requests are authoritative; derive display totals only when their original quote can be verified.
  let pendingTotal:number|null=null;
- if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=items.find(p=>p.id===l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");const base=quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;const mod=quotePreparedModifiers(p.modifiers??[],l.modifierSelections??[],p.id,l.inputUnits);if((p.modifiers?.length||l.expectedModifierConfiguration!==undefined)&&(mod.configuration!==l.expectedModifierConfiguration||mod.extraCentavos!==l.expectedModifierExtraCentavos))throw Error("Unavailable pending modifier quote");return sumCentavos([base,mod.extraCentavos]);}));}catch{pendingTotal=null;}}
+ if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=itemsById.get(l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");const base=quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;const mod=quotePreparedModifiers(p.modifiers??[],l.modifierSelections??[],p.id,l.inputUnits);if((p.modifiers?.length||l.expectedModifierConfiguration!==undefined)&&(mod.configuration!==l.expectedModifierConfiguration||mod.extraCentavos!==l.expectedModifierExtraCentavos))throw Error("Unavailable pending modifier quote");return sumCentavos([base,mod.extraCentavos]);}));}catch{pendingTotal=null;}}
  async function cancelPending(){if(lock.current||!pending.current)return;lock.current=true;setBusy(true);try{await session.resolve(pending.current.id,true);pending.current=null;setSettlement(undefined);cartRef.current=[];setCart([]);setTender("");removal.discard();setError("");setMessage("Unconfirmed checkout cancelled.");}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
  function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||variantOpen||!!batchOpen||!!recipeOpen||!!modifierOpen||!!serialOpen||kitchenOpen||(t!=="POS"&&(cart.length>0||!!settlement));}
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
@@ -147,7 +151,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  ...(capabilities.recipeInventory&&!p.serialTracking&&!p.service&&!p.ingredientOnly&&p.stockUnit==="piece"?[{label:"Recipe and production",onPress:()=>setRecipeOpen(p)}]:[]),
  ...(capabilities.modifiers&&!p.serialTracking&&!p.service&&!p.ingredientOnly&&p.stockUnit==="piece"?[{label:"Modifiers",onPress:()=>setModifierOpen(p)}]:[]),
  ...(capabilities.serials&&!p.service&&!p.ingredientOnly&&!p.madeToOrder&&p.lots===undefined&&p.stockUnit==="piece"&&p.options.length===1&&p.options[0].id==="piece"?[{label:"Serial inventory",onPress:()=>setSerialOpen(p)}]:[])
- ]}/>}  ]}/></TablePanel>:<FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{flex:1}} key={String(columns)} numColumns={columns} data={visible} keyExtractor={p=>String(p.id)} columnWrapperStyle={columns>1?{gap:8}:undefined} contentContainerStyle={{gap:8}} ListEmptyComponent={quick.mode==="all"?<Text style={{color:C.muted,padding:12}}>No products found.</Text>:<QuickAccessEmpty quick={quick}/>} renderItem={({item})=><View style={{minWidth:0,...(list?{flex:1}:tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}>{list?<CatalogListRow sample={session.businessId.startsWith("demo-")} p={{...availablePresentation(item),selectable:!frozen&&availablePresentation(item).selectable}} onPress={()=>selectProduct(item)}/>:<CatalogCard sample={session.businessId.startsWith("demo-")} p={{...availablePresentation(item),selectable:!frozen&&availablePresentation(item).selectable}} compact={!wide} onPress={()=>selectProduct(item)}/>}</View>}/>}
+ ]}/>} ]}/></TablePanel>:<FlatList onLayout={e=>setCatalogWidth(e.nativeEvent.layout.width)} style={{flex:1}} key={String(columns)} numColumns={columns} data={visible} keyExtractor={p=>String(p.id)} columnWrapperStyle={columns>1?{gap:8}:undefined} contentContainerStyle={{gap:8}} ListEmptyComponent={quick.mode==="all"?<Text style={{color:C.muted,padding:12}}>No products found.</Text>:<QuickAccessEmpty quick={quick}/>} renderItem={({item})=>{const p=availablePresentation(item),presentation={...p,selectable:!frozen&&p.selectable};return <View style={{minWidth:0,...(list?{flex:1}:tileWidth?{width:tileWidth,flexShrink:0}:{flex:1})}}>{list?<CatalogListRow sample={session.businessId.startsWith("demo-")} p={presentation} onPress={()=>selectProduct(item)}/>:<CatalogCard sample={session.businessId.startsWith("demo-")} p={presentation} compact={!wide} onPress={()=>selectProduct(item)}/>}</View>;}}/>}
  {tab==="POS"?<CurrentOrder depositsEnabled={capabilities.deposits} cart={cart} compact={!wide} panelWidth={panelWidth} frozen={frozen} busy={busy} blocked={blocked} initializing={initializing} pendingTender={pending.current?.tender??null} pendingTotal={pendingTotal} settlement={pending.current?.settlement??settlement} onSettlement={v=>{if(!lock.current&&!pending.current)setSettlement(v);}} tender={tender} onTender={v=>{if(!lock.current&&!pending.current)setTender(v);}} onStep={adjustLine} onRemove={removeLine} undoName={removal.label} onUndo={undoRemoved} onPaymentOpen={removal.discard} onDialogChange={setOrderDialogOpen} onClear={()=>{changeCart([]);setSettlement(undefined);}} onSubmit={()=>void submit()} onCancelPending={()=>Alert.alert("Cancel checkout?","Only an order that has not been saved can be cancelled.",[{text:"Keep order",style:"cancel"},{text:"Cancel order",style:"destructive",onPress:()=>void cancelPending()}])} error={error}/>:null}
  </View>}
  </View></View>

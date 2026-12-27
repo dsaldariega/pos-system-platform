@@ -54,17 +54,9 @@ function filters(id:string,f:HistoryFilter,activity:boolean,universal:boolean){
 }
 const order=" ORDER BY h.created_at DESC,h.id DESC,h.source ASC";
 function safeAmount(n:number){if(!Number.isSafeInteger(n)||n<0)throw Error("Historical amount outside reporting range.");return n;}
-async function queryRows<T>(db:CheckoutDatabase,id:string,f:HistoryFilter,activity:boolean,request?:{page:number;size:TablePageSize}):Promise<HistoryPage<T>>{
- const universal=await engine(db,id)==="universal";
- const b=base(id,universal,activity),w=filters(id,f,activity,universal),params=[...b.params,...w.params],from=" FROM ("+b.sql+") h"+w.where;
- const summary=await db.getFirstAsync<{count:number;total:number}>("SELECT COUNT(*) count,"+(activity?"0":"COALESCE(SUM(h.total_centavos),0)")+" total"+from,params);
- const count=summary?.count??0,totalCentavos=safeAmount(summary?.total??0);
- if(request&&!TABLE_PAGE_SIZES.includes(request.size))throw Error("Invalid page size.");
- const page=request?tablePage(count,request.size,request.page):null;
- const rows=await db.getAllAsync<T>("SELECT h.*"+from+order+(activity?",h.key ASC":"")+(page?" LIMIT ? OFFSET ?":""),page&&request?[...params,request.size,page.offset]:params);
- if(!activity&&rows.length){
-  // Attach item summaries only for returned rows, not the entire history.
-  const sales=rows as unknown as ReportSale[];
+async function attachSaleSummaries(db:CheckoutDatabase,id:string,sales:ReportSale[]){
+ if(sales.length){
+  // Attach summaries only for returned receipts; bounded SQLite bind batches.
   for(const source of ["legacy","universal"] as const){
    const matching=sales.filter(s=>s.source===source);
    const table=source==="legacy"?"sale_items":"universal_sale_items",line=source==="legacy"?"id":"line_no";
@@ -76,6 +68,17 @@ async function queryRows<T>(db:CheckoutDatabase,id:string,f:HistoryFilter,activi
    }
   }
  }
+
+}
+async function queryRows<T>(db:CheckoutDatabase,id:string,f:HistoryFilter,activity:boolean,request?:{page:number;size:TablePageSize}):Promise<HistoryPage<T>>{
+ const universal=await engine(db,id)==="universal";
+ const b=base(id,universal,activity),w=filters(id,f,activity,universal),params=[...b.params,...w.params],from=" FROM ("+b.sql+") h"+w.where;
+ const summary=await db.getFirstAsync<{count:number;total:number}>("SELECT COUNT(*) count,"+(activity?"0":"COALESCE(SUM(h.total_centavos),0)")+" total"+from,params);
+ const count=summary?.count??0,totalCentavos=safeAmount(summary?.total??0);
+ if(request&&!TABLE_PAGE_SIZES.includes(request.size))throw Error("Invalid page size.");
+ const page=request?tablePage(count,request.size,request.page):null;
+ const rows=await db.getAllAsync<T>("SELECT h.*"+from+order+(activity?",h.key ASC":"")+(page?" LIMIT ? OFFSET ?":""),page&&request?[...params,request.size,page.offset]:params);
+ if(!activity)await attachSaleSummaries(db,id,rows as unknown as ReportSale[]);
 
  return {rows,count,page:page?.page??0,totalCentavos};
 }
@@ -124,10 +127,6 @@ export async function readHistoryDashboard(db:CheckoutDatabase,id:string,now=new
  const categorySales=await db.getAllAsync<{category:string;total:number}>("SELECT category,SUM(total) total FROM ("+legacy+(universal?" UNION ALL "+current:"")+") GROUP BY category ORDER BY total DESC",universal?[id,today,id,today]:[id,today]);
  for(const c of categorySales)safeAmount(c.total);
  const sales=await db.getAllAsync<ReportSale>("SELECT h.* FROM ("+b.sql+") h"+order+" LIMIT 8",b.params);
- for(const s of sales){
-  const table=s.source==="legacy"?"sale_items":"universal_sale_items",line=s.source==="legacy"?"id":"line_no";
-  const items=await db.getFirstAsync<{item_count:number;items_summary:string|null}>("SELECT COUNT(*) item_count,GROUP_CONCAT(product_name,', ') items_summary FROM (SELECT product_name FROM "+table+" WHERE business_id=? AND sale_id=? ORDER BY "+line+")",[id,s.id]);
-  s.item_count=items?.item_count??0;s.items_summary=items?.items_summary??"";
- }
+ await attachSaleSummaries(db,id,sales);
  return {...metrics,categorySales,sales};
 }

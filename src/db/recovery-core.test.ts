@@ -4,14 +4,14 @@ import {demoSpecialtyRetail} from "../templates/demo-specialty-retail";
 import {findBarcodeProduct} from "../features/pos/barcode-lookup";
 import {refundAmount} from "./sale-refunds";
 import {recipeConfiguration} from "../domain/preparation";
-import {appendCanonicalLine,checkoutLines,remainingCanonicalStock} from "../features/pos/canonical-cart";
+import {appendCanonicalLine,checkoutLines,remainingCanonicalStock,createCartAvailability} from "../features/pos/canonical-cart";
 import {quotePreparedModifiers} from "../domain/preparation";
 import {measuredOption} from "../domain/selling";
 import {sellableStock} from "./operational-catalog";
 import {buildVariantCombinations} from "../templates/variant-drafts";
 import {parseRetailCatalog,parseRetailUpdate} from "../templates/retail-csv";
 import {salesPercentage} from "../features/pos/dashboard-metrics";
-import {readSalesMetrics} from "./history-query";
+import {readHistoryDashboard,readSalesMetrics} from "./history-query";
 import {normalizeBackupForUniversal} from "./upgrade-backup";
 import {activateAgriVetCutover} from "./agrivet-cutover";
 import {createUniversalBusinessRecords} from "./universal-business-setup";
@@ -363,6 +363,7 @@ test("made-to-order base recipes and overlapping toppings consume ingredients on
   const items=await s.catalog(),p=items.find(p=>p.id===id)!,p2=items.find(p=>p.id===second)!,selections=[{groupId:"extra",choiceIds:["milk"]}];
   const cart=appendCanonicalLine([],p,"piece",2,"quantity",selections);
   assert.equal(remainingCanonicalStock(cart,p2),2);
+  assert.equal(createCartAvailability(cart)(p2),remainingCanonicalStock(cart,p2));
   assert.throws(()=>appendCanonicalLine(cart,p2,"piece",3),/Insufficient/);
   const order={requestId:"mto",tenderCentavos:19000,lines:checkoutLines(cart)};
   assert.equal(order.lines[0].expectedRecipeConfiguration,recipeConfiguration(recipe,id));
@@ -597,4 +598,20 @@ test("five specialized presets create valid synthetic catalog and recover sales 
    assert.equal((await createCanonicalSession(b.db,id).catalog()).length,80);
   }finally{a.sqlite.close();b.sqlite.close();}
  }
+});
+
+test("dashboard summarizes recent receipts in bounded queries without changing item order",async()=>{
+ const a=await fixture();try{
+  const id="metrics-summary";
+  await a.db.execAsync("BEGIN IMMEDIATE");
+  await createUniversalBusinessRecords(a.db,{profile:{id,name:"Store",templateId:"general-retail",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},demoRetailCatalog().slice(0,2).map(pieceSetupDraft));
+  await a.db.execAsync("COMMIT");
+  const session=createCanonicalSession(a.db,id),products=await session.catalog();
+  const cart=products.reduce((lines,p)=>appendCanonicalLine(lines,p,p.options[0].id,1),[] as ReturnType<typeof appendCanonicalLine>);
+  const total=cart.reduce((sum,l)=>sum+l.quote.lineTotalCentavos,0);
+  for(let i=0;i<3;i++)await session.checkout({requestId:"summary-"+i,tenderCentavos:total,lines:checkoutLines(cart)});
+  let batches=0;const db:CheckoutDatabase={...a.db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){if(sql.includes("GROUP_CONCAT(product_name"))batches++;return a.db.getAllAsync<T>(sql,params);}};
+  const summary=await readHistoryDashboard(db,id);assert.equal(summary.sales.length,3);assert.equal(batches,1);
+  for(const receipt of summary.sales){assert.equal(receipt.item_count,2);assert.equal(receipt.items_summary,products.map(p=>p.name).join(", "));}
+ }finally{a.sqlite.close();}
 });

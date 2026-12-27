@@ -7,6 +7,15 @@ import type {CheckoutLine} from "../../db/universal-checkout";
 export type CanonicalCartLine={product:OperationalProduct;optionLabel:string;mode:"quantity"|"value";quote:SaleQuote;modifierSelections?:readonly ModifierSelection[];modifierConfiguration?:string;modifierExtraCentavos?:number;modifierLabel?:string;recipeConfiguration?:string;ingredientRequirements?:readonly RecipeIngredient[];serials?:readonly string[]};
 export function canonicalTotal(cart:readonly CanonicalCartLine[]){return sumCentavos(cart.map(l=>l.quote.lineTotalCentavos));}
 function reservedIngredients(cart:readonly CanonicalCartLine[]){const totals=new Map<number,number>();for(const line of cart)for(const i of line.ingredientRequirements??[]){const n=(totals.get(i.productId)??0)+i.quantity;if(!Number.isSafeInteger(n))throw Error("Ingredient quantity overflow.");totals.set(i.productId,n);}return totals;}
+/** Build cart reservations once per render, not once per visible tile. */
+export function createCartAvailability(cart:readonly CanonicalCartLine[],today?:string){
+ const ingredients=reservedIngredients(cart),sold=new Map<number,number>();
+ for(const line of cart)sold.set(line.product.id,(sold.get(line.product.id)??0)+line.quote.stockUnits);
+ return (p:OperationalProduct)=>{
+  if(p.madeToOrder)return p.recipe?.ingredients.length?Math.max(0,Math.min(...p.recipe.ingredients.map(i=>Math.floor(((p.ingredientAvailability?.[i.productId]??0)-(ingredients.get(i.productId)??0))/i.quantity)))):0;
+  return sellableStock(p,today)-(sold.get(p.id)??0);
+ };
+}
 export function remainingCanonicalStock(cart:readonly CanonicalCartLine[],p:OperationalProduct){
  if(p.madeToOrder){const reserved=reservedIngredients(cart);return p.recipe?.ingredients.length?Math.max(0,Math.min(...p.recipe.ingredients.map(i=>Math.floor(((p.ingredientAvailability?.[i.productId]??0)-(reserved.get(i.productId)??0))/i.quantity)))):0;}
  return sellableStock(p)-cart.filter(l=>l.product.id===p.id).reduce((a,l)=>a+l.quote.stockUnits,0);
