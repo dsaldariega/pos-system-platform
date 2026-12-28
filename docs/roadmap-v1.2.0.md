@@ -1,0 +1,29 @@
+# UniPOS v1.2.0 — Business Productivity Update (development roadmap)
+
+v1.1.0 remains the published version. The v1.1.1 UI/UX polish is an internal milestone; its changes will ship with v1.2.0. Do not bump app version or Android versionCode, create a public v1.1.1 release, or start an APK build during this milestone. Develop on dev, preserve existing data and backups, and test direct upgrades from the published v1.1.0 before a production release.
+
+## Internal polish milestone (v1.1.1)
+
+- [x] Shared appearance selector: Light, Dark and System with icon and label; maintain existing settings and theme presets. Disable editing controls during appearance save and align preview with device mode for non-custom presets.
+- [ ] Review icon/button spacing, loading and success/error feedback, dialogs, empty states, image placeholders, pagination and filter alignment.
+- [ ] Review dark-mode contrast and narrow landscape layouts with real device screenshots.
+- [ ] Address confirmed stability issues without unnecessary schema changes.
+
+The appearance source changes are prepared; automated checks and device validation have not been run.
+
+## v1.2.0 proposed scope
+
+1. Digital non-fiscal PDF receipts: optional automatic local save after committed checkout or manual generation; retrieve/recreate from transaction history, share or export on demand. No printer requirement. PDF errors must not undo or repeat a sale. Keep the receipt's original transaction data. Use stable receipt filenames and document retention/backup implications.
+2. Supplier records and delivery history: proposed as Inventory actions rather than a permanent sidebar tab. Optional supplier details and product links; purchase costs feed costing. No purchase-order system required initially.
+3. Cost, profit and expenses: establish a costing policy before implementation, snapshot cost at sale, account for refunds/exchanges and avoid inventing missing historic costs. Expense records and reports remain local.
+4. Cash register: opening/closing cash, cash additions/withdrawals, reconciliation, cash sales/refunds/exchanges and refundable deposits distinguished from revenue. Daily, weekly, monthly, yearly and custom-date PDF/CSV export proposed.
+5. Hold/resume orders: persist unfinished carts locally without posting sales or stock deductions; revalidate prices, stock and configuration before checkout. No customer profile needed.
+6. Stocktaking: build on existing inventory movements; preview recorded versus counted quantities, reconcile in a transaction, preserve batch and serial constraints and audit reasons. No new sidebar tab proposed.
+
+## Deferred
+
+Multiple payment methods (retain cash only), discounts/promotions, customer profiles, and camera barcode scanning. Retain existing external keyboard/HID scanner functionality. No printer hardware integration required for initial receipt scope.
+
+## Release gates
+
+Confirm feature rules and accounting/stock semantics before implementation. Keep shared Universal POS workflows across applicable templates; use optional controls when appropriate. Preserve existing database/backup compatibility, transactional integrity, offline operation and checkout replay safeguards. Complete source checks and physical device validation, including v1.1.0 direct upgrade, before final v1.2.0 metadata, main merge and production APK from main. This is a plan, not a claim that these features are implemented.
