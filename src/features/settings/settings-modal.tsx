@@ -3,6 +3,7 @@ import {defaultBusinessFeatures,type BusinessFeatures} from "../../templates/bus
 import {updateBusinessFeatures} from "../../db/business-repository";
 import {UniPOSBrand} from "@/components/unipos-brand";
 import {CheckoutFeedbackSettings} from "./checkout-feedback-settings";
+import {ReceiptSettings} from "./receipt-settings";
 import {getOperationalTemplate} from "../../templates/registry";
 import {DialogBackdrop} from "@/components/ui";
 import {APP_VERSION,RELEASE_STATUS,RELEASE_NOTES} from "../../platform/release";
@@ -73,7 +74,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  <Button label="Save business details" disabled={busy||!name.trim()} onPress={()=>void run(async()=>{await updateBusinessProfile(profile.id,{name,address:address.trim()||null,contact:contact.trim()||null,logoUri:logo});await onProfileSaved();setMessage("Business details saved.");})}/>
  </>:null}
  {visible&&canCustomize&&section==="Features"?<><BusinessFeaturePicker templateId={profile.templateId} value={featureDraft} disabled={busy||!canRestore} onChange={setFeatureDraft}/><Button label="Save business features" disabled={busy||!canRestore||JSON.stringify(featureDraft)===JSON.stringify(features??defaultBusinessFeatures(profile.templateId))} onPress={()=>void run(async()=>{await updateBusinessFeatures(profile.id,featureDraft);await onProfileSaved();setMessage("Business features saved.");})}/><View style={{height:1,backgroundColor:C.border}}/></>:null}
- {visible&&section==="Checkout"?<CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>:null}
+ {visible&&section==="Checkout"?<><CheckoutFeedbackSettings key={profile.id} businessId={profile.id} disabled={busy}/>{canCustomize?<ReceiptSettings key={"receipt:"+profile.id} businessId={profile.id} disabled={busy}/>:null}</>:null}
  {section==="Backup"?<><Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Local & cloud file backup</Text>
  <Text style={{color:C.muted}}>Export a complete JSON backup with products, sales, activity, settings and images. Save it locally or choose a cloud storage app from your device's share sheet. Direct cloud synchronization is not connected.</Text>
  <Button label="Export / share backup" disabled={busy} onPress={()=>void run(async()=>{const b=await exportBackup();const uri=await saveFile(b);if(await Sharing.isAvailableAsync())await Sharing.shareAsync(uri,{mimeType:"application/json"});if(b.omittedImages?.length)setMessageTone("warning");setMessage("Backup saved: "+uri+(b.omittedImages?.length?" · "+b.omittedImages.length+" unreadable image reference(s) omitted; business records retained.":""));})}/>

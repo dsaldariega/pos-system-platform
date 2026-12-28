@@ -1,3 +1,5 @@
+import {readReceiptAutoSave,writeReceiptAutoSave,readReceiptDocument,receiptCashTotals} from "./receipt-core";
+import {receiptHtml,receiptLogoData} from "../features/receipts/receipt-html";
 import {demoSpecializedCatalog,SPECIALIZED_TEMPLATE_IDS} from "../templates/demo-specialized";
 import {resolveBusinessCapabilities} from "../templates/business-features";
 import {demoSpecialtyRetail} from "../templates/demo-specialty-retail";
@@ -627,4 +629,33 @@ test("dashboard summarizes recent receipts in bounded queries without changing i
   const summary=await readHistoryDashboard(db,id);assert.equal(summary.sales.length,3);assert.equal(batches,1);
   for(const receipt of summary.sales){assert.equal(receipt.item_count,2);assert.equal(receipt.items_summary,products.map(p=>p.name).join(", "));}
  }finally{a.sqlite.close();}
+});
+
+test("receipt preferences migrate from v31 and PDF model uses committed history, not current prices",async()=>{
+ const {sqlite,db}=await fixture();try{
+ sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store & <Shop>','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ sqlite.exec("DROP TABLE receipt_preferences; PRAGMA user_version=31");
+ let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+ assert.equal(await readReceiptAutoSave(db,"b"),true);
+ await writeReceiptAutoSave(db,"b",false);assert.equal(await readReceiptAutoSave(db,"b"),false);
+ await assert.rejects(readReceiptAutoSave(db,"wrong"),/Business unavailable/);
+ const session=createCanonicalSession(db,"b");
+ const id=await session.inventory.create("b",{sku:"W",name:"Water <Large>",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const line={productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:1500,mode:"quantity" as const};
+ const sale=await session.checkout({requestId:"pdf-test",tenderCentavos:5000,lines:[line]});
+ const doc=await readReceiptDocument(db,"b",{source:"universal",id:sale.id});
+ assert.equal(doc.sale.total_centavos,3000);assert.equal(doc.sale.change_centavos,2000);
+ const html=receiptHtml(doc);assert.ok(html.includes("Store &amp; &lt;Shop&gt;"));assert.ok(html.includes("Water &lt;Large&gt;"));assert.ok(html.includes("PHP 30.00"));assert.ok(html.includes("Non-fiscal receipt"));
+ assert.equal(receiptLogoData("not-an-image"),null);
+ assert.equal(receiptLogoData("iVBORw0KGgo="),"data:image/png;base64,iVBORw0KGgo=");
+ await assert.rejects(readReceiptDocument(db,"b",{source:"universal",id:99999}),/no longer available/);
+ const backup=await snapshotBackup(db,async()=>"");assert.equal(backup.schemaVersion,13);
+ assert.equal(Object.hasOwn(backup,"receipt_preferences"),false);
+ }finally{sqlite.close();}
+});
+test("receipt PDF cash totals distinguish deposit and exchange credit from product revenue",()=>{
+ const sale={id:1,source:"universal" as const,invoice_no:"UP-1",created_at:"2026-12-28",total_centavos:5000,tender_centavos:5000,change_centavos:0};
+ assert.deepEqual(receiptCashTotals(sale,{kind:"deposit",cash_centavos:20000,adjustment_centavos:15000,deposit_label:"Container"}),{total:5000,adjustment:15000,due:20000,cash:20000,change:0});
+ assert.deepEqual(receiptCashTotals({...sale,tender_centavos:6000,change_centavos:1000},{kind:"exchange",cash_centavos:0,adjustment_centavos:6000,deposit_label:null}),{total:5000,adjustment:-6000,due:-1000,cash:0,change:1000});
+ assert.throws(()=>receiptCashTotals(sale,{kind:"deposit",cash_centavos:1,adjustment_centavos:15000,deposit_label:null}),/does not reconcile/);
 });

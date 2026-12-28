@@ -1,3 +1,4 @@
+import {invalidateReceiptFiles} from "../features/receipts/receipt-files";
 import {getDb} from "./database";
 import {serializeWrite} from "./write-queue";
 import {snapshotBackup,deleteBusinessRecords} from "./recovery-core";
@@ -9,7 +10,7 @@ export async function resetBusiness(businessId:string,confirmation:string,allowM
  if(!FS.documentDirectory)throw Error("Storage unavailable.");
  const db=await getDb();
  let uri="";
- await serializeWrite(()=>db.withTransactionAsync(async()=>{
+ await serializeWrite(async()=>{await db.withTransactionAsync(async()=>{
   const backup=await snapshotBackup(db,path=>FS.readAsStringAsync(path,{encoding:FS.EncodingType.Base64}));
   if(backup.omittedImages?.length&&!allowMissingImages)throw Error("Recovery backup has "+backup.omittedImages.length+" unreadable image reference(s). No records were deleted. Confirm that unavailable images may be omitted and retry.");
   if(backup.tables.business_profiles[0].id!==businessId)throw Error("Business mismatch.");
@@ -18,6 +19,6 @@ export async function resetBusiness(businessId:string,confirmation:string,allowM
   uri=FS.documentDirectory+"unipos-before-reset-"+Date.now()+"-"+token+".json";
   await writeBackupFile(uri,backup);
   await deleteBusinessRecords(db,businessId);
- }));
+ });await invalidateReceiptFiles();});
  return uri;
 }

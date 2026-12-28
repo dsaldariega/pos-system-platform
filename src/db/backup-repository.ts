@@ -1,3 +1,4 @@
+import {invalidateReceiptFiles} from "../features/receipts/receipt-files";
 import {serializeBackupFile} from "./backup-size";
 import {normalizeBackupForUniversal} from "./upgrade-backup";
 import * as FS from "expo-file-system/legacy";
@@ -37,6 +38,7 @@ export async function restoreBackup(input:unknown,businessId:string|null){
    let i=0;
    for(const [uri,data] of Object.entries(b.images)){const path=dir+(++i)+".jpg";await FS.writeAsStringAsync(path,data,{encoding:FS.EncodingType.Base64});remap.set(uri,path);}
    await db.withTransactionAsync(async()=>{await replaceBusinessRecords(db,b,businessId,remap);});
+   await invalidateReceiptFiles();
   }catch(e){await FS.deleteAsync(dir,{idempotent:true}).catch(()=>{});throw e;}
  });
 }

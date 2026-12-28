@@ -79,6 +79,7 @@ async function clearOperational(db:CheckoutDatabase,id:string){
  await db.runAsync("DELETE FROM business_features WHERE business_id=?",[id]);
  await db.runAsync("DELETE FROM pos_favorites WHERE business_id=?",[id]);
  await db.runAsync("DELETE FROM checkout_feedback WHERE business_id=?",[id]);
+ await db.runAsync("DELETE FROM receipt_preferences WHERE business_id=?",[id]);
  await db.runAsync("DELETE FROM catalog_activity WHERE business_id=?",[id]);
  await db.runAsync("DELETE FROM legacy_checkout_receipts WHERE business_id=?",[id]);
  await deleteVariantTables(db,id);
@@ -109,7 +110,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  for(const uri of Object.keys(b.images))image(uri);
  if(businessId===null){
   if(current.length)throw Error("Fresh restore requires an unconfigured business.");
-  for(const table of [...names,...universalNames,...batchNames,"business_features","warranty_claims","checkout_settlements","kitchen_orders","product_barcodes","serial_configs","serial_units","container_deposits","container_returns","sale_refunds","sale_refund_lines","service_products","made_to_order_products","modifier_consumptions","ingredient_products","product_preparation","production_runs","catalog_activity","variant_members","variant_families"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
+  for(const table of [...names,...universalNames,...batchNames,"receipt_preferences","business_features","warranty_claims","checkout_settlements","kitchen_orders","product_barcodes","serial_configs","serial_units","container_deposits","container_returns","sale_refunds","sale_refund_lines","service_products","made_to_order_products","modifier_consumptions","ingredient_products","product_preparation","production_runs","catalog_activity","variant_members","variant_families"])if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM "+table))?.n)throw Error("Fresh restore requires an empty database.");
   await db.runAsync("INSERT INTO business_profiles(id,name,logo_uri,address,contact,template_id,currency,created_at) VALUES(?,?,?,?,?,?,?,?)",[target,p.name,image(p.logo_uri),p.address,p.contact,p.template_id,p.currency,p.created_at]);
   await db.runAsync("INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES(?,?,?,?)",[target,s.template_version,s.layout_id,s.appearance_json]);
  }else{
