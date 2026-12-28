@@ -12,11 +12,13 @@
 
 UniPOS is a free, offline-first, customizable point-of-sale application for small businesses. Choose a business preset, combine supported capabilities, and personalize the system with your own business name, logo and colors. Designed primarily for Android tablets, with landscape mobile support. Built with Expo, React Native, TypeScript and SQLite; one configured business at a time, PHP only, no required account or hosted database.
 
-**Latest stable release:** [UniPOS v1.1.0 — Universal Expansion Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0), published December 27, 2026.
+**Latest published release:** [UniPOS v1.1.0 — Universal Expansion Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0), published December 27, 2026.
+
+**Release candidate on dev:** v1.2.0 — Business Productivity & Accessibility Update. Production APK pending.
 
 ## Application showcase
 
-Actual UniPOS v1.1.0 screenshots from an Android device. Operational screens use synthetic sample business data.
+Actual UniPOS v1.1.0 screenshots from an Android device (previous release; v1.2.0 layouts differ). Operational screens use synthetic sample business data.
 
 <p align="center">
   <img src="docs/screenshots/v1.1.0/pos-light.jpg" alt="Point of sale with a populated cart in light mode" width="850" />
@@ -67,7 +69,15 @@ Choose a starting template, then customize compatible capabilities in **Settings
 
 Your uploaded business logo and name appear in the shared navbar; the sidebar is dedicated to navigation.
 
-## v1.1.0 features
+## What's new in v1.2.0
+
+- Automatic digital PDF receipts with manual sharing and folder export.
+- Supplier directory, purchase history, inventory costing, and profit and expense reports.
+- Cash register sessions with cash movements, reconciliation, and period PDF/CSV reports.
+- Durable held orders and stocktake reconciliation with backup support.
+- Richer sample businesses, Philippine-time records, tappable report rows, and more readable landscape layouts.
+
+## Core features
 
 - Product grid/list, images, SKU and barcode aliases (keyboard/HID scanner), stock adjustments and CSV import/export.
 - Piece, pack, kilo, sack, peso, meter and liter selling; variants, batches and FEFO; recipe production and made-to-order ingredients; modifiers and paid kitchen tickets.
@@ -81,11 +91,11 @@ Your uploaded business logo and name appear in the shared navbar; the sidebar is
 
 Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). The v1.1.0 APK is available in the release Assets section. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-The production APK was built from main and installation was confirmed by the owner. See [release validation](docs/release-validation.md) for the remaining device and migration checks.
+For v1.2.0, install only after the signed APK is published. Local checks and physical-device testing of the development candidate were reported successful by the owner. Final versioned production build and update-in-place verification remain pending; see [release validation](docs/release-validation.md).
 
 ## Data and limitations
 
-Operational data stays on the device. Backup sharing is manual, not automatic cloud sync. A sample business is a disposable configured business, not an isolated demo workspace; back it up if needed and reset before real setup. Full JSON backups retain supported business records, while CSV is a catalog/report interchange format, not a full backup. Mixed-unit CSV, native camera scanning, regulated prescription dispensing, patient records, payment processing, certified fiscal invoicing, multi-device kitchen displays and scheduling are outside this release. Warranty replacements are limited to the supported same-product workflow; deposits do not track physical containers.
+Operational data stays on the device. Backup sharing is manual, not automatic cloud sync. A sample business is a disposable configured business, not an isolated demo workspace; back it up if needed and reset before real setup. Full JSON backups retain supported business records, while CSV is a catalog/report interchange format, not a full backup. Mixed-unit CSV, native camera scanning, regulated prescription dispensing, patient records, multiple payment methods, discounts/promotions, customer profiles, payment processing, certified fiscal invoicing, multi-device kitchen displays and scheduling are outside this release. Warranty replacements are limited to the supported same-product workflow; deposits do not track physical containers.
 
 ## Development
 

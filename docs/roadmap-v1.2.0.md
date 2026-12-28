@@ -1,4 +1,6 @@
-# UniPOS v1.2.0 — Business Productivity Update (development roadmap)
+# UniPOS v1.2.0 — Business Productivity & Accessibility Update (development history)
+
+**Release preparation:** Owner reported local and physical-device checks successful on December 28, 2026, and approved v1.2.0 metadata preparation. All planned feature source work is implemented. Final signed APK, direct upgrade verification and publication remain pending. The sections below retain historical phase notes; references to pending implementation or checks reflect their original stage, not current release status.
 
 v1.1.0 remains the published version. The v1.1.1 UI/UX polish is an internal milestone; its changes will ship with v1.2.0. Do not bump app version or Android versionCode, create a public v1.1.1 release, or start an APK build during this milestone. Develop on dev, preserve existing data and backups, and test direct upgrades from the published v1.1.0 before a production release.
 
@@ -28,4 +30,4 @@ Multiple payment methods (retain cash only), discounts/promotions, customer prof
 
 ## Release gates
 
-Confirm feature rules and accounting/stock semantics before implementation. Keep shared Universal POS workflows across applicable templates; use optional controls when appropriate. Preserve existing database/backup compatibility, transactional integrity, offline operation and checkout replay safeguards. Complete source checks and physical device validation, including v1.1.0 direct upgrade, before final v1.2.0 metadata, main merge and production APK from main. This is a plan, not a claim that these features are implemented.
+Confirm feature rules and accounting/stock semantics before implementation. Keep shared Universal POS workflows across applicable templates; use optional controls when appropriate. Preserve existing database/backup compatibility, transactional integrity, offline operation and checkout replay safeguards. Complete source checks and physical device validation, including v1.1.0 direct upgrade, before final v1.2.0 metadata, main merge and production APK from main. See the current [release checklist](release-checklist.md) for outstanding release gates.
