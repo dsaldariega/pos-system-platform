@@ -10,7 +10,7 @@ export function StocktakingDialog({session,onClose,onSaved}:{session:CanonicalSe
  const {colors:C}=useTheme(),lock=useRef(false);
  const [snapshot,setSnapshot]=useState<Awaited<ReturnType<CanonicalSession["stocktakeSnapshot"]>>|null>(null),[attempt,setAttempt]=useState(0),[draft,setDraft]=useState<Record<string,string>>({}),[reason,setReason]=useState(""),[search,setSearch]=useState(""),[page,setPage]=useState(0),[review,setReview]=useState<StockCount[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[serialDraft,setSerialDraft]=useState<Record<number,string>>({});
  useEffect(()=>{let live=true;setSnapshot(null);setError("");session.stocktakeSnapshot().then(v=>{if(live)setSnapshot(v);}).catch(e=>{if(live)setError(String(e));});return()=>{live=false;};},[session,attempt]);
- const rows=useMemo<CountRow[]>(()=> (snapshot?.items??[]).flatMap(p=>{
+ const rows=useMemo<CountRow[]>(()=> (snapshot?.items??[]).flatMap<CountRow>(p=>{
   if(p.service||p.madeToOrder||p.serialTracking)return [];
   const base={productId:p.id,unit:p.stockUnit,name:p.name,sku:p.sku};
   return p.lots===undefined?[{...base,key:String(p.id),expected:p.stockQuantity,label:"Physical stock",surplusAllowed:true}]:p.lots.map(l=>({...base,key:p.id+":"+l.id,lotId:l.id,expected:l.quantity,label:"Lot #"+l.id+" · "+(l.batch_number??"Unknown batch")+(l.expiry_date?" · Expiry "+l.expiry_date:""),surplusAllowed:!!l.batch_number}));

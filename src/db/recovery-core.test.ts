@@ -29,7 +29,7 @@ import {validateBackup} from "./backup-format";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {migrateDatabase} from "./migrations";
+import {migrateDatabase,SCHEMA_VERSION} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {createCanonicalSession} from "./canonical-session";
 import {snapshotBackup,replaceBusinessRecords,deleteBusinessRecords} from "./recovery-core";
@@ -690,7 +690,7 @@ test("schema 32 database upgrades add purchasing without changing existing recor
  const {sqlite,db}=await fixture();try{
  sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); DROP TABLE purchase_receipts; DROP TABLE suppliers; PRAGMA user_version=32");
  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
- assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,35);
+ assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
  assert.equal(sqlite.prepare("SELECT name FROM business_profiles WHERE id='b'").get()?.name,"Store");
  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM suppliers").get()?.n,0);
  }finally{sqlite.close();}
