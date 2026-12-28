@@ -145,9 +145,10 @@ test("AgriVet sample history is canonical and reconciles without legacy writes",
   await createUniversalBusinessRecords(a.db,{profile:{id,name:"DEMO AgriVet",templateId:"agrivet",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},products,{now:new Date(2026,11,25,23,0),days:2});
   await a.db.execAsync("COMMIT");
   const backup=await snapshotBackup(a.db,async()=>"");
-  assert.equal(backup.schemaVersion,13);assert.equal(backup.tables.products.length,0);assert.equal(backup.tables.sales.length,0);assert.equal(backup.tables.audit_logs.length,0);
+  assert.equal(backup.schemaVersion,36);assert.equal(backup.tables.products.length,0);assert.equal(backup.tables.sales.length,0);assert.equal(backup.tables.audit_logs.length,0);
   assert.ok((backup.universal?.universal_sales.length??0)>0);
   assert.ok(backup.universal?.universal_products.every(p=>p.stock_unit==="gram"));
+  assert.ok(backup.purchasing?.suppliers.length);assert.ok(backup.purchasing?.receipts.length);assert.ok(backup.profit?.saleCosts.length);assert.ok(backup.profit?.expenses.length);assert.equal(backup.register?.sessions.length,2);assert.ok(backup.heldOrders?.length);assert.ok(backup.universal?.stock_movements.some(m=>String(m.reference).startsWith("STOCKTAKE-DEMO")));
   assert.doesNotThrow(()=>validateBackup(backup));
  }finally{a.sqlite.close();}
 });

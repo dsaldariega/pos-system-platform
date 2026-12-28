@@ -8,7 +8,7 @@ export type DashboardMetrics={today:number;yesterday:number;month:number;previou
 export function DashboardSummary({metrics,money}:{metrics:DashboardMetrics|null;money:(n:number)=>string}){
  const {colors:C}=useTheme(),{width,height}=useWindowDimensions(),[measured,setMeasured]=React.useState(0);
  const layout=operationalLayout(width,height),contentWidth=measured||width-(layout.sideNav?layout.navWidth:0)-48;
- const columns=dashboardColumns(contentWidth),cardWidth=Math.max(1,Math.floor((contentWidth-(columns-1)*10)/columns));
+ const columns=dashboardColumns(contentWidth);
  const health=metrics?stockHealth(metrics.out,metrics.low,metrics.products):"healthy";
  const cards=[
  {label:metrics?.refunds?"Today’s net sales":"Today’s gross sales",value:metrics?money(metrics.today):"—",prior:metrics?"Yesterday · "+money(metrics.yesterday):"Preparing comparison",comparison:metrics?salesPercentage(metrics.today,metrics.yesterday):null,breakdown:metrics?.refunds?"Gross "+money(metrics.refunds.grossToday)+" · Refunds "+money(metrics.refunds.today):undefined,sales:true,color:C.text},
@@ -17,16 +17,16 @@ export function DashboardSummary({metrics,money}:{metrics:DashboardMetrics|null;
  {label:"Out of stock",value:metrics?String(metrics.out):"—",prior:"Products with zero stock",color:metrics?.out?C.red:C.text},
  {label:"Low stock products",value:metrics?String(metrics.low):"—",prior:metrics?metrics.out+" out · "+metrics.low+" low · "+metrics.products+" total":"Products monitored",color:health==="critical"?C.red:health==="restock"?C.warning:C.success}
  ];
- return <View onLayout={e=>setMeasured(Math.round(e.nativeEvent.layout.width))} style={{flexDirection:"row",flexWrap:"wrap",alignItems:"stretch",gap:10}}>{cards.map(card=>{
+ return <View onLayout={e=>setMeasured(Math.round(e.nativeEvent.layout.width))} style={{gap:10}}>{Array.from({length:Math.ceil(cards.length/columns)},(_,row)=> <View key={row} style={{flexDirection:"row",alignItems:"stretch",gap:10}}>{cards.slice(row*columns,(row+1)*columns).map(card=>{
  const change=card.comparison;
  const tone=change==null||change===0?C.muted:change>0?C.success:C.red;
- return <View key={card.label} style={{width:cardWidth,flexShrink:0}}><SummaryCard style={{minHeight:156,padding:12,gap:6}}>
+ return <View key={card.label} style={{flex:1,minWidth:0}}><SummaryCard style={{flex:1,minHeight:156,padding:12,gap:6}}>
  <Text style={{color:C.muted,fontSize:UI_TYPE.body,fontWeight:"700",lineHeight:19}}>{card.label}</Text>
  <Text adjustsFontSizeToFit numberOfLines={1} style={{fontSize:24,fontWeight:"900",color:card.color,fontVariant:["tabular-nums"]}}>{card.value}</Text>
  <View style={{gap:5}}><Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{card.prior}</Text>{card.breakdown?<Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{card.breakdown}</Text>:null}
  {card.sales?<Text accessibilityLabel={change==null?"No previous-period baseline":(change===0?"Unchanged":change>0?"Increase":"Decrease")+" "+Math.abs(change).toFixed(1)+" percent"} style={{color:tone,fontSize:15,fontWeight:"900",fontVariant:["tabular-nums"]}}>{!metrics?"—":change==null?"No previous-period baseline":change===0?"— 0.0%":(change>0?"↑ ":"↓ ")+Math.abs(change).toFixed(1)+"%"}</Text>:null}
  </View></SummaryCard></View>;
- })}</View>;
+ })}</View>)}</View>;
 }
 export type DashboardStockAlert={id:number;name:string;sku:string;stockLabel:string;thresholdLabel:string;out:boolean};
 export function DashboardStockWarnings({alerts,out,low,total,onInventory}:{alerts:readonly DashboardStockAlert[];out:number;low:number;total:number;onInventory:()=>void}){

@@ -1,3 +1,8 @@
+import {allocateCost,combinedCost} from "./profit-core";
+import {localDateKey} from "../features/pos/report-period";
+import {readCanonicalCatalog} from "./operational-catalog";
+import {appendCanonicalLine,checkoutLines,canonicalTotal} from "../features/pos/canonical-cart";
+import {holdOrder} from "./held-orders";
 import {insertBoundRows} from "./bulk-insert";
 import type {CheckoutDatabase} from "./universal-checkout";
 import type {CatalogDraft} from "./canonical-inventory";
@@ -18,17 +23,31 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
  await db.runAsync("UPDATE stock_movements SET created_at=? WHERE business_id=?",[start,businessId]);
  await db.runAsync("UPDATE catalog_activity SET created_at=? WHERE business_id=? AND reference='Business setup'",[start,businessId]);
  type Value=string|number|null;
- const sales:Value[][]=[],items:Value[][]=[],movements:Value[][]=[];
+ const sales:Value[][]=[],items:Value[][]=[],movements:Value[][]=[],purchases:Value[][]=[],costs:Value[][]=[],registers:Value[][]=[],cash:Value[][]=[],expenses:Value[][]=[];
+ const suppliers=["DEMO Wholesale Supply","DEMO Local Distributor","DEMO Specialty Supplier"];
+ await insertBoundRows(db,"INSERT INTO suppliers(business_id,id,name,contact,notes,archived) VALUES",6,suppliers.map((name,i)=>[businessId,i+1,name,"","Synthetic supplier",0]));
+ const pool=new Map<number,number|null>();
+ const costFor=(p:CatalogDraft,quantity:number)=>{const o=p.options[0];return Math.max(1,Math.floor(o.priceCentavos*quantity/o.stockPerOption*0.65));};
+ const supplierFor=(id:number)=>id%suppliers.length+1;
+ const opening=await db.getAllAsync<{id:number;product_id:number;delta:number}>("SELECT id,product_id,delta FROM stock_movements WHERE business_id=? AND kind='restock' ORDER BY id",[businessId]);
+ const draftById=new Map(products.map(p=>[bySku.get(p.sku.trim())!.id,p]));
+ for(const m of opening){const p=draftById.get(m.product_id)!;const cost=costFor(p,m.delta),supplier=supplierFor(m.product_id);pool.set(m.product_id,cost);purchases.push([businessId,m.id,supplier,suppliers[supplier-1],cost]);}
+ let movementId=(await db.getFirstAsync<{n:number}>("SELECT COALESCE(MAX(id),0) n FROM stock_movements"))!.n,sessionId=0,cashId=0,expenseId=0;
  async function flush(){
   await insertBoundRows(db,"INSERT INTO universal_sales(business_id,id,request_id,invoice_no,total_centavos,tender_centavos,change_centavos,created_at,request_payload) VALUES",9,sales);
   await insertBoundRows(db,"INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES",11,items);
-  await insertBoundRows(db,"INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES",8,movements);
-  sales.length=items.length=movements.length=0;
+  await insertBoundRows(db,"INSERT INTO stock_movements(id,business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES",9,movements);
+  await insertBoundRows(db,"INSERT INTO purchase_receipts(business_id,movement_id,supplier_id,supplier_name,total_centavos) VALUES",5,purchases);
+  await insertBoundRows(db,"INSERT INTO sale_costs(business_id,sale_id,line_no,cost_centavos) VALUES",4,costs);
+  await insertBoundRows(db,"INSERT INTO cash_sessions(business_id,id,day,opened_at,opening,start_sale,start_refund,start_issue,start_return,closed_at,actual,end_sale,end_refund,end_issue,end_return,expected,close_note) VALUES",17,registers);
+  await insertBoundRows(db,"INSERT INTO cash_movements(business_id,id,session_id,kind,amount,reason,created_at) VALUES",7,cash);
+  await insertBoundRows(db,"INSERT INTO operating_expenses(business_id,id,expense_day,category,description,amount_centavos,created_at) VALUES",7,expenses);
+  sales.length=items.length=movements.length=purchases.length=costs.length=registers.length=cash.length=expenses.length=0;
  }
  let seed=20261224,id=0;
  const random=(n:number)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
  for(let day=days-1;day>=0;day--){
-  const date=demoCalendarDay(now,day),count=3+random(5);
+  const date=demoCalendarDay(now,day),count=3+random(5),startSale=id;let dailySales=0;
   for(let j=0;j<count;j++){
    date.setHours(8+j,random(60),0,0);if(date>now)continue;
    const used=new Set<string>();
@@ -45,6 +64,7 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
    if(!lines.length)continue;
    const time=demoTimestamp(date),invoice="DEMO-"+String(++id).padStart(6,"0"),requestId="sample-"+id;
    const total=sumCentavos(lines.map(l=>l.quote.lineTotalCentavos)),tender=Math.ceil(total/5000)*5000;
+   dailySales+=total;
    const payload=JSON.stringify([tender,lines.map(l=>[l.row.id,l.option.id,l.quote.inputUnits,l.option.priceCentavos,l.mode,l.option.stockPerOption,l.option.quantityScale])]);
    sales.push([businessId,id,requestId,invoice,total,tender,tender-total,time,payload]);
    for(const [i,l] of lines.entries()){
@@ -52,15 +72,30 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
     if(!p.service&&row.stock_units<quote.stockUnits){
      const restock=Math.max(quote.stockUnits-row.stock_units,p.stockUnit==="piece"?40+random(5)*10:100000+random(5)*25000);
      row.stock_units+=restock;
-     movements.push([businessId,row.id,p.stockUnit,"restock",restock,row.stock_units,"Sample delivery",time]);
+     const cost=costFor(p,restock),supplier=supplierFor(row.id);pool.set(row.id,combinedCost([pool.get(row.id)??(row.stock_units===restock?0:null),cost]));
+     movements.push([++movementId,businessId,row.id,p.stockUnit,"restock",restock,row.stock_units,"Sample delivery",time]);
+     purchases.push([businessId,movementId,supplier,suppliers[supplier-1],cost]);
     }
-    if(!p.service)row.stock_units-=quote.stockUnits;
+    if(!p.service){const value=pool.get(row.id)??null,cost=allocateCost(value,row.stock_units,quote.stockUnits);row.stock_units-=quote.stockUnits;pool.set(row.id,row.stock_units===0?0:value===null||cost===null?null:value-cost);if(cost!==null)costs.push([businessId,id,i+1,cost]);}
     items.push([businessId,id,i+1,row.id,p.name.trim(),p.service?"Service":option.label,p.stockUnit,quote.stockUnits,option.priceCentavos,quote.lineTotalCentavos,p.category.trim()]);
-    if(!p.service)movements.push([businessId,row.id,p.stockUnit,"sale",-quote.stockUnits,row.stock_units,invoice,time]);
+    if(!p.service)movements.push([++movementId,businessId,row.id,p.stockUnit,"sale",-quote.stockUnits,row.stock_units,invoice,time]);
    }
   }
+  const sessionDay=localDateKey(date),opened=demoCalendarDay(now,day);opened.setHours(7,30);const openedAt=new Date(Math.min(opened.getTime(),now.getTime())).toISOString();
+  const closed=demoCalendarDay(now,day);closed.setHours(19,0);
+  const openingCash=50000,withdrawn=day>0&&day%7===0?10000:0,expected=openingCash+dailySales-withdrawn;
+  const closedDay=day>0;
+  registers.push([businessId,++sessionId,sessionDay,openedAt,openingCash,startSale,0,0,0,closedDay?closed.toISOString():null,closedDay?expected:null,closedDay?id:null,closedDay?0:null,closedDay?0:null,closedDay?0:null,closedDay?expected:null,closedDay?"":null]);
+  if(withdrawn)cash.push([businessId,++cashId,sessionId,"out",withdrawn,"Sample cash withdrawal",closed.toISOString()]);
+  if(day%14===0)expenses.push([businessId,++expenseId,sessionDay,day%28===0?"Utilities":"Supplies","Sample operating expense",20000+random(8)*5000,new Date(Math.min(closed.getTime(),now.getTime())).toISOString()]);
   // Bounded batches preserve movement order, keep memory bounded and yield between writes.
   if(sales.length>=100||day===0)await flush();
  }
  for(const row of rows)await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[row.stock_units,businessId,row.id]);
+ // One reconciled sample shortage illustrates Activity without inventing purchase cost.
+ const counted=rows.find(r=>r.stock_units>1&&!draftById.get(r.id)?.service);
+ if(counted){const p=draftById.get(counted.id)!,delta=p.stockUnit==="piece"?1:Math.min(100,counted.stock_units);counted.stock_units-=delta;await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[counted.stock_units,businessId,counted.id]);await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference,created_at) VALUES(?,?,?,?,?,?,?,?)",[businessId,counted.id,p.stockUnit,"adjustment",-delta,counted.stock_units,"STOCKTAKE-DEMO · Sample physical count",demoTimestamp(now)]);}
+ const catalog=await readCanonicalCatalog(db,businessId);let held=0;
+ for(const p of catalog){if(held>=2)break;if(p.service||p.ingredientOnly||!p.options.length)continue;try{const o=p.options[0],cart=appendCanonicalLine([],p,o.id,o.quantityScale);await holdOrder(db,businessId,checkoutLines(cart),canonicalTotal(cart));held++;}catch(e){if(!String(e).includes("Insufficient stock"))throw e;}}
+
 }

@@ -15,4 +15,4 @@ export function operationalLayout(width:number,height:number){
  const wide=width>900,sideNav=wide||width>=700&&height<=540;
  return {wide,sideNav,navWidth:wide?SIDE_NAV_WIDTH:82,panelWidth:Math.max(320,Math.min(390,width*0.32)),padding:height<=440?6:10};
 }
-export function dashboardColumns(width:number){return width>=1020?5:width>=660?3:width>=320?2:1;}
+export function dashboardColumns(width:number){return width>=660?3:width>=320?2:1;}

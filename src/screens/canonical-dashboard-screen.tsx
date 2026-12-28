@@ -3,7 +3,7 @@ import {localDateKey} from "../features/pos/report-period";
 import {formatStock} from "../domain/selling";
 import React,{useEffect,useState} from "react";
 import {ScrollView,Text,View} from "react-native";
-import {Button,ScreenHeader} from "../components/ui";
+import {Button} from "../components/ui";
 import {CategorySalesPanel} from "../components/category-sales-panel";
 import {DashboardSummary,DashboardStockWarnings} from "../components/dashboard-summary";
 import {SalesHistoryTable} from "../components/sales-history-table";
@@ -21,7 +21,7 @@ export function CanonicalDashboardScreen({session,items,onNavigate,revision=0}:{
  useEffect(()=>{let active=true;setProfit(null);setProfitError("");session.profit(month,today).then(v=>{if(active)setProfit(v);}).catch(()=>{if(active)setProfitError("Profit summary unavailable.");});return()=>{active=false;};},[session,month,today,revision,attempt,profitRevision]);
  const out=items.filter(p=>!p.service&&!p.madeToOrder&&p.stockQuantity===0),low=items.filter(p=>!p.service&&!p.madeToOrder&&p.stockQuantity>0&&p.stockQuantity<=p.lowStockQuantity);
  const metrics=data?{...netSalesMetrics(data),refunds:data.refunds?{today:data.refunds.todayRefundCentavos,month:data.refunds.monthRefundCentavos,grossToday:data.todayCentavos,grossMonth:data.monthCentavos}:undefined,count:data.todayCount,out:out.length,low:low.length,products:items.length}:null;
- return <ScrollView contentContainerStyle={{padding:12,gap:10}}><ScreenHeader title="Dashboard"/>
+ return <ScrollView contentContainerStyle={{gap:10,paddingBottom:12}}>
  {error?<View style={{gap:6}}><Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text><Button compact secondary label="Retry reports" onPress={()=>setAttempt(v=>v+1)}/></View>:null}
  <DashboardSummary metrics={metrics} money={money}/>
  <View style={{backgroundColor:C.white,borderWidth:1,borderColor:C.border,borderRadius:C.radiusModal,padding:12,gap:8}}><View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:8}}><Text style={{color:C.text,fontWeight:"900"}}>Profit & expenses · This month</Text><Button compact secondary label="View details" onPress={()=>setProfitOpen(true)}/></View>{profit?<ProfitSummary data={profit}/>:<Text style={{color:C.muted}}>{profitError||"Preparing profit summary…"}</Text>}</View>

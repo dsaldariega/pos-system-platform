@@ -71,7 +71,7 @@ export function CanonicalReportsScreen({session,receiptBusinessId,activity=false
 
  {header}
  {activity&&kinds.length?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{text("All activity · "+kinds.reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Sales · "+kinds.filter(k=>k.kind.toLowerCase()==="sale").reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Stock updates · "+kinds.filter(k=>["stock_update","stock_adjust","restock","adjustment","damage","opening"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Catalog changes · "+kinds.filter(k=>["product_create","product_edit","price_update","product_archive","product_add","product_update"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}</View>:null}
- <TablePanel style={{flex:1,minHeight:0}} title={activity?"Activity history":"Sales history"} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity?<ActionMenu label="More reports" actions={[
+ <TablePanel style={{flex:1,minHeight:0}} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity?<ActionMenu label="More reports" actions={[
  ...(depositsEnabled&&session.depositBalances&&session.issueDeposit&&session.returnDeposit?[{label:"Container deposits",onPress:()=>setDepositsOpen(true)}]:[]),
  ...(serialsEnabled&&session.serialRecords?[{label:"Serials and warranties",onPress:()=>setSerialLookup(true)}]:[]),
  ...(session.refundSummary&&valid?[{label:"Refund history",onPress:()=>setRefundReport(true)}]:[]),

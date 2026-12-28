@@ -275,7 +275,7 @@ export function TablePanel({
   children,
   style,
 }: {
-  title: string;
+  title?: string;
   description?: string;
   search?: React.ReactNode;
   filters?: React.ReactNode;
@@ -301,14 +301,12 @@ export function TablePanel({
         style,
       ]}
     >
-      <View style={{ gap: 3 }}>
-        <Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>
-          {title}
-        </Text>
+      {title || description ? <View style={{ gap: 3 }}>
+        {title ? <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: "900", color: C.text }}>{title}</Text> : null}
         {description ? (
           <Text style={{ fontSize: UI_TYPE.body, color: C.muted }}>{description}</Text>
         ) : null}
-      </View>
+      </View> : null}
       {search || filters || actions ? (
         <View
           style={{
