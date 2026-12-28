@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AccessibilityInfo, Animated, ScrollView, Text, View } from "react-native";
 import { useTheme } from "@/context/theme";
-import {Button,FilterDropdown} from "./ui";
+import {EmptyState,LoadingNotice} from "./ui";
+import {HistoryPager} from "./history-pager";
 import {UI_TYPE,TOUCH_TARGET} from "../theme/ui-metrics";
-import {DEFAULT_TABLE_PAGE_SIZE,TABLE_PAGE_SIZES,tablePage,type TablePageSize} from "./table-pagination";
+import {DEFAULT_TABLE_PAGE_SIZE,tablePage,type TablePageSize} from "./table-pagination";
 export type DataTableColumn<T> = {
   key: string;
   label: string;
@@ -19,6 +20,9 @@ export function DataTable<T>({
   fillHeight = false,
   paginate = true,
   resetKey = "",
+  loading=false,
+  emptyTitle="No records found",
+  emptyDescription,
 }: {
   rows: T[];
   columns: DataTableColumn<T>[];
@@ -30,12 +34,15 @@ export function DataTable<T>({
   paginate?: boolean;
   /** Reset to page one when search, filters or sorting change. */
   resetKey?: string;
+  loading?:boolean;
+  emptyTitle?:string;
+  emptyDescription?:string;
 }) {
   const { colors: C } = useTheme();
   const [size,setSize]=useState<TablePageSize>(DEFAULT_TABLE_PAGE_SIZE);
   const [selection,setSelection]=useState({key:resetKey,page:0});
   const page=tablePage(rows.length,size,selection.key===resetKey?selection.page:0);
-  const visibleRows=paginate?rows.slice(page.offset,page.end):rows;
+  const visibleRows=loading?[]:paginate?rows.slice(page.offset,page.end):rows;
   function move(next:number){setSelection({key:resetKey,page:tablePage(rows.length,size,next).page});}
   useEffect(()=>{if(selection.key!==resetKey||selection.page!==page.page)setSelection({key:resetKey,page:page.page});},[resetKey,selection.key,selection.page,page.page]);
   const [viewportWidth,setViewportWidth]=useState(0);
@@ -98,11 +105,7 @@ export function DataTable<T>({
               ))}
             </View>
           ))}
-          {!visibleRows.length && (
-            <Text style={{ padding: 14, fontSize: UI_TYPE.body, color: C.muted }}>
-              No records found.
-            </Text>
-          )}
+          {loading?<LoadingNotice label="Loading records…"/>:!visibleRows.length?<EmptyState title={emptyTitle} description={emptyDescription}/>:null}
   </>):null;
   return (
     <View style={{width:"100%",minWidth:0,gap:6,...(fillHeight?{flex:1,minHeight:0}:{})}}>
@@ -171,19 +174,7 @@ export function DataTable<T>({
         </View>
       </ScrollView></Animated.View>}
     </View>
-    {paginate?<View style={{flexShrink:0,flexDirection:"row",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6,paddingTop:2}}>
-      <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:8}}>
-        <Text style={{color:C.muted,fontSize:UI_TYPE.caption,fontVariant:["tabular-nums"]}}>Showing {page.first}–{page.end} of {rows.length.toLocaleString()}</Text>
-        <FilterDropdown label="Rows" value={String(size)} options={TABLE_PAGE_SIZES.map(n=>({label:String(n),value:String(n)}))} onSelect={v=>{const next=TABLE_PAGE_SIZES.find(n=>String(n)===v);if(next!==undefined){setSize(next);setSelection({key:resetKey,page:0});}}}/>
-      </View>
-      <View style={{flexDirection:"row",alignItems:"center",gap:5}}>
-        <Button compact secondary label="First" disabled={page.page===0} onPress={()=>move(0)}/>
-        <Button compact secondary label="‹" accessibilityLabel="Previous page" disabled={page.page===0} onPress={()=>move(page.page-1)}/>
-        <Text accessibilityLiveRegion="polite" style={{color:C.text,fontSize:UI_TYPE.caption,fontWeight:"700",fontVariant:["tabular-nums"]}}>{page.page+1} / {page.pageCount}</Text>
-        <Button compact secondary label="›" accessibilityLabel="Next page" disabled={page.page===page.pageCount-1} onPress={()=>move(page.page+1)}/>
-        <Button compact secondary label="Last" disabled={page.page===page.pageCount-1} onPress={()=>move(page.pageCount-1)}/>
-      </View>
-    </View>:null}
+    {paginate?<HistoryPager count={rows.length} page={page.page} size={size} busy={loading||!ready} onPage={move} onSize={next=>{setSize(next);setSelection({key:resetKey,page:0});}}/>:null}
     </View>
   );
 }

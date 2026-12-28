@@ -5,11 +5,12 @@ v1.1.0 remains the published version. The v1.1.1 UI/UX polish is an internal mil
 ## Internal polish milestone (v1.1.1)
 
 - [x] Shared appearance selector: Light, Dark and System with icon and label; maintain existing settings and theme presets. Disable editing controls during appearance save and align preview with device mode for non-custom presets.
-- [ ] Review icon/button spacing, loading and success/error feedback, dialogs, empty states, image placeholders, pagination and filter alignment.
+- [x] Shared busy-button feedback, disabled dropdowns with stale measurement protection, shared pagination, distinct loading/empty/error states in operational tables, contextual catalog guidance and Settings success/error/warning feedback. Existing thumbnail fallback and dialog backdrop patterns reviewed; no replacement artwork or global modal rewrite needed from source review.
+- [ ] Device review of icon alignment, image placeholders, dialog dimensions, table/filter wrapping and accessibility text scaling.
 - [ ] Review dark-mode contrast and narrow landscape layouts with real device screenshots.
 - [ ] Address confirmed stability issues without unnecessary schema changes.
 
-The appearance source changes are prepared; automated checks and device validation have not been run.
+Shared appearance and feedback source changes are implemented; automated checks and device validation have not been run.
 
 ## v1.2.0 proposed scope
 

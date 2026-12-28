@@ -3,7 +3,7 @@ import {ThemePicker} from "./theme-picker";
 import {AppearanceModeSelector} from "./appearance-mode-selector";
 import React,{useEffect,useState,useRef} from "react";
 import {Modal,ScrollView,Text,View,useColorScheme} from "react-native";
-import {Button,Input} from "@/components/ui";
+import {Button,Input,InlineNotice} from "@/components/ui";
 import {useTheme,themeForAppearance} from "@/context/theme";
 import {CUSTOM_DEFAULTS,validateAppearance} from "@/theme/custom";
 import type {AppearanceConfiguration,CustomColors,HexColor} from "@/theme/types";
@@ -44,7 +44,7 @@ export function AppearanceModal({visible,onClose,onSave}:{visible:boolean;onClos
  <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:C.radiusControl}}><Text style={{color:"#FFFFFF",fontWeight:"800"}}>POS preview</Text></View>
  <View style={{backgroundColor:preview.white,borderColor:preview.border,borderWidth:1,padding:10,borderRadius:C.radiusControl}}><Text style={{color:preview.text}}>Product name</Text><Text style={{color:preview.muted}}>Stock available</Text><Text style={{color:preview.green,fontWeight:"800"}}>₱125.00</Text></View>
  <View style={{backgroundColor:preview.primaryButton,padding:10,borderRadius:C.radiusControl}}><Text style={{color:"#FFFFFF",textAlign:"center"}}>Checkout</Text></View></View>
- {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
- <View style={{flexDirection:"row",gap:8}}><View style={{flex:1}}><Button label="Cancel" secondary disabled={busy} onPress={close}/></View><View style={{flex:1}}><Button label={busy?"Saving…":"Save appearance"} disabled={busy} onPress={()=>void save()}/></View></View>
+ {error?<InlineNotice tone="error" message={error}/>:null}
+ <View style={{flexDirection:"row",gap:8}}><View style={{flex:1}}><Button label="Cancel" secondary disabled={busy} onPress={close}/></View><View style={{flex:1}}><Button label={busy?"Saving…":"Save appearance"} busy={busy} disabled={busy} onPress={()=>void save()}/></View></View>
  </ScrollView></View></Modal>;
 }

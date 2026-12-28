@@ -13,7 +13,7 @@ import type {HistoryRepository} from "../db/history-repository";
 import type {HistorySummary,HistoryPage,ActivityRow,HistoryFilter} from "../db/history-query";
 import React,{useEffect,useState,useRef} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
-import {Button,Input,TablePanel,FilterDropdown,ActionMenu} from "../components/ui";
+import {Button,Input,TablePanel,FilterDropdown,ActionMenu,InlineNotice} from "../components/ui";
 import {DataTable} from "../components/data-table";
 import {useTheme} from "../context/theme";
 import type {ReportSale,ReportLine} from "../db/canonical-reports";
@@ -73,18 +73,18 @@ export function CanonicalReportsScreen({session,activity=false,header,catalogCou
  ...(session.refundSummary&&valid?[{label:"Refund history",onPress:()=>setRefundReport(true)}]:[]),
  {label:"Sales overview",onPress:()=>setOverview(true)},
  ...(onViewActivity?[{label:"Activity history",onPress:onViewActivity}]:[])
- ]}/>:null}<Button compact secondary label={exporting?"Exporting…":"Export CSV"} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/></View>}>
+ ]}/>:null}<Button compact secondary label={exporting?"Exporting…":"Export CSV"} busy={exporting} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/></View>}>
  <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Action" value={kind} options={["All",...kinds.map(k=>k.kind)].map(v=>({label:v.replace(/_/g," "),value:v}))} onSelect={setKind}/>:null}</View>
- {refundNotice?text(refundNotice,C.success):null}{!valid?text("Enter valid dates in chronological order.",C.red):null}{error?text(error,C.red):null}{kindError?text(kindError,C.red):null}
- {loading?text("Preparing records…",C.muted):current?text(count.toLocaleString()+" records"+(activity?"":" · Gross sales "+money(current.totalCentavos)),C.muted):null}
+ {refundNotice?<InlineNotice tone="success" message={refundNotice}/>:null}{!valid?<InlineNotice tone="warning" message="Enter valid dates in chronological order."/>:null}{error?<InlineNotice tone="error" message={error}/>:null}{kindError?<InlineNotice tone="error" message={kindError}/>:null}
+ {loading?null:current?text(count.toLocaleString()+" records"+(activity?"":" · Gross sales "+money(current.totalCentavos)),C.muted):null}
  {failedKey===requestKey||kindError?<Button compact secondary label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}
- {activity?<DataTable fillHeight paginate={false} resetKey={resetKey} rows={movements} minWidth={760} keyExtractor={m=>m.key} columns={[
+ {activity?<DataTable fillHeight paginate={false} loading={loading} emptyTitle={!valid?"Invalid date range":failedKey===requestKey?"Records unavailable":"No matching records"} emptyDescription={!valid?"Correct the dates to continue.":failedKey===requestKey?"Use Retry to reload.":"Try changing the search or date range."} resetKey={resetKey} rows={movements} minWidth={760} keyExtractor={m=>m.key} columns={[
  {key:"time",label:"DATE / TIME (UTC)",width:180,render:m=>text(m.created_at,C.muted)},
  {key:"name",label:"PRODUCT",width:180,render:m=>text(m.name)},
  {key:"kind",label:"ACTIVITY",width:155,render:m=>text(m.kind.replace(/_/g," "))},
  {key:"delta",label:"CHANGE",width:140,render:m=>preview(m.change)},
  {key:"balance",label:"BALANCE / VALUE",width:160,render:m=>preview(m.balance)},
- {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:100,render:m=><Button compact secondary label="View" accessibilityLabel={"View activity for "+m.name} onPress={()=>setActivityDetail(m)}/>}]}/>:<DataTable fillHeight paginate={false} resetKey={resetKey} rows={sales} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
+ {key:"ref",label:"REFERENCE",width:160,render:m=>text(m.reference)},{key:"details",label:"DETAILS",width:100,render:m=><Button compact secondary label="View" accessibilityLabel={"View activity for "+m.name} onPress={()=>setActivityDetail(m)}/>}]}/>:<DataTable fillHeight paginate={false} loading={loading} emptyTitle={!valid?"Invalid date range":failedKey===requestKey?"Records unavailable":"No matching records"} emptyDescription={!valid?"Correct the dates to continue.":failedKey===requestKey?"Use Retry to reload.":"Try changing the search or date range."} resetKey={resetKey} rows={sales} minWidth={660} keyExtractor={s=>s.source+":"+s.id} columns={[
  {key:"invoice",label:"INVOICE",width:155,render:s=>text(s.invoice_no)},
  {key:"date",label:"DATE / TIME (UTC)",width:180,render:s=>text(s.created_at,C.muted)},
  {key:"items",label:"ITEMS",width:220,render:s=>text(s.items_summary??"")},

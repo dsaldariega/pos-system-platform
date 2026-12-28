@@ -13,7 +13,7 @@ export function CatalogQuickAccess({items,quick,disabled=false}:{items:readonly 
  const visible=items.filter(p=>(p.name+" "+p.sku+" "+p.category).toLowerCase().includes(search.trim().toLowerCase()));
  function close(){if(!quick.busy)quick.setManageOpen(false);}
  return <>
- <FilterDropdown label="Show" value={quick.mode} options={choices} onSelect={v=>{
+ <FilterDropdown label="Show" disabled={disabled||quick.busy} value={quick.mode} options={choices} onSelect={v=>{
   if(disabled)return;
   if(v==="manage"){setSearch("");quick.setManageOpen(true);}
   else if(v==="all"||v==="recent"||v==="favorites")quick.setMode(v);
