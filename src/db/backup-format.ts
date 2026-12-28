@@ -121,7 +121,7 @@ export function validateBackup(value:unknown):Backup{
  if((b.schemaVersion!==28&&(b.schemaVersion!==30&&b.schemaVersion!==32&&b.schemaVersion!==34))&&(b.settlements!==undefined||b.warrantyClaims!==undefined))throw Error("Checkout settlements require backup schema 28.");
  if(b.schemaVersion===32||b.schemaVersion===34&&b.purchasing!==undefined){if(b.operationalEngine!=="universal"||!b.universal)throw Error("Purchasing requires universal backup data.");validatePurchasingTables(b.purchasing,id,b.universal.stock_movements);}
  else if(b.purchasing!==undefined)throw Error("Purchasing records require backup schema 32.");
- if(b.schemaVersion===34){if(b.operationalEngine!=="universal"||!b.universal)throw Error("Profit records require universal backup data.");validateProfitTables(b.profit,id,b.universal.universal_sale_items,b.universal.stock_movements);}
+ if(b.schemaVersion===34){if(b.operationalEngine!=="universal"||!b.universal)throw Error("Profit records require universal backup data.");validateProfitTables(b.profit,id,b.universal.universal_sale_items,b.universal.stock_movements,b.refunds?.lines??[],b.preparation?.production??[],b.purchasing?.receipts??[]);}
  else if(b.profit!==undefined)throw Error("Profit records require backup schema 34.");
  return b;
 }

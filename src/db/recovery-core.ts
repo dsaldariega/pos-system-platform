@@ -74,7 +74,7 @@ export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=
  const purchasing=await readPurchasingTables(db,profiles[0].id),hasPurchasing=!!(purchasing.suppliers.length||purchasing.receipts.length);
  if(hasPurchasing){if(engine!=="universal")throw Error("Unexpected legacy purchasing records.");validatePurchasingTables(purchasing,profiles[0].id,universal.stock_movements);}
  const profit=await readProfitTables(db,profiles[0].id),hasProfit=!!(profit.saleCosts.length||profit.costAdditions.length||profit.expenses.length);
- if(hasProfit){if(engine!=="universal")throw Error("Unexpected legacy profit records.");validateProfitTables(profit,profiles[0].id,universal.universal_sale_items,universal.stock_movements);}
+ if(hasProfit){if(engine!=="universal")throw Error("Unexpected legacy profit records.");validateProfitTables(profit,profiles[0].id,universal.universal_sale_items,universal.stock_movements,refunds.lines,preparation.production,purchasing.receipts);}
  const hasMeasured=universal.universal_products.some(p=>p.stock_unit==="millimeter"||p.stock_unit==="milliliter");
  const hasCanonical=universalNames.some(t=>universal[t].length);
  const {images,omitted}=await collectBackupImages({...tables,products:[...tables.products,...universal.universal_products]},readImage);
@@ -155,7 +155,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
  await integrity(db);
  const restoredProfit=await readProfitTables(db,target);
- validateProfitTables(restoredProfit,target,b.universal?.universal_sale_items??[],b.universal?.stock_movements??[]);
+ validateProfitTables(restoredProfit,target,b.universal?.universal_sale_items??[],b.universal?.stock_movements??[],b.refunds?.lines??[],b.preparation?.production??[],b.purchasing?.receipts??[]);
  if(restoredProfit.saleCosts.length!==(b.profit?.saleCosts.length??0)||restoredProfit.costAdditions.length!==(b.profit?.costAdditions.length??0)||restoredProfit.expenses.length!==(b.profit?.expenses.length??0))throw Error("Profit recovery mismatch.");
  const restoredPurchasing=await readPurchasingTables(db,target);
  validatePurchasingTables(restoredPurchasing,target,b.universal?.stock_movements??[]);

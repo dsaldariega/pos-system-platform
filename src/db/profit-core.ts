@@ -62,6 +62,7 @@ const SC=["business_id","sale_id","line_no","cost_centavos"] as const;
 const AC=["business_id","movement_id","cost_centavos"] as const;
 export async function addExpense(db:CheckoutDatabase,b:string,d:ExpenseDraft){
  if(await readEngine(db,b)!=="universal")throw Error("Universal POS required.");
+ if(await db.getFirstAsync("SELECT business_id FROM pending_checkouts WHERE business_id=?",[b]))throw Error("Resolve the pending checkout before recording expenses.");
  if(!validDateKey(d.day)||d.day>localDateKey(new Date())||!d.category.trim()||d.category.trim().length>100||d.description.trim().length>500||!positive(d.amountCentavos))throw Error("Enter a valid expense date, category and positive amount.");
  const id=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0)+1 id FROM operating_expenses WHERE business_id=?",[b]))?.id;
  if(!positive(id))throw Error("Expense sequence exhausted.");
@@ -69,6 +70,7 @@ export async function addExpense(db:CheckoutDatabase,b:string,d:ExpenseDraft){
 }
 export async function voidExpense(db:CheckoutDatabase,b:string,id:number,reason:string){
  if(await readEngine(db,b)!=="universal"||!positive(id)||!reason.trim()||reason.trim().length>500)throw Error("Enter a reason to void the expense.");
+ if(await db.getFirstAsync("SELECT business_id FROM pending_checkouts WHERE business_id=?",[b]))throw Error("Resolve the pending checkout before voiding expenses.");
  if(!await db.getFirstAsync("SELECT id FROM operating_expenses WHERE business_id=? AND id=? AND voided_at IS NULL",[b,id]))throw Error("Active expense unavailable.");
  await db.runAsync("UPDATE operating_expenses SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE business_id=? AND id=? AND voided_at IS NULL",[reason.trim(),b,id]);
 }
@@ -99,7 +101,7 @@ export type ProfitTables={saleCosts:Row[];costAdditions:Row[];expenses:Row[]};
 export async function readProfitTables(db:CheckoutDatabase,b:string):Promise<ProfitTables>{
  return {saleCosts:await db.getAllAsync<Row>("SELECT "+SC.join(",")+" FROM sale_costs WHERE business_id=? ORDER BY sale_id,line_no",[b]),costAdditions:await db.getAllAsync<Row>("SELECT "+AC.join(",")+" FROM cost_additions WHERE business_id=? ORDER BY movement_id",[b]),expenses:await db.getAllAsync<Row>("SELECT "+EC.join(",")+" FROM operating_expenses WHERE business_id=? ORDER BY id",[b])};
 }
-export function validateProfitTables(input:unknown,b:string,lines:readonly Row[],movements:readonly Row[]):ProfitTables{
+export function validateProfitTables(input:unknown,b:string,lines:readonly Row[],movements:readonly Row[],refundLines:readonly Row[]=[],production:readonly Row[]=[],purchases:readonly {movement_id:number}[]=[]):ProfitTables{
  if(!input||typeof input!=="object")throw Error("Invalid profit backup.");
  const t=input as ProfitTables;if(Object.keys(t).length!==3||!Array.isArray(t.saleCosts)||!Array.isArray(t.costAdditions)||!Array.isArray(t.expenses))throw Error("Invalid profit tables.");
  const key=(a:unknown,z:unknown)=>a+":"+z,sold=new Set(lines.map(l=>key(l.sale_id,l.line_no))),moves=new Map(movements.map(m=>[m.id,m])),seen=new Set<string>();
@@ -107,6 +109,24 @@ export function validateProfitTables(input:unknown,b:string,lines:readonly Row[]
  for(const r of t.saleCosts){const k=key(r?.sale_id,r?.line_no);if(!exact(r,SC)||!positive(r.sale_id)||!positive(r.line_no)||!sold.has(k)||seen.has(k)||!natural(r.cost_centavos))throw Error("Invalid sale cost backup.");seen.add(k);}
  seen.clear();
  for(const r of t.costAdditions){const m=moves.get(r?.movement_id),k=String(r?.movement_id);if(!exact(r,AC)||!positive(r.movement_id)||seen.has(k)||!natural(r.cost_centavos)||!m||m.business_id!==b||!positive(m.delta)||!(m.kind==="return"&&String(m.reference).startsWith("REFUND-")||m.kind==="restock"&&String(m.reference).startsWith("PROD-")))throw Error("Invalid cost transfer backup.");seen.add(k);}
+ // A transfer must be tied to a real production or refund record; no movement may have two cost sources.
+ const purchaseIds=new Set(purchases.map(p=>p.movement_id)),additions=new Map(t.costAdditions.map(a=>[a.movement_id,a.cost_centavos])),costs=new Map(t.saleCosts.map(a=>[key(a.sale_id,a.line_no),a.cost_centavos])),soldRows=new Map(lines.map(l=>[key(l.sale_id,l.line_no),l]));
+ const returns=new Map(refundLines.map(l=>["REFUND-"+l.refund_id+"-"+l.line_no,l])),runs=new Map(production.map(p=>[p.reference,p]));
+ const refs=new Map(movements.map(m=>[m.reference+":"+m.product_id,m]));
+ for(const a of t.costAdditions){
+  const m=moves.get(a.movement_id)!;
+  if(purchaseIds.has(Number(a.movement_id)))throw Error("Duplicate cost source.");
+  if(m.kind==="restock"){const run=runs.get(m.reference);if(!run||run.product_id!==m.product_id||run.quantity!==m.delta)throw Error("Production cost transfer mismatch.");}
+  else{const l=returns.get(String(m.reference)),soldLine=l?soldRows.get(key(l.sale_id,l.line_no)):undefined;if(!l||!soldLine||l.restock_units!==m.delta||soldLine.product_id!==m.product_id||!costs.has(key(l.sale_id,l.line_no)))throw Error("Refund cost transfer mismatch.");}
+ }
+ const prior=new Map<string,number>();
+ for(const l of [...refundLines].sort((a,z)=>Number(a.refund_id)-Number(z.refund_id))){
+  if(!positive(l.restock_units))continue;
+  const k=key(l.sale_id,l.line_no),soldLine=soldRows.get(k),cost=costs.get(k),previous=prior.get(k)??0,next=previous+l.restock_units;
+  prior.set(k,next);
+  const m=refs.get("REFUND-"+l.refund_id+"-"+l.line_no+":"+soldLine?.product_id),saved=m?additions.get(m.id):undefined;
+  if(saved!==undefined){const a=allocateCost(Number(cost),Number(soldLine?.stock_units),previous),z=allocateCost(Number(cost),Number(soldLine?.stock_units),next);if(cost===undefined||a===null||z===null||saved!==z-a)throw Error("Refund cost allocation mismatch.");}
+ }
  seen.clear();
  const date=(v:unknown)=>typeof v==="string"&&Number.isFinite(Date.parse(v.includes("T")?v:v.replace(" ","T")+"Z"));
  for(const r of t.expenses){const k=String(r?.id);if(!exact(r,EC)||!positive(r.id)||seen.has(k)||typeof r.expense_day!=="string"||!validDateKey(r.expense_day)||typeof r.category!=="string"||!r.category.trim()||r.category.length>100||typeof r.description!=="string"||r.description.length>500||!positive(r.amount_centavos)||!date(r.created_at)||!(r.voided_at===null&&r.void_reason===null||date(r.voided_at)&&typeof r.void_reason==="string"&&!!r.void_reason.trim()&&r.void_reason.length<=500))throw Error("Invalid expense backup.");seen.add(k);}

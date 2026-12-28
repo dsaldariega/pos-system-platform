@@ -1,3 +1,5 @@
+import {replayCostPool,allocateCost} from "./profit-core";
+import {localDateKey as profitTestDay} from "../features/pos/report-period";
 import {readReceiptAutoSave,writeReceiptAutoSave,readReceiptDocument,receiptCashTotals} from "./receipt-core";
 import {receiptHtml,receiptLogoData} from "../features/receipts/receipt-html";
 import {demoSpecializedCatalog,SPECIALIZED_TEMPLATE_IDS} from "../templates/demo-specialized";
@@ -687,8 +689,42 @@ test("schema 32 database upgrades add purchasing without changing existing recor
  const {sqlite,db}=await fixture();try{
  sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); DROP TABLE purchase_receipts; DROP TABLE suppliers; PRAGMA user_version=32");
  let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
- assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,33);
+ assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,34);
  assert.equal(sqlite.prepare("SELECT name FROM business_profiles WHERE id='b'").get()?.name,"Store");
  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM suppliers").get()?.n,0);
  }finally{sqlite.close();}
+});
+
+test("weighted-average pools conserve centavos and unknown stock is never zero-valued",()=>{
+ assert.equal(replayCostPool([{delta:10,balance_after:10,incoming:1000},{delta:5,balance_after:15,incoming:1000}],15),2000);
+ assert.equal(allocateCost(2000,15,3),400);
+ assert.equal(replayCostPool([{delta:3,balance_after:3,incoming:null},{delta:5,balance_after:8,incoming:1000}],8),null);
+ assert.equal(replayCostPool([{delta:3,balance_after:3,incoming:null},{delta:-3,balance_after:0,incoming:null},{delta:5,balance_after:5,incoming:1000}],5),1000);
+ assert.equal(replayCostPool([{delta:3,balance_after:3,incoming:100},{delta:-1,balance_after:2,incoming:null},{delta:-1,balance_after:1,incoming:null}],1),34);
+});
+test("profit snapshots remain stable after restock, partial return and backup; unknown costs stay incomplete",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const session=createCanonicalSession(a.db,"b"),day=profitTestDay(new Date());
+ const product=await session.inventory.create("b",{sku:"KNOWN",name:"Known stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:0,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ await session.inventory.adjust("b",product,"restock",10,"Delivery 1",{supplierId:null,totalCentavos:1000});
+ await session.inventory.adjust("b",product,"restock",5,"Delivery 2",{supplierId:null,totalCentavos:1000});
+ const request={requestId:"known-sale",tenderCentavos:5000,lines:[{productId:product,optionId:"piece",inputUnits:3,expectedPriceCentavos:1500,mode:"quantity" as const}]};
+ const sale=await session.checkout(request);assert.equal((await session.checkout(request)).replayed,true);
+ const expense=await session.addExpense({day,category:"Rent",description:"Test",amountCentavos:500});
+ let report=await session.profit(day,day);assert.equal(report.cogs,400);assert.equal(report.netEarnings,3600);
+ await session.inventory.adjust("b",product,"restock",5,"Higher cost delivery",{supplierId:null,totalCentavos:5000});
+ await session.refund({saleId:sale.id,requestId:"partial",reason:"Return",lines:[{lineNo:1,quantity:1,restock:true}]});
+ report=await session.profit(day,day);assert.equal(report.netSales,3000);assert.equal(report.cogs,267);assert.equal(report.netEarnings,2233);
+ await session.voidExpense(expense,"Incorrect entry");assert.equal((await session.profit(day,day)).expenses,0);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,34);assert.equal(backup.profit?.saleCosts.length,1);
+ const corrupt=JSON.parse(JSON.stringify(backup));corrupt.profit.costAdditions[0].cost_centavos=999;assert.throws(()=>validateBackup(corrupt),/Refund cost allocation mismatch/);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.profit(day,day)).cogs,267);assert.equal((await restored.expenses(day,day)).rows[0].void_reason,"Incorrect entry");
+ const unknown=await restored.inventory.create("b",{sku:"UNKNOWN",name:"Opening stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:2,lowStock:0,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ await restored.checkout({requestId:"unknown-sale",tenderCentavos:1500,lines:[{productId:unknown,optionId:"piece",inputUnits:1,expectedPriceCentavos:1500,mode:"quantity"}]});
+ const incomplete=await restored.profit(day,day);assert.equal(incomplete.unknownLines,1);assert.equal(incomplete.netEarnings,null);assert.equal(incomplete.netSales,4500);
+ await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
+ assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM operating_expenses").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
 });
