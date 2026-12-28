@@ -1,3 +1,4 @@
+import {PurchaseFields,emptyPurchaseFields,parsePurchaseFields} from "./purchase-fields";
 import React,{useEffect,useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
 import {Button,DialogBackdrop,Input} from "../../components/ui";
@@ -11,6 +12,7 @@ export function SerialManager({session,product,onClose,onSaved}:{session:Canonic
  const [records,setRecords]=useState<SerialTables|null>(null),[query,setQuery]=useState(""),[input,setInput]=useState(""),[days,setDays]=useState("365"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
  useEffect(()=>{let active=true;setRecords(null);setError("");session.serialRecords().then(v=>{if(active)setRecords(v);}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;};},[session,attempt]);
  const rows=records?.units.filter(u=>(!product||u.product_id===product.id)&&String(u.serial).includes(query.trim().toUpperCase()))??[];
+ const [purchase,setPurchase]=useState(emptyPurchaseFields);
  const today=localDateKey(new Date());
  const [claims,setClaims]=useState<Awaited<ReturnType<CanonicalSession["warrantyClaims"]>>>([]),[claim,setClaim]=useState<{productId:number;serial:string}|null>(null),[replacement,setReplacement]=useState(""),[reason,setReason]=useState("");
  const claimRequest=useRef<string|null>(null);
@@ -20,7 +22,7 @@ export function SerialManager({session,product,onClose,onSaved}:{session:Canonic
  function close(){if(!lock.current)onClose();}
  async function save(){if(!product||lock.current||!records)return;lock.current=true;setBusy(true);setError("");
   try{const values=input.split(/[,;\n]+/).map(v=>v.trim()).filter(Boolean);
-   if(product.serialTracking)await session.inventory.receiveSerials(session.businessId,product.id,values);
+   if(product.serialTracking)await session.inventory.receiveSerials(session.businessId,product.id,values,parsePurchaseFields(purchase));
    else{if(!/^\d+$/.test(days.trim()))throw Error("Enter whole warranty days.");await session.inventory.enrollSerials(session.businessId,product.id,values,Number(days));}
   }catch(e){setError(String(e));lock.current=false;setBusy(false);return;}
   try{await onSaved();}finally{lock.current=false;setBusy(false);onClose();}
@@ -29,7 +31,7 @@ export function SerialManager({session,product,onClose,onSaved}:{session:Canonic
  <Text style={{color:C.text,fontSize:20,fontWeight:"900"}}>{product?"Serial inventory · "+product.name:"Serial and warranty lookup"}</Text>
  <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:8}}>
  {!records?<Text style={{color:C.muted}}>{error?"Unable to load serial records.":"Loading serials…"}</Text>:<>
- {product?<><Text style={{color:C.muted}}>{product.serialTracking?"Receive new units by entering their serial numbers.":"Enroll exactly "+product.stockQuantity+" existing pieces. Tracking cannot currently be disabled."}</Text><Input value={input} placeholder="Serial numbers, separated by commas" onChangeText={v=>{if(!lock.current)setInput(v);}}/>{!product.serialTracking?<><Text style={{color:C.text}}>Warranty days (0 = none)</Text><Input value={days} keyboardType="number-pad" onChangeText={v=>{if(!lock.current)setDays(v);}}/></>:<Text style={{color:C.muted}}>Warranty: {product.serialTracking.warrantyDays} days</Text>}</>:null}
+ {product?<><Text style={{color:C.muted}}>{product.serialTracking?"Receive new units by entering their serial numbers.":"Enroll exactly "+product.stockQuantity+" existing pieces. Tracking cannot currently be disabled."}</Text><Input value={input} placeholder="Serial numbers, separated by commas" onChangeText={v=>{if(!lock.current)setInput(v);}}/>{!product.serialTracking?<><Text style={{color:C.text}}>Warranty days (0 = none)</Text><Input value={days} keyboardType="number-pad" onChangeText={v=>{if(!lock.current)setDays(v);}}/></>:<Text style={{color:C.muted}}>Warranty: {product.serialTracking.warrantyDays} days</Text>}{product.serialTracking?<PurchaseFields load={session.suppliers} value={purchase} onChange={setPurchase} disabled={busy}/>:null}</>:null}
  <Input value={query} onChangeText={setQuery} placeholder="Search serial number"/>
  <Text style={{color:C.muted}}>{rows.length} matching serials · showing up to 100</Text>
  {rows.slice(0,100).map(u=><View key={String(u.product_id)+":"+String(u.serial)} style={{borderBottomWidth:1,borderBottomColor:C.border,paddingVertical:6,gap:3}}><Text style={{color:C.text,fontWeight:"800"}}>{String(u.serial)}</Text><Text style={{color:C.muted}}>{u.sale_id===null?(replaced(u.product_id,u.serial)?"Warranty replacement issued":"Available"):"Sold · Sale #"+u.sale_id+" · Line "+u.line_no}{!product?" · Product #"+u.product_id:""}</Text>{u.sale_id!==null?<Text style={{color:typeof u.warranty_until==="string"&&u.warranty_until>=today?C.success:C.muted}}>{u.warranty_until?"Warranty through "+u.warranty_until+(String(u.warranty_until)<today?" · Expired":" · Active"):"No warranty"}</Text>:null}{!product&&u.sale_id!==null&&typeof u.warranty_until==="string"&&u.warranty_until>=today&&!claims.some(c=>c.product_id===u.product_id&&c.original_serial===u.serial)?<Button compact secondary label="Warranty replacement" disabled={busy||!!claim} onPress={()=>{setClaim({productId:Number(u.product_id),serial:String(u.serial)});setReplacement("");setReason("");claimRequest.current=null;}}/>:null}</View>)}

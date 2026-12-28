@@ -1,3 +1,4 @@
+import {createPurchasingSchema} from "./purchasing";
 import {createReceiptPreferenceSchema} from "./receipt-core";
 import {createBusinessFeatureSchema} from "./business-features";
 import {createWarrantySchema} from "./warranty-claims";
@@ -28,7 +29,7 @@ import { createDefaultBusinessConfiguration } from "../business/configuration";
 
 import { AGRIVET_TEMPLATE } from "../templates/registry";
 
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 33;
 export const LEGACY_BUSINESS_ID = "legacy-agrivet";
 const TABLES = ["products", "sales", "sale_items", "audit_logs"] as const;
 
@@ -73,14 +74,14 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
   const version = (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
   if (version > SCHEMA_VERSION || version < 0) throw new Error("Unsupported database schema version.");
   if (version === SCHEMA_VERSION) return;
-  if(version===31){
+  if(version===31||version===32){
     await assertIntegrity(db);await snapshot();await db.execAsync("BEGIN IMMEDIATE");
-    try{await createReceiptPreferenceSchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}catch(e){try{await db.execAsync("ROLLBACK");}catch{}throw e;}
+    try{await createReceiptPreferenceSchema(db);await createPurchasingSchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}catch(e){try{await db.execAsync("ROLLBACK");}catch{}throw e;}
     return;
   }
   if(version===9||version===10||version===11||version===12||version===13||version===14||version===15||version===16||version===17||version===18||version===19||version===20||version===21||version===22||version===23||version===24||version===25||version===26||version===27||version===28||version===29||version===30){
     await assertIntegrity(db);await snapshot();await db.execAsync("PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON;");await db.execAsync("BEGIN IMMEDIATE");
-    try{await widenTemplateConstraint(db);await widenMeasurementConstraints(db);await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await createBusinessFeatureSchema(db);await createReceiptPreferenceSchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}
+    try{await widenTemplateConstraint(db);await widenMeasurementConstraints(db);await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await createBusinessFeatureSchema(db);await createReceiptPreferenceSchema(db);await createPurchasingSchema(db);await assertIntegrity(db);await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);await db.execAsync("COMMIT");}
     catch(error){try{await db.execAsync("ROLLBACK");}catch{}throw error;}
     finally{await db.execAsync("PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON;");}
     return;
@@ -98,7 +99,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
       await addEngineSelection(db);
     await createPendingCheckoutSchema(db);
       await widenTemplateConstraint(db);
-      await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await createBusinessFeatureSchema(db);await createReceiptPreferenceSchema(db);
+      await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await createBusinessFeatureSchema(db);await createReceiptPreferenceSchema(db);await createPurchasingSchema(db);
       await assertIntegrity(db);
       await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
       await db.execAsync("COMMIT");
@@ -198,7 +199,7 @@ export async function migrateDatabase(db: MigrationDatabase, snapshot: RecoveryS
     await addCutoverMetadata(db);
     await addEngineSelection(db);
     await createPendingCheckoutSchema(db);
-    await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await createBusinessFeatureSchema(db);await createReceiptPreferenceSchema(db);
+    await createQuickAccessSchema(db);await createCheckoutFeedbackSchema(db);await createHistoryIndexes(db);await createCatalogActivitySchema(db);await createLegacyReceiptSchema(db);await createVariantSchema(db);await createBatchSchema(db);await createPreparationSchema(db);await createIngredientSchema(db);await createModifierConsumptionSchema(db);await createMadeToOrderSchema(db);await createServiceSchema(db);await createRefundSchema(db);await createSerialSchema(db);await createDepositSchema(db);await createBarcodeSchema(db);await createKitchenSchema(db);await createSettlementSchema(db);await createWarrantySchema(db);await createBusinessFeatureSchema(db);await createReceiptPreferenceSchema(db);await createPurchasingSchema(db);
     await assertIntegrity(db);
     await db.execAsync(`PRAGMA user_version=${SCHEMA_VERSION}`);
     await db.execAsync("COMMIT");

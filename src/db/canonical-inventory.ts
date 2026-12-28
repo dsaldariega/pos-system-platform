@@ -1,3 +1,4 @@
+import {saveSupplier,archiveSupplier,recordPurchase,type SupplierDraft,type PurchaseInput} from "./purchasing";
 import {normalizeBarcodes,replaceProductBarcodes} from "./product-barcodes";
 import {serialConfig,normalizeSerial} from "./serial-inventory";
 import {isService} from "./service-products";
@@ -79,6 +80,8 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     return id;
  }
  return {
+  saveSupplier(businessId:string,id:number|null,draft:SupplierDraft){const copy={...draft};return transaction(businessId,()=>saveSupplier(db,businessId,id,copy));},
+  archiveSupplier(businessId:string,id:number,archived:boolean){return transaction(businessId,()=>archiveSupplier(db,businessId,id,archived));},
   importAgriVet(businessId:string,input:readonly CatalogDraft[],mode:"add"|"update"){
    if(mode!=="add"&&mode!=="update")throw Error("Invalid CSV import mode.");
    const rows=input.map(p=>({...p,options:p.options.map(o=>({...o}))}));
@@ -197,7 +200,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     if(p.stock_unit!=="piece"||p.batch_number||p.expiry_date||serials.length!==p.stock_units||await serialConfig(db,businessId,id)||await isService(db,businessId,id)||await isIngredientOnly(db,businessId,id)||await isMadeToOrder(db,businessId,id)||await isBatchTracked(db,businessId,id)||await db.getFirstAsync("SELECT product_id FROM product_preparation WHERE business_id=? AND product_id=?",[businessId,id])||opts.length!==1||opts[0].id!=="piece"||opts[0].stock_per_option!==1||opts[0].quantity_scale!==1)throw Error("Serial tracking requires individual ordinary pieces and exactly one serial per existing unit.");
     await db.runAsync("INSERT INTO serial_configs(business_id,product_id,warranty_days) VALUES(?,?,?)",[businessId,id,days]);for(const serial of serials)await db.runAsync("INSERT INTO serial_units(business_id,product_id,serial) VALUES(?,?,?)",[businessId,id,serial]);});
   },
-  receiveSerials(businessId:string,id:number,values:readonly string[]){const serials=values.map(normalizeSerial);if(!serials.length||serials.length>5000||new Set(serials).size!==serials.length)throw Error("Enter distinct serial numbers.");return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(!await serialConfig(db,businessId,id))throw Error("Enable serial tracking first.");for(const serial of serials)await db.runAsync("INSERT INTO serial_units(business_id,product_id,serial) VALUES(?,?,?)",[businessId,id,serial]);return movement(businessId,p,"restock",serials.length,"Serial receipt",false,true);});},
+  receiveSerials(businessId:string,id:number,values:readonly string[],purchase?:PurchaseInput){const details=purchase?{...purchase}:undefined;const serials=values.map(normalizeSerial);if(!serials.length||serials.length>5000||new Set(serials).size!==serials.length)throw Error("Enter distinct serial numbers.");return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(!await serialConfig(db,businessId,id))throw Error("Enable serial tracking first.");for(const serial of serials)await db.runAsync("INSERT INTO serial_units(business_id,product_id,serial) VALUES(?,?,?)",[businessId,id,serial]);const next=await movement(businessId,p,"restock",serials.length,"Serial receipt",false,true);await recordPurchase(db,businessId,id,details);return next;});},
   saveRecipe(businessId:string,id:number,recipe:Recipe|null,madeToOrder?:boolean){
    const input=recipe?JSON.parse(JSON.stringify(recipe)) as Recipe:null;
    return transaction(businessId,async()=>{
@@ -261,13 +264,15 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await enableBatchTracking(db,businessId,id,p.stock_units);
    });
   },
-  receiveBatch(businessId:string,id:number,quantity:number,batchNumber:string,expiryDate:string|null,reference:string){
+  receiveBatch(businessId:string,id:number,quantity:number,batchNumber:string,expiryDate:string|null,reference:string,purchase?:PurchaseInput){
+   const details=purchase?{...purchase}:undefined;
    if((reference.trim().startsWith("PROD-")||reference.trim().startsWith("ADDON-")||reference.trim().startsWith("PREP-")||reference.trim().startsWith("REFUND-")||reference.trim().startsWith("WARRANTY-")))throw Error("Production and add-on references are reserved.");
    return transaction(businessId,async()=>{
     const p=await getProduct(businessId,id);if(!await isBatchTracked(db,businessId,id))throw Error("Enable batch tracking first.");
     await assertLotBalance(db,businessId,id,p.stock_units);
     await addLot(db,businessId,id,quantity,batchNumber,expiryDate,"restock",reference);
     const next=await movement(businessId,p,"restock",quantity,reference,true);
+    await recordPurchase(db,businessId,id,details);
     await assertLotBalance(db,businessId,id,next);return next;
    });
   },
@@ -281,8 +286,9 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await assertLotBalance(db,businessId,id,next);return next;
    });
   },
-  adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string){
-   return transaction(businessId,async()=>{if(!["restock","adjustment","damage"].includes(kind))throw Error("Invalid adjustment type.");return movement(businessId,await getProduct(businessId,id),kind,delta,reference);});
+  adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string,purchase?:PurchaseInput){
+   const details=purchase?{...purchase}:undefined;
+   return transaction(businessId,async()=>{if(!["restock","adjustment","damage"].includes(kind))throw Error("Invalid adjustment type.");if(details&&kind!=="restock")throw Error("Purchase details require a restock.");const next=await movement(businessId,await getProduct(businessId,id),kind,delta,reference);await recordPurchase(db,businessId,id,details);return next;});
   },
   archive(businessId:string,id:number){
    return transaction(businessId,async()=>{const p=await getProduct(businessId,id);if(p.stock_units!==0)throw Error("Reconcile remaining stock before archiving.");const before=await catalogSnapshot(db,businessId,id);await db.runAsync("UPDATE universal_products SET archived=1 WHERE business_id=? AND id=?",[businessId,id]);await recordCatalogChange(db,businessId,id,before,"Manual archive");});

@@ -1,3 +1,5 @@
+import {PurchaseFields,emptyPurchaseFields,parsePurchaseFields} from "./purchase-fields";
+import type {PurchaseInput,Supplier} from "../../db/purchasing";
 import {stockScale,stockLabel} from "../../domain/selling";
 import React,{useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
@@ -7,10 +9,11 @@ import {sellableStock,type OperationalProduct} from "../../db/operational-catalo
 import {expiryAlertLabel} from "./expiry-status";
 import {parseScaledInput} from "../pos/quantity-input";
 import {validDateKey} from "../pos/report-period";
-export type BatchAction={kind:"enable"}|{kind:"receive";quantity:number;batchNumber:string;expiryDate:string|null;reference:string}|{kind:"deduct"|"damage";lotId:number;quantity:number;reference:string};
-export function BatchStockDialog({product,onSave,onClose}:{product:OperationalProduct;onSave:(a:BatchAction)=>Promise<void>;onClose:()=>void}){
+export type BatchAction={kind:"enable"}|{kind:"receive";quantity:number;batchNumber:string;expiryDate:string|null;reference:string;purchase?:PurchaseInput}|{kind:"deduct"|"damage";lotId:number;quantity:number;reference:string};
+export function BatchStockDialog({product,onSave,onClose,loadSuppliers}:{product:OperationalProduct;onSave:(a:BatchAction)=>Promise<void>;onClose:()=>void;loadSuppliers?:()=>Promise<Supplier[]>}){
  const {colors:C}=useTheme(),lock=useRef(false);
  const [mode,setMode]=useState<"receive"|"deduct"|"damage">("receive"),[lotId,setLotId]=useState<number|null>(null),[batch,setBatch]=useState(""),[expiry,setExpiry]=useState(""),[qty,setQty]=useState(""),[reference,setReference]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [purchase,setPurchase]=useState(emptyPurchaseFields);
  const scale=stockScale(product.stockUnit),unit=stockLabel(product.stockUnit),format=(q:number)=>q/scale+" "+unit,tracked=product.lots!==undefined;
  function close(){if(!lock.current)onClose();}
  async function save(){
@@ -21,7 +24,7 @@ export function BatchStockDialog({product,onSave,onClose}:{product:OperationalPr
    else{
     const quantity=parseScaledInput(qty,scale);
     if(!reference.trim())throw Error("Enter a reason or delivery reference.");
-    if(mode==="receive"){if(!batch.trim())throw Error("Enter a batch number.");if(expiry.trim()&&!validDateKey(expiry.trim()))throw Error("Expiry must be a valid YYYY-MM-DD date.");action={kind:"receive",quantity,batchNumber:batch.trim(),expiryDate:expiry.trim()||null,reference:reference.trim()};}
+    if(mode==="receive"){if(!batch.trim())throw Error("Enter a batch number.");if(expiry.trim()&&!validDateKey(expiry.trim()))throw Error("Expiry must be a valid YYYY-MM-DD date.");action={kind:"receive",quantity,batchNumber:batch.trim(),expiryDate:expiry.trim()||null,reference:reference.trim(),purchase:loadSuppliers?parsePurchaseFields(purchase):undefined};}
     else{const lot=product.lots?.find(l=>l.id===lotId);if(!lot||quantity>lot.quantity)throw Error("Choose a batch with enough stock.");action={kind:mode,lotId:lot.id,quantity,reference:reference.trim()};}
    }
    await onSave(action);onClose();
@@ -37,7 +40,7 @@ export function BatchStockDialog({product,onSave,onClose}:{product:OperationalPr
  <Text style={{color:C.text,fontWeight:"800"}}>Current batches</Text>
  {product.lots?.length?product.lots.map(l=><View key={l.id} style={{padding:8,gap:4,borderWidth:1,borderColor:lotId===l.id?C.greenMid:C.border,borderRadius:C.radiusControl}}><Text style={{color:C.text,fontWeight:"800"}}>{l.batch_number??"Unassigned existing stock"} · {format(l.quantity)}</Text><Text style={{color:expiryAlertLabel(l.expiry_date)==="Expired"?C.red:C.muted}}>{l.expiry_date??"Unknown expiry"}{expiryAlertLabel(l.expiry_date)?" · "+expiryAlertLabel(l.expiry_date):""}</Text>{mode!=="receive"&&l.quantity>0?<Button compact secondary={lotId!==l.id} label={lotId===l.id?"Selected":"Select batch"} disabled={busy} onPress={()=>setLotId(l.id)}/>:null}</View>):<Text style={{color:C.muted}}>No batches received yet.</Text>}
  {mode==="receive"?<>{field("Batch number",batch,setBatch)}{field("Expiry YYYY-MM-DD (optional)",expiry,setExpiry)}</>:null}
- {field("Quantity ("+unit+")",qty,setQty,scale===1?"number-pad":"decimal-pad")}{field("Reason / reference",reference,setReference)}
+ {field("Quantity ("+unit+")",qty,setQty,scale===1?"number-pad":"decimal-pad")}{field("Reason / reference",reference,setReference)}{mode==="receive"&&loadSuppliers?<PurchaseFields load={loadSuppliers} value={purchase} onChange={setPurchase} disabled={busy}/>:null}
  </>}
  {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}</ScrollView>
  <View style={{flexDirection:"row",justifyContent:"flex-end",gap:8}}><Button compact secondary label="Close" disabled={busy} onPress={close}/><Button compact label={busy?"Saving...":tracked?"Record batch movement":"Enable batch tracking"} disabled={busy||tracked&&mode!=="receive"&&lotId===null} onPress={()=>void save()}/></View>
