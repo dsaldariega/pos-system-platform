@@ -1,3 +1,4 @@
+import {Platform} from "react-native";
 import * as FS from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -49,4 +50,29 @@ export async function shareReceiptPdf(businessId:string,identity:ReceiptIdentity
  assertReceiptEpoch(expected);
  if(!uri)throw Error("Receipt unavailable.");
  await Sharing.shareAsync(uri,{mimeType:"application/pdf",UTI:"com.adobe.pdf"});
+}
+
+/** User-initiated Android export; automatic checkout never opens a directory picker. */
+export async function exportReceiptToFolder(businessId:string,identity:ReceiptIdentity):Promise<boolean>{
+ if(Platform.OS!=="android")throw Error("Folder export is available on Android. Use Share PDF on other devices.");
+ const expected=receiptEpoch(),key={...identity};
+ const SAF=FS.StorageAccessFramework;
+ const permission=await SAF.requestDirectoryPermissionsAsync();
+ if(!permission.granted)return false;
+ assertReceiptEpoch(expected);
+ const uri=await saveReceiptPdf(businessId,key);
+ if(!uri)throw Error("Receipt unavailable.");
+ return serializeWrite(async()=>{
+  assertReceiptEpoch(expected);
+  const data=await FS.readAsStringAsync(uri,{encoding:FS.EncodingType.Base64});
+  if(!data.startsWith("JVBERi0"))throw Error("Receipt PDF is incomplete.");
+  const target=await SAF.createFileAsync(permission.directoryUri,"UniPOS-"+key.source+"-"+key.id,"application/pdf");
+  try{
+   await SAF.writeAsStringAsync(target,data,{encoding:FS.EncodingType.Base64});
+  }catch(e){
+   await SAF.deleteAsync(target,{idempotent:true}).catch(()=>{});
+   throw e;
+  }
+  return true;
+ });
 }
