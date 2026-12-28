@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import React,{useEffect,useRef,useState} from "react";
 import {Switch,Text,View} from "react-native";
 import {Button} from "../../components/ui";
@@ -26,11 +27,11 @@ export function CheckoutFeedbackSettings({businessId,disabled=false}:{businessId
  }
  return <View style={{gap:10}}>
   <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Checkout feedback</Text>
-  <Text style={{fontSize:14,color:C.muted}}>Optional confirmation after a sale is saved. These preferences are local to this business on this device.</Text>
-  {(["sound","vibration"] as const).map(key=><View key={key} style={{flexDirection:"row",alignItems:"center",minHeight:54,gap:12,padding:10,borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}><View style={{flex:1,gap:3}}><Text style={{fontSize:15,fontWeight:"800",color:C.text}}>{key==="sound"?"Success sound":"Vibration"}</Text><Text style={{fontSize:13,color:C.muted}}>{key==="sound"?"Short confirmation chime":"Brief device vibration"}</Text></View><Switch accessibilityLabel={key==="sound"?"Success sound":"Checkout vibration"} value={value[key]} disabled={disabled||loading||busy||failed} onValueChange={v=>void change(key,v)} trackColor={{false:C.border,true:C.greenMid}}/></View>)}
+  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Optional confirmation after a sale is saved. These preferences are local to this business on this device.</Text>
+  {(["sound","vibration"] as const).map(key=><View key={key} style={{flexDirection:"row",alignItems:"center",minHeight:54,gap:12,padding:10,borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}><View style={{flex:1,gap:3}}><Text style={{fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{key==="sound"?"Success sound":"Vibration"}</Text><Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{key==="sound"?"Short confirmation chime":"Brief device vibration"}</Text></View><Switch accessibilityLabel={key==="sound"?"Success sound":"Checkout vibration"} value={value[key]} disabled={disabled||loading||busy||failed} onValueChange={v=>void change(key,v)} trackColor={{false:C.border,true:C.greenMid}}/></View>)}
   <Button secondary label="Test enabled feedback" disabled={disabled||loading||busy||failed||(!value.sound&&!value.vibration)} onPress={()=>void test()}/>
-  {loading?<Text style={{color:C.muted}}>Loading preferences…</Text>:null}
-  {message?<Text accessibilityLiveRegion="polite" style={{color:C.text,fontSize:13}}>{message}</Text>:null}
+  {loading?<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Loading preferences…</Text>:null}
+  {message?<Text accessibilityLiveRegion="polite" style={{color:C.text,fontSize:UI_TYPE.caption}}>{message}</Text>:null}
   {failed?<Button compact secondary label="Retry loading preferences" disabled={disabled||busy} onPress={()=>setAttempt(n=>n+1)}/>:null}
  </View>;
 }

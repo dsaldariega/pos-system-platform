@@ -1,3 +1,8 @@
+import {summarizeRegisters} from "./register-core";
+import {replayCostPool,allocateCost} from "./profit-core";
+import {localDateKey as profitTestDay} from "../features/pos/report-period";
+import {readReceiptAutoSave,writeReceiptAutoSave,readReceiptDocument,receiptCashTotals} from "./receipt-core";
+import {receiptHtml,receiptLogoData} from "../features/receipts/receipt-html";
 import {demoSpecializedCatalog,SPECIALIZED_TEMPLATE_IDS} from "../templates/demo-specialized";
 import {resolveBusinessCapabilities} from "../templates/business-features";
 import {demoSpecialtyRetail} from "../templates/demo-specialty-retail";
@@ -24,7 +29,7 @@ import {validateBackup} from "./backup-format";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {migrateDatabase} from "./migrations";
+import {migrateDatabase,SCHEMA_VERSION} from "./migrations";
 import type {CheckoutDatabase} from "./universal-checkout";
 import {createCanonicalSession} from "./canonical-session";
 import {snapshotBackup,replaceBusinessRecords,deleteBusinessRecords} from "./recovery-core";
@@ -140,9 +145,10 @@ test("AgriVet sample history is canonical and reconciles without legacy writes",
   await createUniversalBusinessRecords(a.db,{profile:{id,name:"DEMO AgriVet",templateId:"agrivet",currency:"PHP",logoUri:null,address:null,contact:null},configuration:{templateVersion:1,layoutId:"product-grid",appearance:{mode:"light",preset:"forest"}}},products,{now:new Date(2026,11,25,23,0),days:2});
   await a.db.execAsync("COMMIT");
   const backup=await snapshotBackup(a.db,async()=>"");
-  assert.equal(backup.schemaVersion,13);assert.equal(backup.tables.products.length,0);assert.equal(backup.tables.sales.length,0);assert.equal(backup.tables.audit_logs.length,0);
+  assert.equal(backup.schemaVersion,36);assert.equal(backup.tables.products.length,0);assert.equal(backup.tables.sales.length,0);assert.equal(backup.tables.audit_logs.length,0);
   assert.ok((backup.universal?.universal_sales.length??0)>0);
   assert.ok(backup.universal?.universal_products.every(p=>p.stock_unit==="gram"));
+  assert.ok(backup.purchasing?.suppliers.length);assert.ok(backup.purchasing?.receipts.length);assert.ok(backup.profit?.saleCosts.length);assert.ok(backup.profit?.expenses.length);assert.equal(backup.register?.sessions.length,2);assert.ok(backup.heldOrders?.length);assert.ok(backup.universal?.stock_movements.some(m=>String(m.reference).startsWith("STOCKTAKE-DEMO")));
   assert.doesNotThrow(()=>validateBackup(backup));
  }finally{a.sqlite.close();}
 });
@@ -627,4 +633,195 @@ test("dashboard summarizes recent receipts in bounded queries without changing i
   const summary=await readHistoryDashboard(db,id);assert.equal(summary.sales.length,3);assert.equal(batches,1);
   for(const receipt of summary.sales){assert.equal(receipt.item_count,2);assert.equal(receipt.items_summary,products.map(p=>p.name).join(", "));}
  }finally{a.sqlite.close();}
+});
+
+test("receipt preferences migrate from v31 and PDF model uses committed history, not current prices",async()=>{
+ const {sqlite,db}=await fixture();try{
+ sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store & <Shop>','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ sqlite.exec("DROP TABLE receipt_preferences; PRAGMA user_version=31");
+ let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+ assert.equal(await readReceiptAutoSave(db,"b"),true);
+ await writeReceiptAutoSave(db,"b",false);assert.equal(await readReceiptAutoSave(db,"b"),false);
+ await assert.rejects(readReceiptAutoSave(db,"wrong"),/Business unavailable/);
+ const session=createCanonicalSession(db,"b");
+ const id=await session.inventory.create("b",{sku:"W",name:"Water <Large>",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const line={productId:id,optionId:"piece",inputUnits:2,expectedPriceCentavos:1500,mode:"quantity" as const};
+ const sale=await session.checkout({requestId:"pdf-test",tenderCentavos:5000,lines:[line]});
+ const doc=await readReceiptDocument(db,"b",{source:"universal",id:sale.id});
+ assert.equal(doc.sale.total_centavos,3000);assert.equal(doc.sale.change_centavos,2000);
+ const html=receiptHtml(doc);assert.ok(html.includes("Store &amp; &lt;Shop&gt;"));assert.ok(html.includes("Water &lt;Large&gt;"));assert.ok(html.includes("PHP 30.00"));assert.ok(html.includes("Non-fiscal receipt"));
+ assert.equal(receiptLogoData("not-an-image"),null);
+ assert.equal(receiptLogoData("iVBORw0KGgo="),"data:image/png;base64,iVBORw0KGgo=");
+ await assert.rejects(readReceiptDocument(db,"b",{source:"universal",id:99999}),/no longer available/);
+ const backup=await snapshotBackup(db,async()=>"");assert.equal(backup.schemaVersion,13);
+ assert.equal(Object.prototype.hasOwnProperty.call(backup,"receipt_preferences"),false);
+ }finally{sqlite.close();}
+});
+test("receipt PDF cash totals distinguish deposit and exchange credit from product revenue",()=>{
+ const sale={id:1,source:"universal" as const,invoice_no:"UP-1",created_at:"2026-12-28",total_centavos:5000,tender_centavos:5000,change_centavos:0};
+ assert.deepEqual(receiptCashTotals(sale,{kind:"deposit",cash_centavos:20000,adjustment_centavos:15000,deposit_label:"Container"}),{total:5000,adjustment:15000,due:20000,cash:20000,change:0});
+ assert.deepEqual(receiptCashTotals({...sale,tender_centavos:6000,change_centavos:1000},{kind:"exchange",cash_centavos:0,adjustment_centavos:6000,deposit_label:null}),{total:5000,adjustment:-6000,due:-1000,cash:0,change:1000});
+ assert.throws(()=>receiptCashTotals(sale,{kind:"deposit",cash_centavos:1,adjustment_centavos:15000,deposit_label:null}),/does not reconcile/);
+});
+
+test("supplier receipt cost and stock movement are atomic and survive backup/restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const session=createCanonicalSession(a.db,"b");
+ const id=await session.inventory.create("b",{sku:"S",name:"Stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const supplier=await session.inventory.saveSupplier("b",null,{name:"ABC Supply",contact:"",notes:""});
+ await session.inventory.adjust("b",id,"restock",20,"Delivery 1",{supplierId:supplier,totalCentavos:20000});
+ await session.inventory.saveSupplier("b",supplier,{name:"New supplier name",contact:"",notes:""});
+ await session.inventory.archiveSupplier("b",supplier,true);
+ await assert.rejects(session.inventory.adjust("b",id,"restock",5,"Invalid delivery",{supplierId:supplier,totalCentavos:5000}),/active supplier/);
+ assert.equal((await session.catalog())[0].stockQuantity,30);
+ const history=await session.purchases(supplier);assert.equal(history.count,1);assert.equal(history.rows[0].supplier_name,"ABC Supply");assert.equal(history.rows[0].quantity,20);assert.equal(history.rows[0].total_centavos,20000);
+ await session.inventory.adjust("b",id,"restock",1,"Free sample",{supplierId:null,totalCentavos:0});
+ await session.inventory.adjust("b",id,"restock",1,"No cost entered");
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,32);assert.equal(backup.purchasing?.receipts.length,2);
+ const corrupt=JSON.parse(JSON.stringify(backup));corrupt.purchasing.receipts[0].movement_id=999999;
+ assert.throws(()=>validateBackup(corrupt),/Purchase movement mismatch/);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,32);assert.equal((await restored.suppliers())[0].archived,1);assert.equal((await restored.purchases()).count,2);
+ await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
+ assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM purchase_receipts").get()?.n,0);assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM suppliers").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+test("schema 32 database upgrades add purchasing without changing existing records",async()=>{
+ const {sqlite,db}=await fixture();try{
+ sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); DROP TABLE purchase_receipts; DROP TABLE suppliers; PRAGMA user_version=32");
+ let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+ assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,SCHEMA_VERSION);
+ assert.equal(sqlite.prepare("SELECT name FROM business_profiles WHERE id='b'").get()?.name,"Store");
+ assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM suppliers").get()?.n,0);
+ }finally{sqlite.close();}
+});
+
+test("weighted-average pools conserve centavos and unknown stock is never zero-valued",()=>{
+ assert.equal(replayCostPool([{delta:10,balance_after:10,incoming:1000},{delta:5,balance_after:15,incoming:1000}],15),2000);
+ assert.equal(allocateCost(2000,15,3),400);
+ assert.equal(replayCostPool([{delta:3,balance_after:3,incoming:null},{delta:5,balance_after:8,incoming:1000}],8),null);
+ assert.equal(replayCostPool([{delta:3,balance_after:3,incoming:null},{delta:-3,balance_after:0,incoming:null},{delta:5,balance_after:5,incoming:1000}],5),1000);
+ assert.equal(replayCostPool([{delta:3,balance_after:3,incoming:100},{delta:-1,balance_after:2,incoming:null},{delta:-1,balance_after:1,incoming:null}],1),34);
+});
+test("profit snapshots remain stable after restock, partial return and backup; unknown costs stay incomplete",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const session=createCanonicalSession(a.db,"b"),day=profitTestDay(new Date());
+ const product=await session.inventory.create("b",{sku:"KNOWN",name:"Known stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:0,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ await session.inventory.adjust("b",product,"restock",10,"Delivery 1",{supplierId:null,totalCentavos:1000});
+ await session.inventory.adjust("b",product,"restock",5,"Delivery 2",{supplierId:null,totalCentavos:1000});
+ const request={requestId:"known-sale",tenderCentavos:5000,lines:[{productId:product,optionId:"piece",inputUnits:3,expectedPriceCentavos:1500,mode:"quantity" as const}]};
+ const sale=await session.checkout(request);assert.equal((await session.checkout(request)).replayed,true);
+ const expense=await session.addExpense({day,category:"Rent",description:"Test",amountCentavos:500});
+ let report=await session.profit(day,day);assert.equal(report.cogs,400);assert.equal(report.netEarnings,3600);
+ await session.inventory.adjust("b",product,"restock",5,"Higher cost delivery",{supplierId:null,totalCentavos:5000});
+ await session.refund({saleId:sale.id,requestId:"partial",reason:"Return",lines:[{lineNo:1,quantity:1,restock:true}]});
+ report=await session.profit(day,day);assert.equal(report.netSales,3000);assert.equal(report.cogs,267);assert.equal(report.netEarnings,2233);
+ await session.voidExpense(expense,"Incorrect entry");assert.equal((await session.profit(day,day)).expenses,0);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,34);assert.equal(backup.profit?.saleCosts.length,1);
+ const corrupt=JSON.parse(JSON.stringify(backup));corrupt.profit.costAdditions[0].cost_centavos=999;assert.throws(()=>validateBackup(corrupt),/Refund cost allocation mismatch/);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.profit(day,day)).cogs,267);assert.equal((await restored.expenses(day,day)).rows[0].void_reason,"Incorrect entry");
+ const unknown=await restored.inventory.create("b",{sku:"UNKNOWN",name:"Opening stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:2,lowStock:0,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ await restored.checkout({requestId:"unknown-sale",tenderCentavos:1500,lines:[{productId:unknown,optionId:"piece",inputUnits:1,expectedPriceCentavos:1500,mode:"quantity"}]});
+ const incomplete=await restored.profit(day,day);assert.equal(incomplete.unknownLines,1);assert.equal(incomplete.netEarnings,null);assert.equal(incomplete.netSales,4500);
+ await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
+ assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM operating_expenses").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("cash register boundaries exclude earlier sales, reconcile refunds, and survive restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const session=createCanonicalSession(a.db,"b"),day=profitTestDay(new Date());
+ const id=await session.inventory.create("b",{sku:"CASH",name:"Stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const request={requestId:"before",tenderCentavos:2000,lines:[{productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:1500,mode:"quantity" as const}]};
+ await session.checkout(request);
+ const register=await session.openRegister(10000);await assert.rejects(session.openRegister(0),/existing register/);
+ const sale=await session.checkout({...request,requestId:"inside"});await session.checkout({...request,requestId:"inside"});
+ await session.moveCash(register,"in",500,"Float");await session.moveCash(register,"out",200,"Supplies");
+ assert.equal((await session.register())?.expected,11800);
+ await session.refund({saleId:sale.id,requestId:"refund-register",reason:"Return",lines:[{lineNo:1,restock:true}]});
+ assert.equal((await session.register())?.expected,10300);
+ await assert.rejects(session.closeRegister(register,10300,"",11800),/changed/);
+ await assert.rejects(session.closeRegister(register,10200,"",10300),/note/);
+ await session.closeRegister(register,10200,"Short count",10300);assert.equal(await session.register(),null);
+ await session.checkout({...request,requestId:"after"});
+ const rows=await session.registerReport(day,day);assert.equal(rows[0].sales,1500);assert.equal(rows[0].difference,-100);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,35);
+ const invalid=JSON.parse(JSON.stringify(backup));invalid.register.sessions[0].expected=1;assert.throws(()=>validateBackup(invalid),/reconciliation/);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ assert.equal((await createCanonicalSession(b.db,"b").registerReport(day,day))[0].difference,-100);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("register counts exchange credit and deposit cash exactly once across shifts",async()=>{
+ const {sqlite,db}=await fixture();try{
+ sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(db,"b"),day=profitTestDay(new Date()),id=await s.inventory.create("b",{sku:"P",name:"Product",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:8,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+ const line={productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:5000,mode:"quantity" as const};
+ const shift=await s.openRegister(20000);
+ const first=await s.checkout({requestId:"original-reg",tenderCentavos:10000,lines:[line]});
+ const exchange={requestId:"exchange-reg",tenderCentavos:0,lines:[line],settlement:{kind:"exchange" as const,expectedRefundCentavos:5000,refund:{saleId:first.id,reason:"Exchange",lines:[{lineNo:1,restock:true}]}}};
+ await s.checkout(exchange);assert.equal((await s.checkout(exchange)).replayed,true);assert.equal((await s.register())?.expected,25000);
+ await s.checkout({requestId:"deposit-reg",tenderCentavos:20000,lines:[line],settlement:{kind:"deposit",label:"Container",quantity:1,unitCentavos:15000}});
+ assert.equal((await s.register())?.expected,45000);
+ const issue=(await s.depositBalances())[0];await s.returnDeposit({requestId:"return-reg",depositId:issue.id,quantity:1});
+ await s.addExpense({day,category:"Utilities",description:"Test",amountCentavos:2000});assert.equal((await s.register())?.expected,30000);
+ await s.moveCash(shift,"out",2000,"Expense from till");await s.closeRegister(shift,28000,"",28000);
+ await s.openRegister(10000);await s.checkout({requestId:"second-shift",tenderCentavos:5000,lines:[line]});
+ const report=await s.registerReport(day,day),t=summarizeRegisters(report);
+ assert.deepEqual(t,{sales:20000,refunds:5000,deposits:15000,returns:15000,added:0,withdrawn:2000,closed:1,open:1,difference:0});
+ const backup=await snapshotBackup(db,async()=>"");assert.equal(backup.schemaVersion,35);assert.equal(backup.register?.sessions.length,2);assert.equal(backup.profit?.expenses.length,1);
+ }finally{sqlite.close();}
+});
+
+test("stocktake preserves batch identity and serial constraints across backup restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b");
+ const draft={sku:"W",name:"Water",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece" as const,openingStock:2,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece" as const,stockPerOption:1,priceCentavos:1500,quantityScale:1}]};
+ const id=await s.inventory.create("b",draft);
+ await s.inventory.enableBatches("b",id);await s.inventory.receiveBatch("b",id,5,"B1","2099-12-31","delivery");
+ const serialId=await s.inventory.create("b",{...draft,sku:"DEVICE",name:"Device"});
+ await s.inventory.enrollSerials("b",serialId,["A","B"],365);
+ const snap=await s.stocktakeSnapshot();
+ const row={productId:id,lotId:1,unit:"piece" as const,expected:2,counted:0};
+ await assert.rejects(s.inventory.reconcileStock("b",snap.revision,[{...row,counted:3}],"Count"),/unknown batch identity/);
+ await assert.rejects(s.inventory.reconcileStock("b",snap.revision,[{productId:serialId,unit:"piece",expected:2,counted:1}],"Count"),/different inventory workflow/);
+ await assert.rejects(s.inventory.reconcileStock("b",snap.revision,[{productId:id,unit:"piece",expected:7,counted:6}],"Count"),/each batch/);
+ const result=await s.inventory.reconcileStock("b",snap.revision,[row,{...row,lotId:2,expected:5,counted:8}],"Count");
+ assert.equal(result.changed,2);
+ const p=(await s.catalog()).find(p=>p.id===id)!;
+ assert.equal(p.stockQuantity,8);assert.deepEqual(p.lots?.map(l=>l.quantity),[0,5,3]);
+ assert.equal(p.lots?.[2].batch_number,"B1");assert.equal(p.lots?.[2].expiry_date,"2099-12-31");
+ const backup=await snapshotBackup(a.db,async()=>"");
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=await createCanonicalSession(b.db,"b").catalog();
+ assert.equal(restored.find(p=>p.id===id)?.stockQuantity,8);
+ assert.deepEqual(restored.find(p=>p.id===serialId)?.serialTracking?.available,["A","B"]);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("held drafts are backed up and restored, including resumed edits and checkout recovery",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b");
+ await s.inventory.create("b",{sku:"W",name:"Water",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const product=(await s.catalog())[0];await s.hold(checkoutLines(appendCanonicalLine([],product,"piece",1)),1500);
+ const [held]=await s.heldOrders();await s.resumeHeld(held.id);
+ const edited=checkoutLines(appendCanonicalLine([],product,"piece",2));await s.hold(edited,3000,held.id);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,36);
+ assert.equal(backup.heldOrders?.length,1);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.heldOrders())[0].totalCentavos,3000);
+ const request={requestId:"held-recovery",tenderCentavos:3000,lines:edited,heldOrderId:held.id};
+ await restored.prepare(request);await restored.resolve(request.requestId,true);
+ assert.equal((await restored.heldOrders()).length,1);
+ await restored.prepare(request);await restored.checkout(request);
+ const reopened=createCanonicalSession(b.db,"b");assert.equal((await reopened.heldOrders()).length,1);
+ assert.equal((await reopened.checkout(request)).replayed,true);await reopened.resolve(request.requestId);
+ assert.equal((await reopened.heldOrders()).length,0);assert.equal((await reopened.catalog())[0].stockQuantity,8);
+ }finally{a.sqlite.close();b.sqlite.close();}
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  ActivityIndicator,
   AccessibilityInfo,
   Modal,
   Pressable,
@@ -22,6 +23,7 @@ export function Button({
   compact = false,
   tone = "default",
   accessibilityLabel,
+  busy = false,
 }: {
   label: string;
   onPress: () => void;
@@ -30,6 +32,7 @@ export function Button({
   compact?: boolean;
   tone?: "default" | "import" | "export";
   accessibilityLabel?: string;
+  busy?: boolean;
 }) {
   const { colors: C } = useTheme();
   const actionBg =
@@ -52,8 +55,8 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel??label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled:disabled||busy,busy }}
+      disabled={disabled||busy}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: TOUCH_TARGET,
@@ -65,13 +68,17 @@ export function Button({
         borderWidth: secondary || tone !== "default" ? 1 : 0,
         borderColor:
           tone === "import" ? C.info : tone === "export" ? C.success : C.border,
-        opacity: disabled ? 0.42 : pressed ? 0.78 : 1,
+        opacity: busy ? 0.8 : disabled ? 0.42 : pressed ? 0.78 : 1,
+        flexDirection:"row",
+        gap:8,
         alignItems: "center",
         justifyContent: "center",
       })}
     >
+      {busy?<ActivityIndicator size="small" color={actionText}/>:null}
       <Text
         style={{
+          flexShrink:1,
           fontSize: compact ? UI_TYPE.body : UI_TYPE.emphasis,
           fontWeight: "800",
           textAlign:"center",
@@ -138,7 +145,7 @@ export function FilterDropdown({
 }: {
   label: string;
   value: string;
-  options: { label: string; value: string }[];
+  options: { label: string; value: string; shortLabel?:string }[];
   onSelect: (value: string) => void;
   actionMode?:boolean;disabled?:boolean;
 }) {
@@ -147,23 +154,27 @@ export function FilterDropdown({
   const [anchor,setAnchor]=useState({x:0,y:0,width:0,height:0});
   const trigger=useRef<React.ComponentRef<typeof View>>(null);
   const {width,height}=useWindowDimensions();
-  const menuWidth=Math.min(Math.max(anchor.width,200),width-16);
+  const selected=options.find(o=>o.value===value);
+  const menuWidth=Math.min(Math.max(anchor.width,250),width-16);
   const menuHeight=Math.min(Math.max(options.length*TOUCH_TARGET+8,52),260,Math.max(52,height-24));
   const below=height-anchor.y-anchor.height-8,above=anchor.y-8;
   const top=below>=menuHeight||below>=above?Math.min(anchor.y+anchor.height+4,height-menuHeight-8):Math.max(8,anchor.y-menuHeight-4);
   const left=Math.max(8,Math.min(anchor.x,width-menuWidth-8));
-  useEffect(()=>{setOpen(false);},[width,height,disabled]);
-  function show(){if(disabled||!options.length)return;trigger.current?.measureInWindow((x,y,w,h)=>{if(w>0&&h>0){setAnchor({x,y,width:w,height:h});setOpen(true);}});}
+  const unavailable=disabled||options.length===0;
+  const request=useRef(0);
+  const close=()=>{request.current++;setOpen(false);};
+  useEffect(()=>{request.current++;setOpen(false);return()=>{request.current++;};},[width,height,unavailable]);
+  function show(){if(unavailable)return;const id=++request.current;trigger.current?.measureInWindow((x,y,w,h)=>{if(id===request.current&&w>0&&h>0){setAnchor({x,y,width:w,height:h});setOpen(true);}});}
   return <View ref={trigger} collapsable={false}>
-    <Pressable accessibilityRole="button" accessibilityLabel={actionMode?label:label+": "+(options.find(o=>o.value===value)?.label??value)} accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={show} style={({pressed})=>({minHeight:TOUCH_TARGET,minWidth:116,maxWidth:220,paddingHorizontal:12,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:10,opacity:disabled?0.48:pressed?0.8:1})}>
-      <Text numberOfLines={1} style={{flex:1,fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{actionMode?label:label+": "+(options.find(o=>o.value===value)?.label??value)}</Text>
-      <View style={{width:14,height:14,alignItems:"center",justifyContent:"center"}}><View style={{width:8,height:8,borderRightWidth:2,borderBottomWidth:2,borderColor:C.muted,transform:[{rotate:open?"225deg":"45deg"},{translateY:-1}]}}/></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={actionMode?label:label+": "+(selected?.label??value)} accessibilityState={{expanded:open&&!unavailable,disabled:unavailable}} disabled={unavailable} onPress={show} style={({pressed})=>({minHeight:TOUCH_TARGET,minWidth:126,maxWidth:250,paddingHorizontal:12,paddingVertical:7,borderRadius:C.radiusControl,borderWidth:1,borderColor:open?C.greenMid:C.border,backgroundColor:C.surfaceAlt,flexDirection:"row",alignItems:"center",gap:6,opacity:unavailable?0.48:pressed?0.8:1})}>
+      {actionMode?<Text numberOfLines={1} ellipsizeMode="tail" style={{flexShrink:1,minWidth:0,fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{label}</Text>:<View style={{flexDirection:"row",alignItems:"center",flexShrink:1,minWidth:0,gap:4}}><Text numberOfLines={1} style={{flexShrink:0,fontSize:UI_TYPE.caption,fontWeight:"700",color:C.muted}}>{label}:</Text><Text numberOfLines={1} ellipsizeMode="tail" style={{flexShrink:1,minWidth:0,fontSize:UI_TYPE.body,fontWeight:"800",color:C.text}}>{selected?.shortLabel??selected?.label??value}</Text></View>}
+      <View style={{width:14,height:14,flexShrink:0,marginLeft:"auto",alignItems:"center",justifyContent:"center"}}><View style={{width:8,height:8,borderRightWidth:2,borderBottomWidth:2,borderColor:C.muted,transform:[{rotate:open?"225deg":"45deg"},{translateY:-1}]}}/></View>
     </Pressable>
-    <Modal visible={open} transparent animationType="none" onRequestClose={()=>setOpen(false)}>
+    <Modal visible={open&&!unavailable} transparent animationType="none" onRequestClose={close}>
       <View style={{flex:1}}>
-        <Pressable accessibilityLabel="Dismiss menu" onPress={()=>setOpen(false)} style={StyleSheet.absoluteFill}/>
+        <Pressable accessibilityLabel="Dismiss menu" onPress={close} style={StyleSheet.absoluteFill}/>
         <View style={{position:"absolute",left,top,width:menuWidth,maxHeight:menuHeight,padding:4,borderRadius:C.radiusControl,borderWidth:1,borderColor:C.border,backgroundColor:C.white,elevation:8,shadowColor:"#000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
-          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:!actionMode&&o.value===value}} onPress={()=>{setOpen(false);onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"600"}}>{o.label}</Text>{!actionMode&&o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:!actionMode&&o.value===value,disabled:unavailable}} disabled={unavailable} onPress={()=>{close();if(!unavailable)onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,paddingVertical:8,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"600"}}>{o.label}</Text>{!actionMode&&o.value===value?<Text style={{fontSize:UI_TYPE.body,color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
         </View>
       </View>
     </Modal>
@@ -185,7 +196,7 @@ export function ScreenHeader({
   const { colors: C } = useTheme();
   return (
     <View style={{ width: "100%", gap: 3 }}>
-      <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
+      <Text style={{ fontSize:UI_TYPE.heading, fontWeight: "900", color: C.text }}>
         {title}
       </Text>
       {description ? (
@@ -265,7 +276,7 @@ export function TablePanel({
   children,
   style,
 }: {
-  title: string;
+  title?: string;
   description?: string;
   search?: React.ReactNode;
   filters?: React.ReactNode;
@@ -291,14 +302,12 @@ export function TablePanel({
         style,
       ]}
     >
-      <View style={{ gap: 3 }}>
-        <Text style={{ fontSize: 18, fontWeight: "900", color: C.text }}>
-          {title}
-        </Text>
+      {title || description ? <View style={{ gap: 3 }}>
+        {title ? <Text accessibilityRole="header" style={{ fontSize:UI_TYPE.emphasis, fontWeight: "900", color: C.text }}>{title}</Text> : null}
         {description ? (
           <Text style={{ fontSize: UI_TYPE.body, color: C.muted }}>{description}</Text>
         ) : null}
-      </View>
+      </View> : null}
       {search || filters || actions ? (
         <View
           style={{
@@ -416,4 +425,14 @@ export function InlineNotice({message,tone="info"}:{message:string;tone?:"info"|
  const {colors:C}=useTheme();const color=tone==="error"?C.red:tone==="success"?C.success:tone==="warning"?C.warning:C.info;
  const backgroundColor=tone==="error"?C.redBg:tone==="success"?C.successBg:tone==="warning"?C.warningBg:C.infoBg;
  return <View accessibilityRole={tone==="error"?"alert":undefined} accessibilityLiveRegion="polite" style={{padding:8,gap:4,borderRadius:C.radiusControl,backgroundColor,borderWidth:1,borderColor:color}}><Text style={{color,fontSize:UI_TYPE.body,fontWeight:"700"}}>{message}</Text></View>;
+}
+
+/** Distinguish a pending read from a genuinely empty result. */
+export function LoadingNotice({label="Loading…"}:{label?:string}){
+ const {colors:C}=useTheme();
+ return <View accessibilityRole="progressbar" accessibilityLabel={label} accessibilityState={{busy:true}} style={{flexDirection:"row",alignItems:"center",gap:8,padding:10,borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}><ActivityIndicator size="small" color={C.text}/><Text style={{flexShrink:1,color:C.muted,fontSize:UI_TYPE.body}}>{label}</Text></View>;
+}
+export function EmptyState({title,description,actionLabel,onAction}:{title:string;description?:string;actionLabel?:string;onAction?:()=>void}){
+ const {colors:C}=useTheme();
+ return <View style={{alignItems:"center",justifyContent:"center",padding:16,gap:6}}><Text accessibilityRole="header" style={{color:C.text,fontWeight:"800",fontSize:UI_TYPE.emphasis,textAlign:"center"}}>{title}</Text>{description?<Text style={{color:C.muted,fontSize:UI_TYPE.body,textAlign:"center"}}>{description}</Text>:null}{actionLabel&&onAction?<Button compact secondary label={actionLabel} onPress={onAction}/>:null}</View>;
 }

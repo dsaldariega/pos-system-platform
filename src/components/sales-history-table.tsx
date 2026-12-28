@@ -1,7 +1,8 @@
+import {UI_TYPE} from "../theme/ui-metrics";
 import React, { useMemo, useState } from "react";
 import { Text } from "react-native";
 import type { Sale } from "@/types";
-import {localDateKey,reportDate,reportTimestamp} from "@/features/pos/report-period";
+import {localDateKey,reportDate,formatPhilippineDateTime} from "@/features/pos/report-period";
 type HistoryRow=Pick<Sale,"id"|"invoice_no"|"created_at"|"total_amount"|"item_count"|"items_summary">&{key?:string};
 import { useTheme } from "@/context/theme";
 import { Button, Input, FilterDropdown, TablePanel } from "@/components/ui";
@@ -106,7 +107,7 @@ export function SalesHistoryTable({
             render: (s) => (
               <Text
                 numberOfLines={1}
-                style={{ fontSize: 14, fontWeight: "800", color: C.text }}
+                style={{ fontSize: UI_TYPE.body, fontWeight: "800", color: C.text }}
               >
                 {s.invoice_no}
               </Text>
@@ -114,21 +115,11 @@ export function SalesHistoryTable({
           },
           {
             key: "date",
-            label: "DATE",
-            width: 116,
+            label: "DATE / TIME",
+            width: 225,
             render: (s) => (
-              <Text style={{ fontSize: 14, color: C.text }}>
-                {reportDate(String(s.created_at || "")) || "—"}
-              </Text>
-            ),
-          },
-          {
-            key: "time",
-            label: "TIME",
-            width: 88,
-            render: (s) => (
-              <Text style={{ fontSize: 14, color: C.muted }}>
-                {reportTimestamp(String(s.created_at || "")) || "—"}
+              <Text style={{ fontSize: UI_TYPE.body, color: C.text }}>
+                {formatPhilippineDateTime(s.created_at)}
               </Text>
             ),
           },
@@ -137,7 +128,7 @@ export function SalesHistoryTable({
             label: "ITEMS",
             width: 220,
             render: (s) => (
-              <Text numberOfLines={2} style={{ fontSize: 14, color: C.text }}>
+              <Text numberOfLines={2} style={{ fontSize: UI_TYPE.body, color: C.text }}>
                 {s.items_summary || (s.item_count || 0) + " items"}
               </Text>
             ),
@@ -147,7 +138,7 @@ export function SalesHistoryTable({
             label: "TOTAL",
             width: 125,
             render: (s) => (
-              <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
+              <Text style={{ fontSize: UI_TYPE.body, fontWeight: "900", color: C.text }}>
                 {money(s.total_amount)}
               </Text>
             ),

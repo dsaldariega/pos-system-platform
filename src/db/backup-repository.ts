@@ -1,10 +1,12 @@
+import {invalidateReceiptFiles} from "../features/receipts/receipt-files";
+import {serializeBackupFile} from "./backup-size";
 import {normalizeBackupForUniversal} from "./upgrade-backup";
 import * as FS from "expo-file-system/legacy";
 import {getDb} from "./database";
 import {serializeWrite} from "./write-queue";
 import {validateBackup,type Backup,type Row} from "./backup-format";
 import {snapshotBackup,replaceBusinessRecords,assertRestoreIdentity,assertNoPending} from "./recovery-core";
-/** All live writers must share serializeWrite; canonical host is not activated yet. */
+/** All live writers and canonical reads share serializeWrite. */
 export async function exportBackup():Promise<Backup>{
  const db=await getDb();
  return serializeWrite(async()=>{
@@ -15,7 +17,7 @@ export async function exportBackup():Promise<Backup>{
  });
 }
 export async function restoreBackup(input:unknown,businessId:string|null){
- const original=validateBackup(JSON.parse(JSON.stringify(input)));
+ const original=validateBackup(JSON.parse(serializeBackupFile(input)));
  if(businessId!==null&&original.tables.business_profiles[0].id!==businessId)throw Error("Backup belongs to a different business.");
  const db=await getDb();
  // Hold the same queue through identity checks, staging and commit. No other
@@ -37,5 +39,7 @@ export async function restoreBackup(input:unknown,businessId:string|null){
    for(const [uri,data] of Object.entries(b.images)){const path=dir+(++i)+".jpg";await FS.writeAsStringAsync(path,data,{encoding:FS.EncodingType.Base64});remap.set(uri,path);}
    await db.withTransactionAsync(async()=>{await replaceBusinessRecords(db,b,businessId,remap);});
   }catch(e){await FS.deleteAsync(dir,{idempotent:true}).catch(()=>{});throw e;}
+  // Never delete restored images because a derived-file cleanup failed after commit.
+  await invalidateReceiptFiles();
  });
 }

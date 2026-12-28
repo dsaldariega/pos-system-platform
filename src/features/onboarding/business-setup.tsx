@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import {demoSpecializedCatalog,isSpecializedTemplate} from "@/templates/demo-specialized";
 import {BusinessFeaturePicker} from "../settings/business-feature-picker";
 import {defaultBusinessFeatures,resolveBusinessCapabilities,type BusinessFeatures} from "../../templates/business-features";
@@ -12,6 +13,7 @@ import {demoCatalog} from "@/templates/demo-catalog";
 import * as DocumentPicker from "expo-document-picker";
 import {restoreBackup} from "@/db/backup-repository";
 import {validateBackup,type Backup} from "@/db/backup-format";
+import {readBackupFile} from "@/db/backup-file";
 import React,{useRef,useState} from "react";
 import { Image, ScrollView, Text, View, Pressable, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -53,9 +55,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   async function selectRecovery(){
     setRecovery(null);setRecoveryConfirm("");
     const result=await DocumentPicker.getDocumentAsync({type:"application/json",copyToCacheDirectory:true});if(result.canceled)return;
-    if((result.assets[0].size??0)>50_000_000)throw Error("Backup exceeds 50 MB.");
-    const text=await FileSystem.readAsStringAsync(result.assets[0].uri);if(text.length>50_000_000)throw Error("Backup exceeds 50 MB.");
-    setRecovery(validateBackup(JSON.parse(text)));
+    setRecovery(validateBackup(await readBackupFile(result.assets[0].uri,result.assets[0].size)));
   }
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -90,7 +90,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     await createUniversalBusiness({profile:{id:"business-"+Date.now(),name:name.trim(),logoUri:logo,address:address.trim()||null,contact:contact.trim()||null,templateId:template,currency:BUSINESS_CURRENCY},configuration:{features,templateVersion:1,layoutId:"product-grid",appearance:{mode,preset:accent}}},products);
     onComplete();
   }
-  const heading=(label:string)=><Text style={{fontWeight:"900",fontSize:16,color:C.text}}>{label}</Text>;
+  const heading=(label:string)=><Text style={{fontWeight:"900",fontSize:UI_TYPE.body,color:C.text}}>{label}</Text>;
   const panel={backgroundColor:C.white,borderColor:C.border,borderWidth:1,borderRadius:C.radiusCard,padding:compact?14:20,gap:12};
   const steps=["Get started","Business details","Template","Appearance","Review"];
   const canNext=step===1?!!name.trim():step===2?confirmed:true;
@@ -98,19 +98,19 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   return <SafeAreaView style={{flex:1,backgroundColor:C.bg}}>
     <View style={{paddingHorizontal:16,paddingTop:compact?10:16,paddingBottom:12,gap:8}}>
       <UniPOSBrand compact={compact}/>
-      <Text style={{color:C.muted,fontSize:14}}>{steps[step]} · {step+1} of {steps.length}</Text>
+      <Text style={{color:C.muted,fontSize:UI_TYPE.body}}>{steps[step]} · {step+1} of {steps.length}</Text>
       <View style={{flexDirection:"row",gap:5}}>{steps.map((label,i)=><View key={label} style={{flex:1,height:5,borderRadius:4,backgroundColor:i<=step?C.greenMid:C.border}}/>)}</View>
     </View>
     <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingTop:8,paddingBottom:bottomSpace,gap:16}}>
       <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:16}}>
-      {step===0?<View style={{gap:16}}><View style={panel}>{heading("How would you like to start?")}<Text style={{color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Sample setup creates a local test business; reset it before setting up a real business.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);setTemplate("general-retail");setFeatures(defaultBusinessFeatures("general-retail"));setConfirmed(false);setCatalog(null);setRetailCatalog(null);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setTemplate("general-retail");setFeatures(defaultBusinessFeatures("general-retail"));setConfirmed(false);navigate(2);}}/></View>
-<View style={panel}><Text style={{color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.universal?.universal_products.length??recovery.tables.products.length} products · {recovery.tables.sales.length+(recovery.universal?.universal_sales.length??0)} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
+      {step===0?<View style={{gap:16}}><View style={panel}>{heading("How would you like to start?")}<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Sample setup creates a local test business; reset it before setting up a real business.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);setTemplate("general-retail");setFeatures(defaultBusinessFeatures("general-retail"));setConfirmed(false);setCatalog(null);setRetailCatalog(null);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setTemplate("general-retail");setFeatures(defaultBusinessFeatures("general-retail"));setConfirmed(false);navigate(2);}}/></View>
+<View style={panel}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{fontSize:UI_TYPE.body,color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.universal?.universal_products.length??recovery.tables.products.length} products · {recovery.tables.sales.length+(recovery.universal?.universal_sales.length??0)} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
 </View>:null}
       {step===1?<View style={panel}>
             {heading("Business details")}
-            <Text style={{color:C.text}}>Business name *</Text><Input value={name} onChangeText={setName} placeholder="Your business name"/>
-            <Text style={{color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
-            <Text style={{color:C.text}}>Contact (optional)</Text><Input value={contact} onChangeText={setContact}/>
+            <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Business name *</Text><Input value={name} onChangeText={setName} placeholder="Your business name"/>
+            <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
+            <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Contact (optional)</Text><Input value={contact} onChangeText={setContact}/>
             <View style={{flexDirection:"row",gap:8,alignItems:"center"}}>
               {logo?<Image source={{uri:logo}} style={{width:56,height:56,borderRadius:C.radiusImage}} resizeMode="contain"/>:null}
               <Button label="Choose logo" secondary disabled={busy} onPress={()=>void perform(chooseLogo)}/>
@@ -119,42 +119,42 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>:null}
       {step===2?<View style={panel}>
             {heading("Business template")}
-            <Text style={{color:C.muted}}>Choose a starting preset. You can customize its features later.</Text><Input value={templateSearch} onChangeText={setTemplateSearch} placeholder="Find a business template"/><Text style={{color:C.text,fontWeight:"800"}}>Selected: {templateName}</Text>
+            <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Choose a starting preset. You can customize its features later.</Text><Input value={templateSearch} onChangeText={setTemplateSearch} placeholder="Find a business template"/><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Selected: {templateName}</Text>
             <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{shownTemplates.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(isAvailableTemplate(t.id)){setTemplate(t.id);setFeatures(defaultBusinessFeatures(t.id));setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{width:width>=740?"48%":"100%",minHeight:94,padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
-              <Text style={{color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?"Available":"Coming soon"}</Text>
-              <Text style={{color:C.muted,fontSize:14}}>{t.description}</Text>
-            </Pressable>)}{!shownTemplates.length?<Text style={{color:C.muted}}>No matching templates. Try another search.</Text>:null}</View>
-            {!demo?<BusinessFeaturePicker templateId={template} value={features} onChange={changeFeatures} disabled={busy}/>:<Text style={{color:C.muted}}>Sample businesses use their preset features. Customize after setup.</Text>}
+              <Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?"Available":"Coming soon"}</Text>
+              <Text style={{color:C.muted,fontSize:UI_TYPE.body}}>{t.description}</Text>
+            </Pressable>)}{!shownTemplates.length?<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>No matching templates. Try another search.</Text>:null}</View>
+            {!demo?<BusinessFeaturePicker templateId={template} value={features} onChange={changeFeatures} disabled={busy}/>:<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Sample businesses use their preset features. Customize after setup.</Text>}
             <Pressable accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} disabled={busy} onPress={()=>setConfirmed(v=>!v)} style={{minHeight:48,paddingVertical:12,paddingHorizontal:10,justifyContent:"center",borderWidth:1,borderColor:confirmed?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:confirmed?C.pale:C.surfaceAlt}}>
-              <Text style={{color:C.text}}>{confirmed?"☑":"☐"} I confirm this starting preset. Business Features can be customized later in Settings.</Text>
+              <Text style={{fontSize:UI_TYPE.body,color:C.text}}>{confirmed?"☑":"☐"} I confirm this starting preset. Business Features can be customized later in Settings.</Text>
             </Pressable>
           </View>:null}
       {step===3?<View style={panel}>
             {heading("Appearance")}
-            <Text style={{color:C.muted}}>Choose your business color theme. Light mode is the default; switch modes anytime in the POS.</Text>
+            <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Choose your business color theme. Light mode is the default; switch modes anytime in the POS.</Text>
             <ThemePicker value={accent} disabled={busy} onChange={v=>{if(v!=="custom")setAccent(v);}}/>
             <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:preview.radiusCard,padding:12,gap:8}}>
               <View style={{backgroundColor:preview.sidebar,padding:10,borderRadius:preview.radiusControl,flexDirection:"row",gap:8,alignItems:"center"}}>
                 {logo?<Image source={{uri:logo}} style={{width:32,height:32}} resizeMode="contain"/>:null}
-                <Text style={{color:"#FFFFFF",fontWeight:"800",flex:1}}>{demo?demoName:name.trim()||"Your business"}</Text>
+                <Text style={{fontSize:UI_TYPE.body,color:"#FFFFFF",fontWeight:"800",flex:1}}>{demo?demoName:name.trim()||"Your business"}</Text>
               </View>
-              <Text style={{color:preview.text}}>Product Grid</Text>
-              <Text style={{color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
+              <Text style={{fontSize:UI_TYPE.body,color:preview.text}}>Product Grid</Text>
+              <Text style={{fontSize:UI_TYPE.body,color:preview.muted}}>Change your layout and customize colors later in the POS.</Text>
             </View>
           </View>:null}
-      {step===4?<View style={{gap:16}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{color:C.text,fontWeight:"800"}}>{demo?demoName:name.trim()}</Text><Text style={{color:C.muted}}>{templateName} · {accent[0].toUpperCase()+accent.slice(1)} · {features.length} features</Text><Text style={{color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity.":usePieceCSV&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo&&(pieceCSV||weightCSV)?<View style={panel}>
+      {step===4?<View style={{gap:16}}><View style={panel}>{heading(demo?"Review sample business":"Review your business")}<Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>{demo?demoName:name.trim()}</Text><Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{templateName} · {accent[0].toUpperCase()+accent.slice(1)} · {features.length} features</Text><Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{demo?"80 synthetic products and approximately two years of sample sales, stock deliveries and activity.":usePieceCSV&&retailCatalog?retailCatalog.products.length+" products ready to import.":catalog?catalog.products.length+" products ready to import.":"Start with an empty inventory or import products below."}</Text></View>{!demo&&(pieceCSV||weightCSV)?<View style={panel}>
             {heading("Product catalog (optional)")}
-            <Text style={{color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.{template==="hardware-construction"?" Hardware CSV imports piece products; add measured stock in Inventory after setup.":""}</Text>
+            <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Download the CSV, fill in your products, then upload it. Leave this empty to start with zero products. Blank stock defaults to zero.{template==="hardware-construction"?" Hardware CSV imports piece products; add measured stock in Inventory after setup.":""}</Text>
             <Button label="Download CSV template" secondary disabled={busy} onPress={()=>void perform(usePieceCSV?()=>shareRetailTemplate(caps.batchExpiry):shareCatalogTemplate)}/>
             <Button label="Upload product CSV" secondary disabled={busy} onPress={()=>void perform(async()=>{if(usePieceCSV){setRetailCatalog(null);const next=await pickRetailCatalog();if(next)setRetailCatalog(next);}else{setCatalog(null);const next=await pickCatalog();if(next)setCatalog(next);}})}/>
-            {retailCatalog?<View style={{gap:6}}><Text style={{color:C.success}}>{retailCatalog.name} · {retailCatalog.products.length} products validated</Text><Button label="Remove CSV" secondary disabled={busy} onPress={()=>setRetailCatalog(null)}/></View>:null}
-            {catalog?<View style={{gap:6}}><Text style={{color:C.success,fontWeight:"800"}}>{catalog.name} · {catalog.products.length} products validated</Text>
-              {catalog.products.slice(0,5).map(p=><Text key={p.sku} style={{color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg</Text>)}
-              {catalog.products.length>5?<Text style={{color:C.muted}}>and {catalog.products.length-5} more</Text>:null}
+            {retailCatalog?<View style={{gap:6}}><Text style={{fontSize:UI_TYPE.body,color:C.success}}>{retailCatalog.name} · {retailCatalog.products.length} products validated</Text><Button label="Remove CSV" secondary disabled={busy} onPress={()=>setRetailCatalog(null)}/></View>:null}
+            {catalog?<View style={{gap:6}}><Text style={{fontSize:UI_TYPE.body,color:C.success,fontWeight:"800"}}>{catalog.name} · {catalog.products.length} products validated</Text>
+              {catalog.products.slice(0,5).map(p=><Text key={p.sku} style={{fontSize:UI_TYPE.body,color:C.text}}>{p.sku} · {p.name} · {p.stock_qty} kg</Text>)}
+              {catalog.products.length>5?<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>and {catalog.products.length-5} more</Text>:null}
               <Button label="Remove CSV" secondary disabled={busy} onPress={()=>setCatalog(null)}/>
             </View>:null}
           </View>:null}</View>:null}
-      {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
+      {error?<Text accessibilityRole="alert" style={{fontSize:UI_TYPE.body,color:C.red}}>{error}</Text>:null}
       </View>
     </ScrollView>
     {step>0?<View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10,paddingHorizontal:16,paddingTop:compact?12:16,paddingBottom:compact?14:20,borderTopWidth:1,borderColor:C.border,backgroundColor:C.white}}>

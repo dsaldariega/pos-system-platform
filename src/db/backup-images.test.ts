@@ -7,3 +7,14 @@ test("unreadable images are omitted while readable images and record fields are 
  const {images,omitted}=await collectBackupImages(tables,async uri=>{if(uri==="bad")throw Error("Unreadable");return "YWJj";});
  assert.equal(images.good,"YWJj");assert.equal(omitted.length,2);assert.equal(tables.business_profiles[0].logo_uri,null);assert.equal(tables.products[0].image_uri,"good");assert.equal(tables.products[1].image_uri,null);assert.equal(tables.products[1].stock_qty,20);
 });
+
+import {assertBackupFileSize,assertBackupTextSize,serializeBackupFile} from "./backup-size";
+test("backup limits use UTF-8 bytes and reject oversized input before writing",()=>{
+ assert.equal(assertBackupTextSize("abc",3),3);
+ assert.equal(assertBackupTextSize("₱é😀",9),9);
+ assert.throws(()=>assertBackupTextSize("₱é😀",8),/50 MB/);
+ assert.throws(()=>assertBackupFileSize(50_000_001),/50 MB/);
+ assert.doesNotThrow(()=>assertBackupFileSize(50_000_000));
+ assert.doesNotThrow(()=>assertBackupFileSize(undefined));
+ assert.equal(serializeBackupFile({name:"Tindahan"}),'{"name":"Tindahan"}');
+});

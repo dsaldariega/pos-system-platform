@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — Business Productivity & Accessibility Update (release candidate)
+
+- Automatic digital PDF receipts with manual sharing and folder export.
+- Supplier directory, purchase history, inventory costing, and profit and expense reports.
+- Cash register sessions with cash movements, reconciliation, and period PDF/CSV reports.
+- Durable held orders and stocktake reconciliation with backup support.
+- Richer sample businesses, Philippine-time records, tappable report rows, and more readable landscape layouts.
+- Improve backup and recovery handling; retain supported older backup formats. Unknown costs remain incomplete rather than zero.
+- Improve appearance, responsive dashboard cards, single-line filters and shared typography.
+
+**Availability:** Source prepared on dev; production APK and GitHub release pending. The last published release is [v1.1.0](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0).
+
 ## 1.1.0 — Universal Expansion Update (December 27, 2026)
 
 - Expand from four to thirteen business presets, with sixteen configurable Business Features.

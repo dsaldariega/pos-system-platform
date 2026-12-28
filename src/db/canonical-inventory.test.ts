@@ -1,3 +1,4 @@
+import {parseStockCount,compareSerialCount,stockRevision} from "./stocktaking";
 import {parseCanonicalAgriVetCsv,agrivetInventoryRows} from "../templates/canonical-agrivet-csv";
 import {readCanonicalReports} from "./canonical-reports";
 import {buildAgriVetOptions} from "../templates/agrivet-options";
@@ -83,4 +84,35 @@ test("catalog events retain before/after prices and metadata, skip no-ops, and r
   assert.equal(sqlite.prepare("SELECT kind FROM catalog_activity ORDER BY id DESC LIMIT 1").get()?.kind,"PRODUCT_ARCHIVE");
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM stock_movements").get()?.n,3);
  }finally{sqlite.close();}
+});
+
+test("stocktake is atomic, scoped, auditable and rejects stale snapshots",async()=>{
+ const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");
+ const db:CheckoutDatabase={async execAsync(sql){sqlite.exec(sql);},async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;},async runAsync(sql,params){return sqlite.prepare(sql).run(...params);}};
+ try{
+ await migrateDatabase(db,async()=>{});sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal')");
+ const writer=createCanonicalInventory(db);
+ const draft:CatalogDraft={sku:"W",name:"Water",category:"Beverages",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]};
+ const a=await writer.create("b",draft),b=await writer.create("b",{...draft,sku:"X"});
+ const first={productId:a,unit:"piece" as const,expected:10,counted:0},second={productId:b,unit:"piece" as const,expected:10,counted:12};
+ const revision=await stockRevision(db,"b");
+ await assert.rejects(writer.reconcileStock("b",revision,[first,{...second,expected:9}],"Count"),/Stock changed/);
+ assert.equal((await readCanonicalCatalog(db,"b")).reduce((n,p)=>n+p.stockQuantity,0),20);
+ await assert.rejects(writer.reconcileStock("b",revision,[first,first],"Count"),/duplicate/);
+ await assert.rejects(writer.reconcileStock("b",revision,[first],""),/reason/);
+ const result=await writer.reconcileStock("b",revision,[first,second],"Monthly count");
+ assert.equal(result.changed,2);
+ const t=await readUniversalTables(db,"b");
+ assert.equal(t.universal_products.find(p=>p.id===a)?.stock_units,0);
+ assert.equal(t.universal_products.find(p=>p.id===b)?.stock_units,12);
+ assert.equal(t.stock_movements.filter(m=>String(m.reference).startsWith(result.reference)).length,2);
+ assert.equal(t.universal_sales.length,0);
+ await assert.rejects(writer.reconcileStock("b",revision,[first],"Retry"),/Inventory changed/);
+ }finally{sqlite.close();}
+});
+test("stocktake parses zero and measured quantities; serial verification checks identity",()=>{
+ assert.equal(parseStockCount("0",1),0);assert.equal(parseStockCount("0.000",1000),0);assert.equal(parseStockCount("1.125",1000),1125);
+ assert.throws(()=>parseStockCount("0.0",1));assert.throws(()=>parseStockCount("1.1",1));assert.throws(()=>parseStockCount("",1));
+ assert.deepEqual(compareSerialCount(["A","B"],"a,c"),{missing:["B"],unexpected:["C"]});
+ assert.throws(()=>compareSerialCount(["A"],"a,A"),/Duplicate/);
 });
