@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import {stockScale,stockLabel} from "../../domain/selling";
 import React,{useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
@@ -31,20 +32,20 @@ export function ModifierEditor({product,items,onClose,onSave}:{product:Operation
   }catch(e){setError(e instanceof Error?e.message:String(e));lock.current=false;setBusy(false);return;}
   onClose();lock.current=false;setBusy(false);
  }
- const field=(label:string,value:string,change:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{flex:1,minWidth:100,gap:3}}><Text style={{color:C.muted,fontSize:12,fontWeight:"700"}}>{label}</Text><Input value={value} keyboardType={keyboardType} onChangeText={v=>{if(!lock.current)change(v);}}/></View>;
+ const field=(label:string,value:string,change:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{flex:1,minWidth:100,gap:3}}><Text style={{color:C.muted,fontSize:UI_TYPE.caption,fontWeight:"700"}}>{label}</Text><Input value={value} keyboardType={keyboardType} onChangeText={v=>{if(!lock.current)change(v);}}/></View>;
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={close}/><View style={{alignSelf:"center",width:"100%",maxWidth:720,maxHeight:"94%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
- <Text accessibilityRole="header" style={{color:C.text,fontSize:20,fontWeight:"900"}}>Product modifiers</Text>
- <Text style={{color:C.muted}}>{product.name} · Configure free choices and paid add-ons. Prices apply per item. Link optional ingredient-only stock to a choice to deduct it during checkout.</Text>
+ <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Product modifiers</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{product.name} · Configure free choices and paid add-ons. Prices apply per item. Link optional ingredient-only stock to a choice to deduct it during checkout.</Text>
  <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10}}>
  {groups.map(g=><View key={g.id} style={{borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl,padding:10,gap:8}}>
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:8,alignItems:"flex-end"}}>{field("Group name",g.label,v=>updateGroup(g.id,x=>({...x,label:v})))}{field("Minimum",g.min,v=>updateGroup(g.id,x=>({...x,min:v})),"number-pad")}{field("Maximum",g.max,v=>updateGroup(g.id,x=>({...x,max:v})),"number-pad")}</View>
- <Text style={{color:C.muted}}>Minimum 0 is optional; minimum 1 or higher requires a selection.</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Minimum 0 is optional; minimum 1 or higher requires a selection.</Text>
  {g.choices.map(ch=><View key={ch.id} style={{gap:6,borderBottomWidth:1,borderBottomColor:C.border,paddingBottom:8}}><View style={{flexDirection:"row",flexWrap:"wrap",gap:6,alignItems:"flex-end"}}>{field("Choice",ch.label,v=>updateChoice(g.id,ch.id,"label",v))}{field("Extra price (PHP)",ch.price,v=>updateChoice(g.id,ch.id,"price",v),"decimal-pad")}<Button compact secondary label="Remove" disabled={busy||g.choices.length<=1} onPress={()=>updateGroup(g.id,x=>({...x,choices:x.choices.filter(v=>v.id!==ch.id)}))}/></View>{(ch.ingredients??[]).map(i=>{const p=raw.find(p=>p.id===i.productId);return <View key={i.productId} style={{flexDirection:"row",alignItems:"flex-end",gap:6}}>{field((p?.name??"Unavailable ingredient")+" ("+(p?stockLabel(p.stockUnit):"?")+") per item",i.quantity,v=>changeIngredient(g.id,ch.id,rows=>rows.map(row=>row.productId===i.productId?{...row,quantity:v}:row)),p?.stockUnit==="piece"?"number-pad":"decimal-pad")}<Button compact secondary label="Remove ingredient" disabled={busy} onPress={()=>changeIngredient(g.id,ch.id,rows=>rows.filter(row=>row.productId!==i.productId))}/></View>;})}{link?.groupId===g.id&&link.choiceId===ch.id?<View style={{gap:4}}>{field("Find ingredient by SKU or name",link.sku,v=>setLink({...link,sku:v}))}{raw.filter(p=>!(ch.ingredients??[]).some(i=>i.productId===p.id)&&(p.name+" "+p.sku).toLowerCase().includes(link.sku.trim().toLowerCase())).slice(0,15).map(p=><Button key={p.id} compact secondary label={p.name+" · "+p.sku} disabled={busy} onPress={()=>{changeIngredient(g.id,ch.id,rows=>[...rows,{productId:p.id,quantity:""}]);setLink(null);}}/>)}</View>:null}<Button compact secondary label="Link ingredient" disabled={busy||!raw.length||(ch.ingredients?.length??0)>=100} onPress={()=>setLink({groupId:g.id,choiceId:ch.id,sku:""})}/></View>)}
  <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}><Button compact secondary label="Add choice" disabled={busy||g.choices.length>=50} onPress={()=>updateGroup(g.id,x=>({...x,choices:[...x.choices,{id:id("choice",x.choices.map(v=>v.id)),label:"",price:"0"}]}))}/><Button compact secondary label="Remove group" disabled={busy} onPress={()=>setGroups(old=>old.filter(x=>x.id!==g.id))}/></View>
  </View>)}
- {!groups.length?<Text style={{color:C.muted}}>No modifiers configured. Add a group to customize this product.</Text>:null}
+ {!groups.length?<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>No modifiers configured. Add a group to customize this product.</Text>:null}
  <Button compact secondary label="Add modifier group" disabled={busy||groups.length>=20} onPress={addGroup}/>
- {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
+ {error?<Text accessibilityRole="alert" style={{fontSize:UI_TYPE.body,color:C.red}}>{error}</Text>:null}
  </ScrollView>
  <View style={{flexDirection:"row",justifyContent:"flex-end",gap:8}}><Button compact secondary label="Cancel" disabled={busy} onPress={close}/><Button compact label={busy?"Saving...":"Save modifiers"} disabled={busy} onPress={()=>void save()}/></View>
  </View></View></Modal>;

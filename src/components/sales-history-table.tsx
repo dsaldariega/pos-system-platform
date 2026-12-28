@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../theme/ui-metrics";
 import React, { useMemo, useState } from "react";
 import { Text } from "react-native";
 import type { Sale } from "@/types";
@@ -106,7 +107,7 @@ export function SalesHistoryTable({
             render: (s) => (
               <Text
                 numberOfLines={1}
-                style={{ fontSize: 14, fontWeight: "800", color: C.text }}
+                style={{ fontSize: UI_TYPE.body, fontWeight: "800", color: C.text }}
               >
                 {s.invoice_no}
               </Text>
@@ -117,7 +118,7 @@ export function SalesHistoryTable({
             label: "DATE / TIME",
             width: 225,
             render: (s) => (
-              <Text style={{ fontSize: 16, color: C.text }}>
+              <Text style={{ fontSize: UI_TYPE.body, color: C.text }}>
                 {formatPhilippineDateTime(s.created_at)}
               </Text>
             ),
@@ -127,7 +128,7 @@ export function SalesHistoryTable({
             label: "ITEMS",
             width: 220,
             render: (s) => (
-              <Text numberOfLines={2} style={{ fontSize: 14, color: C.text }}>
+              <Text numberOfLines={2} style={{ fontSize: UI_TYPE.body, color: C.text }}>
                 {s.items_summary || (s.item_count || 0) + " items"}
               </Text>
             ),
@@ -137,7 +138,7 @@ export function SalesHistoryTable({
             label: "TOTAL",
             width: 125,
             render: (s) => (
-              <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
+              <Text style={{ fontSize: UI_TYPE.body, fontWeight: "900", color: C.text }}>
                 {money(s.total_amount)}
               </Text>
             ),

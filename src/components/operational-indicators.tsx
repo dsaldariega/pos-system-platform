@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../theme/ui-metrics";
 import {netSalesMetrics} from "../db/history-query";
 import {formatStock} from "../domain/selling";
 import {sellableStock} from "../db/operational-catalog";
@@ -41,11 +42,11 @@ export function StockAlertsDialog({alerts,onClose,onInventory,expiry=false,today
   <View style={{flex:1,alignItems:"center",justifyContent:"center",padding:12,backgroundColor:"#0009"}}>
    <DialogBackdrop onClose={onClose}/>
    <View style={{width:"100%",maxWidth:560,maxHeight:"90%",backgroundColor:C.white,borderRadius:C.radiusCard,borderWidth:1,borderColor:C.border,padding:16,gap:10}}>
-    <Text accessibilityRole="header" style={{color:C.text,fontSize:20,fontWeight:"900"}}>Inventory alerts · {alerts.length}</Text>
+    <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Inventory alerts · {alerts.length}</Text>
     <ScrollView style={{flexGrow:0,flexShrink:1}}>{alerts.length?alerts.map(p=><View key={p.id} style={{flexDirection:"row",alignItems:"center",gap:8,paddingVertical:9,borderBottomWidth:1,borderBottomColor:C.border}}>
-     <View style={{flex:1}}><Text style={{color:C.text,fontWeight:"800"}}>{p.name}</Text><Text style={{color:C.muted}}>{p.sku} · Threshold {quantity(p,p.lowStockQuantity)}</Text>{expiry?productExpiryAlerts(p,today).map((a,i)=><Text key={i} style={{color:a.label==="Expired"?C.red:C.warning,fontWeight:"700"}}>{a.batch?a.batch+" · ":""}{a.label} · {a.date}</Text>):null}{p.lots!==undefined?<Text style={{color:C.muted}}>Sellable: {quantity(p,sellableStock(p,today))}</Text>:null}</View>
-     <Text style={{color:p.stockQuantity===0?C.red:p.stockQuantity<=p.lowStockQuantity?C.warning:C.muted,fontWeight:"800"}}>{p.stockQuantity===0?"Out of stock":quantity(p,p.stockQuantity)}</Text>
-    </View>):<Text style={{color:C.muted}}>No inventory alerts.</Text>}</ScrollView>
+     <View style={{flex:1}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>{p.name}</Text><Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{p.sku} · Threshold {quantity(p,p.lowStockQuantity)}</Text>{expiry?productExpiryAlerts(p,today).map((a,i)=><Text key={i} style={{fontSize:UI_TYPE.body,color:a.label==="Expired"?C.red:C.warning,fontWeight:"700"}}>{a.batch?a.batch+" · ":""}{a.label} · {a.date}</Text>):null}{p.lots!==undefined?<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Sellable: {quantity(p,sellableStock(p,today))}</Text>:null}</View>
+     <Text style={{fontSize:UI_TYPE.body,color:p.stockQuantity===0?C.red:p.stockQuantity<=p.lowStockQuantity?C.warning:C.muted,fontWeight:"800"}}>{p.stockQuantity===0?"Out of stock":quantity(p,p.stockQuantity)}</Text>
+    </View>):<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>No inventory alerts.</Text>}</ScrollView>
     <View style={{flexDirection:"row",justifyContent:"flex-end",gap:8}}>{onInventory?<Button secondary label="Inventory" onPress={onInventory}/>:null}<Button label="Close" onPress={onClose}/></View>
    </View>
   </View>

@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
 import React, { useEffect, useRef, useState } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
@@ -51,19 +52,19 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
   }
   const field = (label:string,value:string,onChangeText:(value:string)=>void,numeric=false) => (
     <View key={label} style={{width:"48%",flexGrow:1,gap:4}}>
-      <Text style={{color:C.text,fontWeight:"700",fontSize:14}}>{label}</Text>
+      <Text style={{color:C.text,fontWeight:"700",fontSize:UI_TYPE.body}}>{label}</Text>
       <Input value={value} onChangeText={onChangeText} keyboardType={numeric?"decimal-pad":"default"} />
     </View>
   );
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
     <View style={{flex:1,justifyContent:"center",padding:16,backgroundColor:"#0009"}}><DialogBackdrop onClose={close}/>
       <ScrollView keyboardShouldPersistTaps="handled" style={{width:"100%",maxWidth:680,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal}} contentContainerStyle={{padding:18,gap:12}}>
-        <Text style={{fontSize:20,fontWeight:"900",color:C.text}}>Add product</Text>
+        <Text style={{fontSize:UI_TYPE.heading,fontWeight:"900",color:C.text}}>Add product</Text>
         <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
           {field("SKU / barcode",sku,setSku)}{field("Product name",name,setName)}
           {field("Subcategory (optional)",subcategory,setSubcategory)}
           <View style={{width:"48%",flexGrow:1,gap:4}}>
-            <Text style={{color:C.text,fontWeight:"700",fontSize:14}}>Category</Text>
+            <Text style={{color:C.text,fontWeight:"700",fontSize:UI_TYPE.body}}>Category</Text>
             <FilterDropdown label="Category" value={category||"Select category"} options={categories.map(c=>({label:c,value:c}))} onSelect={setCategory}/>
           </View>
           {field("New category (optional)",newCategory,setNewCategory)}
@@ -76,7 +77,7 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
           {field("Expiry YYYY-MM-DD (optional)",expiry,setExpiry)}
           <View style={{width:"48%",flexGrow:1,justifyContent:"flex-end"}}><Button label={allow?"Peso selling: enabled":"Peso selling: disabled"} secondary onPress={()=>setAllow(v=>!v)}/></View>
         </View>
-        {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}
+        {error?<Text accessibilityRole="alert" style={{fontSize:UI_TYPE.body,color:C.red}}>{error}</Text>:null}
         <View style={{flexDirection:"row",gap:8}}><View style={{flex:1}}><Button label="Cancel" secondary disabled={busy} onPress={close}/></View><View style={{flex:1}}><Button label={busy?"Saving…":"Save product"} disabled={busy} onPress={save}/></View></View>
       </ScrollView>
     </View>

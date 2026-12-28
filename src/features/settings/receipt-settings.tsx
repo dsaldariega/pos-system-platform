@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import React,{useEffect,useRef,useState} from "react";
 import {Switch,Text,View,Platform} from "react-native";
 import {receiptDirectory} from "../receipts/receipt-files";
@@ -11,15 +12,15 @@ export function ReceiptSettings({businessId,disabled=false}:{businessId:string;d
  let location="Private app storage / unipos-receipts/";try{location=receiptDirectory();}catch{/* storage may be unavailable */}
  return <View style={{gap:8,borderTopWidth:1,borderColor:C.border,paddingTop:12}}>
  <Text style={{fontSize:17,fontWeight:"800",color:C.text}}>Digital receipts</Text>
- <View style={{flexDirection:"row",alignItems:"center",gap:12}}><View style={{flex:1,gap:4}}><Text style={{color:C.text,fontWeight:"800"}}>Automatically save PDF after checkout</Text><Text style={{color:C.muted}}>No printer or file picker required. PDFs are saved privately on this device. You can always regenerate a receipt from sales history.</Text></View><Switch accessibilityLabel="Automatically save receipt PDF" value={value??false} disabled={disabled||busy||value===null} onValueChange={v=>void change(v)} trackColor={{false:C.border,true:C.greenMid}}/></View>
+ <View style={{flexDirection:"row",alignItems:"center",gap:12}}><View style={{flex:1,gap:4}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Automatically save PDF after checkout</Text><Text style={{fontSize:UI_TYPE.body,color:C.muted}}>No printer or file picker required. PDFs are saved privately on this device. You can always regenerate a receipt from sales history.</Text></View><Switch accessibilityLabel="Automatically save receipt PDF" value={value??false} disabled={disabled||busy||value===null} onValueChange={v=>void change(v)} trackColor={{false:C.border,true:C.greenMid}}/></View>
  <View style={{gap:4,padding:10,borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl,backgroundColor:C.surfaceAlt}}>
- <Text style={{color:C.text,fontWeight:"800"}}>Receipt storage</Text>
- <Text style={{color:C.muted}}>Private UniPOS storage. Normal file managers cannot browse this directory.</Text>
- <Text selectable style={{color:C.muted,fontSize:12}}>{location}</Text>
- <Text style={{color:C.text}}>Open Reports → Sales history → View transaction to save or share a receipt.</Text>
- {Platform.OS==="android"?<Text style={{color:C.muted}}>Use Export to folder to save a separate copy in a folder you choose, such as Documents/UniPOS/Receipts. No folder picker appears during automatic checkout.</Text>:null}
+ <Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Receipt storage</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Private UniPOS storage. Normal file managers cannot browse this directory.</Text>
+ <Text selectable style={{color:C.muted,fontSize:UI_TYPE.caption}}>{location}</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Open Reports → Sales history → View transaction to save or share a receipt.</Text>
+ {Platform.OS==="android"?<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Use Export to folder to save a separate copy in a folder you choose, such as Documents/UniPOS/Receipts. No folder picker appears during automatic checkout.</Text>:null}
  </View>
- <Text style={{color:C.muted}}>PDFs are non-fiscal transaction records. Backups contain the sales, not generated PDF files. Export receipts externally to retain copies before reset, restore or uninstall.</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>PDFs are non-fiscal transaction records. Backups contain the sales, not generated PDF files. Export receipts externally to retain copies before reset, restore or uninstall.</Text>
  {busy||value===null&&!error?<LoadingNotice label={busy?"Saving preference…":"Loading receipt preference…"}/>:null}
  {error?<InlineNotice tone="error" message={error}/>:null}{value===null&&error?<Button compact secondary label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}
  </View>;

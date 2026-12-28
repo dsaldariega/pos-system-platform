@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import React,{useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
 import {Button,DialogBackdrop,Input} from "../../components/ui";
@@ -33,19 +34,19 @@ export function VariantFamilyDialog({defaultCategory,onClose,onSave}:{defaultCat
   }catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
  }
  function close(){if(!lock.current)onClose();}
- const field=(label:string,value:string,change:(v:string)=>void,keyboardType="default")=><View style={{flex:1,minWidth:105,gap:3}}><Text style={{color:C.muted,fontSize:12,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current)change(v);}} keyboardType={keyboardType}/></View>;
+ const field=(label:string,value:string,change:(v:string)=>void,keyboardType="default")=><View style={{flex:1,minWidth:105,gap:3}}><Text style={{color:C.muted,fontSize:UI_TYPE.caption,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current)change(v);}} keyboardType={keyboardType}/></View>;
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",padding:12,backgroundColor:"#0009"}}><DialogBackdrop onClose={close}/><View style={{alignSelf:"center",width:"100%",maxWidth:760,maxHeight:"94%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
- <Text accessibilityRole="header" style={{color:C.text,fontSize:20,fontWeight:"900"}}>Add product variants</Text>
- <Text style={{color:C.muted}}>{preview?"Set a unique SKU, price and stock for each variant. All rows will be saved together.":"Define up to three attributes. Separate values with commas."}</Text>
+ <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Add product variants</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{preview?"Set a unique SKU, price and stock for each variant. All rows will be saved together.":"Define up to three attributes. Separate values with commas."}</Text>
  <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:10}}>
  {!preview?<><View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{field("Product family",name,setName)}{field("Category",category,setCategory)}{field("Subcategory (optional)",subcategory,setSubcategory)}</View>
  {axes.map((a,i)=><View key={i} style={{flexDirection:"row",flexWrap:"wrap",alignItems:"flex-end",gap:8}}>{field("Attribute",a.name,v=>setAxes(old=>old.map((x,j)=>j===i?{...x,name:v}:x)))}{field("Values, e.g. S, M, L",a.values,v=>setAxes(old=>old.map((x,j)=>j===i?{...x,values:v}:x)))}{axes.length>1?<Button compact secondary label="Remove" onPress={()=>setAxes(old=>old.filter((_,j)=>j!==i))}/>:null}</View>)}
  <Button compact secondary label="Add attribute" disabled={axes.length>=3} onPress={()=>setAxes(old=>[...old,{name:"",values:""}])}/></>:<>
- <Text style={{color:C.text,fontWeight:"800"}}>{preview.parent.name} · {preview.combinations.length} variants</Text>
+ <Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>{preview.parent.name} · {preview.combinations.length} variants</Text>
  <View style={{flexDirection:"row",alignItems:"flex-end",gap:8}}>{field("Price for all (PHP)",defaultPrice,setDefaultPrice,"decimal-pad")}<Button compact secondary disabled={busy} label="Apply price" onPress={applyPrice}/></View>
- {preview.combinations.map(v=><View key={v.key} style={{gap:6,borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl,padding:8}}><Text style={{color:C.text,fontWeight:"800"}}>{v.label}</Text><View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{field("SKU",rows[v.key].sku,x=>update(v.key,"sku",x))}{field("Price (PHP)",rows[v.key].price,x=>update(v.key,"price",x),"decimal-pad")}{field("Opening stock",rows[v.key].stock,x=>update(v.key,"stock",x),"number-pad")}{field("Low stock",rows[v.key].low,x=>update(v.key,"low",x),"number-pad")}</View></View>)}
+ {preview.combinations.map(v=><View key={v.key} style={{gap:6,borderWidth:1,borderColor:C.border,borderRadius:C.radiusControl,padding:8}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>{v.label}</Text><View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{field("SKU",rows[v.key].sku,x=>update(v.key,"sku",x))}{field("Price (PHP)",rows[v.key].price,x=>update(v.key,"price",x),"decimal-pad")}{field("Opening stock",rows[v.key].stock,x=>update(v.key,"stock",x),"number-pad")}{field("Low stock",rows[v.key].low,x=>update(v.key,"low",x),"number-pad")}</View></View>)}
  </>}
- {error?<Text accessibilityRole="alert" style={{color:C.red}}>{error}</Text>:null}</ScrollView>
+ {error?<Text accessibilityRole="alert" style={{fontSize:UI_TYPE.body,color:C.red}}>{error}</Text>:null}</ScrollView>
  <View style={{flexDirection:"row",justifyContent:"flex-end",flexWrap:"wrap",gap:8}}><Button compact secondary label="Cancel" disabled={busy} onPress={close}/>{preview?<><Button compact secondary label="Back" disabled={busy} onPress={()=>{setPreview(null);setError("");}}/><Button compact label={busy?"Saving...":"Save "+preview.combinations.length+" variants"} disabled={busy} onPress={()=>void save()}/></>:<Button compact label="Generate variants" onPress={generate}/>}</View>
  </View></View></Modal>;
 }

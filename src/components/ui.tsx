@@ -174,7 +174,7 @@ export function FilterDropdown({
       <View style={{flex:1}}>
         <Pressable accessibilityLabel="Dismiss menu" onPress={close} style={StyleSheet.absoluteFill}/>
         <View style={{position:"absolute",left,top,width:menuWidth,maxHeight:menuHeight,padding:4,borderRadius:C.radiusControl,borderWidth:1,borderColor:C.border,backgroundColor:C.white,elevation:8,shadowColor:"#000",shadowOpacity:0.16,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
-          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:!actionMode&&o.value===value,disabled:unavailable}} disabled={unavailable} onPress={()=>{close();if(!unavailable)onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,paddingVertical:8,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"600"}}>{o.label}</Text>{!actionMode&&o.value===value?<Text style={{color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">{options.map(o=><Pressable key={o.value} accessibilityRole="button" accessibilityState={{selected:!actionMode&&o.value===value,disabled:unavailable}} disabled={unavailable} onPress={()=>{close();if(!unavailable)onSelect(o.value);}} style={({pressed})=>({minHeight:TOUCH_TARGET,paddingHorizontal:10,paddingVertical:8,flexDirection:"row",alignItems:"center",gap:8,borderRadius:C.radiusControl,backgroundColor:o.value===value?C.pale:pressed?C.surfaceAlt:C.white})}><Text style={{flex:1,color:C.text,fontSize:UI_TYPE.body,fontWeight:o.value===value?"800":"600"}}>{o.label}</Text>{!actionMode&&o.value===value?<Text style={{fontSize:UI_TYPE.body,color:C.greenMid,fontWeight:"800"}}>✓</Text>:null}</Pressable>)}</ScrollView>
         </View>
       </View>
     </Modal>
@@ -196,7 +196,7 @@ export function ScreenHeader({
   const { colors: C } = useTheme();
   return (
     <View style={{ width: "100%", gap: 3 }}>
-      <Text style={{ fontSize: 22, fontWeight: "900", color: C.text }}>
+      <Text style={{ fontSize:UI_TYPE.heading, fontWeight: "900", color: C.text }}>
         {title}
       </Text>
       {description ? (
@@ -303,7 +303,7 @@ export function TablePanel({
       ]}
     >
       {title || description ? <View style={{ gap: 3 }}>
-        {title ? <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: "900", color: C.text }}>{title}</Text> : null}
+        {title ? <Text accessibilityRole="header" style={{ fontSize:UI_TYPE.emphasis, fontWeight: "900", color: C.text }}>{title}</Text> : null}
         {description ? (
           <Text style={{ fontSize: UI_TYPE.body, color: C.muted }}>{description}</Text>
         ) : null}

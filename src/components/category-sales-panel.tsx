@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../theme/ui-metrics";
 import React from "react";
 import { Text, View } from "react-native";
 import { Panel } from "@/components/ui";
@@ -20,7 +21,7 @@ export function CategorySalesPanel({
 
   return (
     <Panel>
-      <Text style={{ fontWeight: "800", color: C.text }}>
+      <Text style={{fontSize:UI_TYPE.body, fontWeight: "800", color: C.text }}>
         Gross sales by category · Today
       </Text>
       {categorySales.length ? (
@@ -34,11 +35,11 @@ export function CategorySalesPanel({
                 gap: 8,
               }}
             >
-              <Text style={{ color: C.text, fontSize: 14, flex: 1 }}>
+              <Text style={{ color: C.text, fontSize: UI_TYPE.body, flex: 1 }}>
                 {item.category}
               </Text>
               <Text
-                style={{ color: C.text, fontWeight: "800", fontSize: 14 }}
+                style={{ color: C.text, fontWeight: "800", fontSize: UI_TYPE.body }}
               >
                 {money(item.total)}
               </Text>
@@ -63,7 +64,7 @@ export function CategorySalesPanel({
           </View>
         ))
       ) : (
-        <Text style={{ color: C.muted }}>
+        <Text style={{fontSize:UI_TYPE.body, color: C.muted }}>
           No category sales recorded today.
         </Text>
       )}

@@ -1,3 +1,4 @@
+import {UI_TYPE} from "../../theme/ui-metrics";
 import React,{useRef,useState} from "react";
 import {View,Text,Platform} from "react-native";
 import {Button,InlineNotice} from "../../components/ui";
@@ -25,7 +26,7 @@ export function ReceiptActions({businessId,identity,autoStatus,disabled=false}:{
  }
  return <View style={{gap:6}}>
   <View style={{flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:8}}>
-   <Text style={{color:C.muted,flexGrow:1,fontSize:13}}>{autoStatus==="checking"?"Preparing receipt…":autoStatus==="saved"?"PDF saved locally":autoStatus==="failed"?"Automatic receipt unavailable. Retry below.":"PDF transaction receipt"}</Text>
+   <Text style={{color:C.muted,flexGrow:1,fontSize:UI_TYPE.caption}}>{autoStatus==="checking"?"Preparing receipt…":autoStatus==="saved"?"PDF saved locally":autoStatus==="failed"?"Automatic receipt unavailable. Retry below.":"PDF transaction receipt"}</Text>
    <Button compact secondary busy={busy==="save"} disabled={disabled||busy!==null} label="Save in UniPOS" onPress={()=>void run("save")}/>
    <Button compact secondary busy={busy==="share"} disabled={disabled||busy!==null} label="Share PDF" onPress={()=>void run("share")}/>
    {Platform.OS==="android"?<Button compact secondary busy={busy==="export"} disabled={disabled||busy!==null} label="Export to folder" onPress={()=>void run("export")}/>:null}
