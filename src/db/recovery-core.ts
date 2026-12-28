@@ -20,6 +20,7 @@ import {BACKUP_TABLES,type Backup,type Row,type TableName,validateBackup} from "
 import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables} from "./universal-backup";
 import {deleteUniversalTables,insertUniversalTables,readUniversalTables} from "./universal-persistence";
 import {collectBackupImages} from "./backup-images";
+import {insertBoundRows} from "./bulk-insert";
 const names=Object.keys(BACKUP_TABLES) as TableName[];
 const operational=["sale_items","audit_logs","sales","products","business_categories"] as const;
 export async function assertNoPending(db:CheckoutDatabase){
@@ -121,7 +122,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  }
  for(const table of ["business_categories","products","sales","sale_items","audit_logs"] as const){
   const cols=BACKUP_TABLES[table];
-  for(const row of b.tables[table])await db.runAsync("INSERT INTO "+table+"("+cols.join(",")+") VALUES("+cols.map(()=>"?").join(",")+")",cols.map(c=>c==="image_uri"?image(row[c]):row[c]));
+  await insertBoundRows(db,"INSERT INTO "+table+"("+cols.join(",")+") VALUES ",cols.length,b.tables[table].map(row=>cols.map(c=>c==="image_uri"?image(row[c]):row[c])));
  }
  if(engine==="universal"&&b.universal)await insertUniversalTables(db,target,{...b.universal,universal_products:b.universal.universal_products.map(row=>({...row,image_uri:image(row.image_uri)}))});
  if(b.variants)await insertVariantTables(db,b.variants);
@@ -139,7 +140,7 @@ export async function replaceBusinessRecords(db:CheckoutDatabase,input:Backup,bu
  if(b.settlements)await insertSettlementRows(db,b.settlements);
  if(b.warrantyClaims)await insertWarrantyClaims(db,b.warrantyClaims);
  if(b.businessFeatures!==undefined)await writeBusinessFeatures(db,target,b.businessFeatures);
- for(const row of b.catalogActivity??[])await db.runAsync("INSERT INTO catalog_activity("+CATALOG_ACTIVITY_COLUMNS.join(",")+") VALUES("+CATALOG_ACTIVITY_COLUMNS.map(()=>"?").join(",")+")",CATALOG_ACTIVITY_COLUMNS.map(c=>row[c]));
+ await insertBoundRows(db,"INSERT INTO catalog_activity("+CATALOG_ACTIVITY_COLUMNS.join(",")+") VALUES ",CATALOG_ACTIVITY_COLUMNS.length,(b.catalogActivity??[]).map(row=>CATALOG_ACTIVITY_COLUMNS.map(c=>row[c])));
  await db.runAsync("UPDATE business_profiles SET operational_engine=? WHERE id=?",[engine,target]);
  await integrity(db);
  if(JSON.stringify(await readBusinessFeatures(db,target))!==JSON.stringify(b.businessFeatures))throw Error("Feature recovery mismatch.");

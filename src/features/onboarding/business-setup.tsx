@@ -12,6 +12,7 @@ import {demoCatalog} from "@/templates/demo-catalog";
 import * as DocumentPicker from "expo-document-picker";
 import {restoreBackup} from "@/db/backup-repository";
 import {validateBackup,type Backup} from "@/db/backup-format";
+import {readBackupFile} from "@/db/backup-file";
 import React,{useRef,useState} from "react";
 import { Image, ScrollView, Text, View, Pressable, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -53,9 +54,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   async function selectRecovery(){
     setRecovery(null);setRecoveryConfirm("");
     const result=await DocumentPicker.getDocumentAsync({type:"application/json",copyToCacheDirectory:true});if(result.canceled)return;
-    if((result.assets[0].size??0)>50_000_000)throw Error("Backup exceeds 50 MB.");
-    const text=await FileSystem.readAsStringAsync(result.assets[0].uri);if(text.length>50_000_000)throw Error("Backup exceeds 50 MB.");
-    setRecovery(validateBackup(JSON.parse(text)));
+    setRecovery(validateBackup(await readBackupFile(result.assets[0].uri,result.assets[0].size)));
   }
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);

@@ -19,6 +19,7 @@ import type {BusinessProfile} from "@/business/types";
 import {updateBusinessProfile} from "@/db/business-repository";
 import {exportBackup,restoreBackup} from "@/db/backup-repository";
 import {validateBackup,type Backup} from "@/db/backup-format";
+import {readBackupFile,writeBackupFile} from "@/db/backup-file";
 export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved,onRestored,features,canCustomize=false}:{visible:boolean;profile:BusinessProfile;canRestore:boolean;features?:BusinessFeatures;canCustomize?:boolean;onClose:()=>void;onProfileSaved:()=>Promise<void>;onRestored:()=>void}){
  const {colors:C}=useTheme();
  const [name,setName]=useState(profile.name),[address,setAddress]=useState(profile.address??""),[contact,setContact]=useState(profile.contact??""),[logo,setLogo]=useState(profile.logoUri);
@@ -36,7 +37,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  async function saveFile(b:Backup,recovery=false){
   const base=FS.documentDirectory;if(!base)throw Error("Local storage unavailable.");
   const uri=base+"unipos-"+(recovery?"recovery-":"backup-")+Date.now()+".json";
-  await FS.writeAsStringAsync(uri,JSON.stringify(b));return uri;
+  return writeBackupFile(uri,b);
  }
  async function chooseLogo(){
   if(!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted)throw Error("Photo permission required.");
@@ -47,9 +48,7 @@ export function SettingsModal({visible,profile,canRestore,onClose,onProfileSaved
  async function pick(){
   setBackup(null);setConfirm("");
   const result=await Picker.getDocumentAsync({type:"application/json",copyToCacheDirectory:true});if(result.canceled)return;
-  if((result.assets[0].size??0)>50_000_000)throw Error("Backup exceeds 50 MB.");
-  const text=await FS.readAsStringAsync(result.assets[0].uri);if(text.length>50_000_000)throw Error("Backup exceeds 50 MB.");
-  const b=validateBackup(JSON.parse(text));if(b.tables.business_profiles[0].id!==profile.id)throw Error("Backup belongs to another business.");
+  const b=validateBackup(await readBackupFile(result.assets[0].uri,result.assets[0].size));if(b.tables.business_profiles[0].id!==profile.id)throw Error("Backup belongs to another business.");
   setBackup(b);
  }
  async function restore(){

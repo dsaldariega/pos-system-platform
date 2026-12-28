@@ -17,8 +17,9 @@ import {UNIVERSAL_BACKUP_COLUMNS,universalNames,emptyUniversalTables,validateUni
 import type {Row} from "./backup-format";
 import {previewLegacyCatalog} from "./legacy-conversion";
 import {createWriteQueue} from "./write-queue";
+import {insertBoundRows} from "./bulk-insert";
 
-/** These helpers require an exclusively owned connection. Not wired to the live legacy app. */
+/** Caller owns the connection/queue and any required transaction. */
 export async function readUniversalTables(db:CheckoutDatabase,businessId:string):Promise<UniversalBackupTables>{
  const tables=emptyUniversalTables();
  for(const table of universalNames)tables[table]=await db.getAllAsync<Row>("SELECT "+UNIVERSAL_BACKUP_COLUMNS[table].join(",")+" FROM "+table+" WHERE business_id=?",[businessId]);
@@ -28,7 +29,7 @@ export async function insertUniversalTables(db:CheckoutDatabase,businessId:strin
  const tables=validateUniversalTables(input,businessId);
  for(const table of universalNames){
   const columns=UNIVERSAL_BACKUP_COLUMNS[table];
-  for(const row of tables[table])await db.runAsync("INSERT INTO "+table+"("+columns.join(",")+") VALUES("+columns.map(()=>"?").join(",")+")",columns.map(c=>row[c]));
+  await insertBoundRows(db,"INSERT INTO "+table+"("+columns.join(",")+") VALUES ",columns.length,tables[table].map(row=>columns.map(c=>row[c])));
  }
 }
 export async function deleteUniversalTables(db:CheckoutDatabase,businessId:string){

@@ -1,10 +1,11 @@
+import {serializeBackupFile} from "./backup-size";
 import {normalizeBackupForUniversal} from "./upgrade-backup";
 import * as FS from "expo-file-system/legacy";
 import {getDb} from "./database";
 import {serializeWrite} from "./write-queue";
 import {validateBackup,type Backup,type Row} from "./backup-format";
 import {snapshotBackup,replaceBusinessRecords,assertRestoreIdentity,assertNoPending} from "./recovery-core";
-/** All live writers must share serializeWrite; canonical host is not activated yet. */
+/** All live writers and canonical reads share serializeWrite. */
 export async function exportBackup():Promise<Backup>{
  const db=await getDb();
  return serializeWrite(async()=>{
@@ -15,7 +16,7 @@ export async function exportBackup():Promise<Backup>{
  });
 }
 export async function restoreBackup(input:unknown,businessId:string|null){
- const original=validateBackup(JSON.parse(JSON.stringify(input)));
+ const original=validateBackup(JSON.parse(serializeBackupFile(input)));
  if(businessId!==null&&original.tables.business_profiles[0].id!==businessId)throw Error("Backup belongs to a different business.");
  const db=await getDb();
  // Hold the same queue through identity checks, staging and commit. No other

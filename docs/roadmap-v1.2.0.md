@@ -8,7 +8,8 @@ v1.1.0 remains the published version. The v1.1.1 UI/UX polish is an internal mil
 - [x] Shared busy-button feedback, disabled dropdowns with stale measurement protection, shared pagination, distinct loading/empty/error states in operational tables, contextual catalog guidance and Settings success/error/warning feedback. Existing thumbnail fallback and dialog backdrop patterns reviewed; no replacement artwork or global modal rewrite needed from source review.
 - [ ] Device review of icon alignment, image placeholders, dialog dimensions, table/filter wrapping and accessibility text scaling.
 - [ ] Review dark-mode contrast and narrow landscape layouts with real device screenshots.
-- [ ] Address confirmed stability issues without unnecessary schema changes.
+- [x] Source-level stability pass: consistent 50 MB UTF-8 backup file checks on import/export/recovery, fail closed before destructive reset/restore if a recovery file cannot be written, bounded bulk inserts for legacy/canonical restore and catalog activity, and retryable canonical session startup.
+- [ ] Validate large backups, disk-full errors, recovery rollback, and performance on physical devices. Full-memory JSON processing remains; larger than 50 MB backups need a future storage/format strategy. Reporting date predicates retained pending profiling.
 
 Shared appearance and feedback source changes are implemented; automated checks and device validation have not been run.
 
