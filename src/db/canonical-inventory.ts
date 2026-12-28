@@ -1,3 +1,4 @@
+import {stockRevision,type StockCount} from "./stocktaking";
 import {stockCost,combinedCost,recordCostAddition} from "./profit-core";
 import {saveSupplier,archiveSupplier,recordPurchase,type SupplierDraft,type PurchaseInput} from "./purchasing";
 import {normalizeBarcodes,replaceProductBarcodes} from "./product-barcodes";
@@ -288,6 +289,46 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     await deductLot(db,businessId,id,lotId,quantity,kind==="damage"?"damage":"deduction",reference);
     const next=await movement(businessId,p,kind,-quantity,reference,true);
     await assertLotBalance(db,businessId,id,next);return next;
+   });
+  },
+  reconcileStock(businessId:string,revision:number,counts:readonly StockCount[],reason:string){
+   const rows=counts.map(r=>({...r})),note=reason.trim();
+   return transaction(businessId,async()=>{
+    if(!Number.isSafeInteger(revision)||revision<0||!note||note.length>240||!rows.length||rows.length>500)throw Error("Enter a reason (up to 240 characters) and 1–500 counted rows.");
+    if(await stockRevision(db,businessId)!==revision)throw Error("Inventory changed since the count started. Reload and recount.");
+    const seen=new Set<string>();
+    for(const r of rows){
+     const key=r.productId+":"+(r.lotId??"product");
+     if(!Number.isSafeInteger(r.productId)||r.productId<=0||r.lotId!==undefined&&(!Number.isSafeInteger(r.lotId)||r.lotId<=0)||!isStockUnit(r.unit)||![r.expected,r.counted].every(n=>Number.isSafeInteger(n)&&n>=0)||seen.has(key))throw Error("Invalid or duplicate count.");
+     seen.add(key);
+     const p=await getProduct(businessId,r.productId);
+     if(p.stock_unit!==r.unit||await isService(db,businessId,p.id)||await isMadeToOrder(db,businessId,p.id)||await serialConfig(db,businessId,p.id))throw Error("Product requires a different inventory workflow.");
+     if(await isBatchTracked(db,businessId,p.id)){
+      if(r.lotId===undefined)throw Error("Count each batch separately.");
+      const lot=(await assertLotBalance(db,businessId,p.id,p.stock_units)).find(l=>l.id===r.lotId);
+      if(!lot||lot.quantity!==r.expected)throw Error("Batch changed. Reload and recount.");
+      if(r.counted>r.expected&&!lot.batch_number)throw Error("Surplus with unknown batch identity must be received in batch management.");
+     }else if(r.lotId!==undefined||p.stock_units!==r.expected)throw Error("Stock changed. Reload and recount.");
+    }
+    const token=(await db.getFirstAsync<{token:string}>("SELECT lower(hex(randomblob(16))) token"))?.token;
+    if(!token)throw Error("Cannot create stocktake reference.");
+    const reference="STOCKTAKE-"+token+" · "+note;
+    let changed=0;
+    // Apply deductions before additions, preserving lot and aggregate balances after every write.
+    for(const r of [...rows].sort((a,b)=>Number(a.counted>a.expected)-Number(b.counted>b.expected))){
+     const delta=r.counted-r.expected;if(!delta)continue;
+     const p=await getProduct(businessId,r.productId);
+     if(r.lotId!==undefined){
+      const lot=(await assertLotBalance(db,businessId,p.id,p.stock_units)).find(l=>l.id===r.lotId)!;
+      const ref=reference+" · Lot #"+lot.id+" · counted "+r.counted+" "+r.unit;
+      if(delta<0)await deductLot(db,businessId,p.id,lot.id,-delta,"deduction",ref);
+      else await addLot(db,businessId,p.id,delta,lot.batch_number,lot.expiry_date,"restock",ref);
+      const next=await movement(businessId,p,"adjustment",delta,ref,true);
+      await assertLotBalance(db,businessId,p.id,next);
+     }else await movement(businessId,p,"adjustment",delta,reference+" · counted "+r.counted+" "+r.unit);
+     changed++;
+    }
+    return {changed,reference};
    });
   },
   adjust(businessId:string,id:number,kind:"restock"|"adjustment"|"damage",delta:number,reference:string,purchase?:PurchaseInput){

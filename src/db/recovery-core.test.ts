@@ -775,3 +775,30 @@ test("register counts exchange credit and deposit cash exactly once across shift
  const backup=await snapshotBackup(db,async()=>"");assert.equal(backup.schemaVersion,35);assert.equal(backup.register?.sessions.length,2);assert.equal(backup.profit?.expenses.length,1);
  }finally{sqlite.close();}
 });
+
+test("stocktake preserves batch identity and serial constraints across backup restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b");
+ const draft={sku:"W",name:"Water",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece" as const,openingStock:2,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece" as const,stockPerOption:1,priceCentavos:1500,quantityScale:1}]};
+ const id=await s.inventory.create("b",draft);
+ await s.inventory.enableBatches("b",id);await s.inventory.receiveBatch("b",id,5,"B1","2099-12-31","delivery");
+ const serialId=await s.inventory.create("b",{...draft,sku:"DEVICE",name:"Device"});
+ await s.inventory.enrollSerials("b",serialId,["A","B"],365);
+ const snap=await s.stocktakeSnapshot();
+ const row={productId:id,lotId:1,unit:"piece" as const,expected:2,counted:0};
+ await assert.rejects(s.inventory.reconcileStock("b",snap.revision,[{...row,counted:3}],"Count"),/unknown batch identity/);
+ await assert.rejects(s.inventory.reconcileStock("b",snap.revision,[{productId:serialId,unit:"piece",expected:2,counted:1}],"Count"),/different inventory workflow/);
+ await assert.rejects(s.inventory.reconcileStock("b",snap.revision,[{productId:id,unit:"piece",expected:7,counted:6}],"Count"),/each batch/);
+ const result=await s.inventory.reconcileStock("b",snap.revision,[row,{...row,lotId:2,expected:5,counted:8}],"Count");
+ assert.equal(result.changed,2);
+ const p=(await s.catalog()).find(p=>p.id===id)!;
+ assert.equal(p.stockQuantity,8);assert.deepEqual(p.lots?.map(l=>l.quantity),[0,5,3]);
+ assert.equal(p.lots?.[2].batch_number,"B1");assert.equal(p.lots?.[2].expiry_date,"2099-12-31");
+ const backup=await snapshotBackup(a.db,async()=>"");
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=await createCanonicalSession(b.db,"b").catalog();
+ assert.equal(restored.find(p=>p.id===id)?.stockQuantity,8);
+ assert.deepEqual(restored.find(p=>p.id===serialId)?.serialTracking?.available,["A","B"]);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
