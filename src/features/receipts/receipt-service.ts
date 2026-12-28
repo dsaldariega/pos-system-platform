@@ -34,10 +34,26 @@ export function saveReceiptPdf(businessId:string,identity:ReceiptIdentity,automa
     const target=dir+key.source+"-"+key.id+".pdf";
     const info=await FS.getInfoAsync(result.uri);
     if(!info.exists||info.isDirectory||!info.size)throw Error("PDF generation returned an empty file.");
-    await FS.deleteAsync(target,{idempotent:true});
-    await FS.moveAsync({from:result.uri,to:target});
-    const saved=await FS.getInfoAsync(target);
-    if(!saved.exists||saved.isDirectory||saved.size!==info.size)throw Error("Receipt file could not be verified.");
+    const stage=target+".stage",previous=target+".previous";
+    // Recover a prior interrupted replacement before changing either file.
+    const current=await FS.getInfoAsync(target),old=await FS.getInfoAsync(previous);
+    if(old.exists){if(!current.exists)await FS.moveAsync({from:previous,to:target});else await FS.deleteAsync(previous,{idempotent:true});}
+    await FS.deleteAsync(stage,{idempotent:true});
+    try{
+     await FS.copyAsync({from:result.uri,to:stage});
+     const staged=await FS.getInfoAsync(stage);
+     if(!staged.exists||staged.isDirectory||staged.size!==info.size)throw Error("Receipt file could not be verified.");
+     if((await FS.getInfoAsync(target)).exists)await FS.moveAsync({from:target,to:previous});
+     try{
+      await FS.moveAsync({from:stage,to:target});
+      const saved=await FS.getInfoAsync(target);
+      if(!saved.exists||saved.isDirectory||saved.size!==info.size)throw Error("Receipt replacement could not be verified.");
+     }catch(e){
+      if((await FS.getInfoAsync(previous)).exists){await FS.deleteAsync(target,{idempotent:true});await FS.moveAsync({from:previous,to:target});}
+      throw e;
+     }
+     await FS.deleteAsync(previous,{idempotent:true}).catch(()=>{});
+    }finally{await FS.deleteAsync(stage,{idempotent:true}).catch(()=>{});}
     return target;
    });
   }finally{await FS.deleteAsync(result.uri,{idempotent:true}).catch(()=>{});}

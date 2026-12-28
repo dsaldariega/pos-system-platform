@@ -42,7 +42,7 @@ test("held carts survive restart without reserving stock; failed resume preserve
  assert.equal((await reopened.sales()).length,0);
  assert.deepEqual(await createCanonicalSession(db,"other").heldOrders(),[]);
  await assert.rejects(createCanonicalSession(db,"other").discardHeld(held.id),/unavailable/);
- await assert.rejects(assertNoPending(db),/held orders/);
+ await assertNoPending(db);
  const pending={requestId:"unrelated",tenderCentavos:1500,lines:checkoutLines(appendCanonicalLine([],product,"piece",1))};
  await reopened.prepare(pending);
  await assert.rejects(reopened.resumeHeld(held.id),/pending checkout/);
@@ -54,12 +54,14 @@ test("held carts survive restart without reserving stock; failed resume preserve
  sqlite.prepare("UPDATE selling_options SET price_centavos=1500 WHERE business_id=? AND product_id=?").run("b",id);
  const restored=await reopened.resumeHeld(held.id);
  assert.deepEqual(checkoutLines(restored.cart),checkoutLines(cart));
- assert.equal((await reopened.heldOrders()).length,0);
- await assert.rejects(reopened.resumeHeld(held.id),/unavailable/);
- const request={requestId:"resumed",tenderCentavos:3000,lines:checkoutLines(restored.cart)};
+ assert.equal((await reopened.heldOrders()).length,1);
+ assert.equal((await createCanonicalSession(db,"b").heldOrders()).length,1);
+ const request={requestId:"resumed",tenderCentavos:3000,lines:checkoutLines(restored.cart),heldOrderId:held.id};
  await reopened.prepare(request);await reopened.checkout(request);await reopened.resolve(request.requestId);
  assert.equal((await reopened.catalog())[0].stockQuantity,8);
  assert.equal((await reopened.sales()).length,1);
+ assert.equal((await reopened.heldOrders()).length,0);
+ await assert.rejects(reopened.resumeHeld(held.id),/unavailable/);
  const next=appendCanonicalLine([],(await reopened.catalog())[0],"piece",1);
  await reopened.hold(checkoutLines(next),1500);
  await reopened.discardHeld((await reopened.heldOrders())[0].id);

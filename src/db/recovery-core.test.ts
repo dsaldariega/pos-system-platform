@@ -802,3 +802,25 @@ test("stocktake preserves batch identity and serial constraints across backup re
  assert.deepEqual(restored.find(p=>p.id===serialId)?.serialTracking?.available,["A","B"]);
  }finally{a.sqlite.close();b.sqlite.close();}
 });
+
+test("held drafts are backed up and restored, including resumed edits and checkout recovery",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(a.db,"b");
+ await s.inventory.create("b",{sku:"W",name:"Water",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const product=(await s.catalog())[0];await s.hold(checkoutLines(appendCanonicalLine([],product,"piece",1)),1500);
+ const [held]=await s.heldOrders();await s.resumeHeld(held.id);
+ const edited=checkoutLines(appendCanonicalLine([],product,"piece",2));await s.hold(edited,3000,held.id);
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,36);
+ assert.equal(backup.heldOrders?.length,1);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.heldOrders())[0].totalCentavos,3000);
+ const request={requestId:"held-recovery",tenderCentavos:3000,lines:edited,heldOrderId:held.id};
+ await restored.prepare(request);await restored.resolve(request.requestId,true);
+ assert.equal((await restored.heldOrders()).length,1);
+ await restored.prepare(request);await restored.checkout(request);
+ const reopened=createCanonicalSession(b.db,"b");assert.equal((await reopened.heldOrders()).length,1);
+ assert.equal((await reopened.checkout(request)).replayed,true);await reopened.resolve(request.requestId);
+ assert.equal((await reopened.heldOrders()).length,0);assert.equal((await reopened.catalog())[0].stockQuantity,8);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});

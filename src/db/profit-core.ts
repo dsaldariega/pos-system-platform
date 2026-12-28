@@ -36,7 +36,9 @@ export async function createProfitSchema(db:MigrationDatabase){
 export async function stockCost(db:CheckoutDatabase,b:string,productId:number,taken:number){
  const p=await db.getFirstAsync<{stock_units:number}>("SELECT stock_units FROM universal_products WHERE business_id=? AND id=?",[b,productId]);
  if(!p)return null;
- const rows=await db.getAllAsync<CostMovement>("SELECT m.delta,m.balance_after,COALESCE(a.cost_centavos,r.total_centavos) incoming FROM stock_movements m LEFT JOIN purchase_receipts r ON r.business_id=m.business_id AND r.movement_id=m.id LEFT JOIN cost_additions a ON a.business_id=m.business_id AND a.movement_id=m.id WHERE m.business_id=? AND m.product_id=? ORDER BY m.id",[b,productId]);
+ // A fully depleted pool resets its value to zero; earlier history cannot affect later cost.
+ const anchor=(await db.getFirstAsync<{id:number}>("SELECT COALESCE(MAX(id),0) id FROM stock_movements WHERE business_id=? AND product_id=? AND balance_after=0",[b,productId]))?.id??0;
+ const rows=await db.getAllAsync<CostMovement>("SELECT m.delta,m.balance_after,COALESCE(a.cost_centavos,r.total_centavos) incoming FROM stock_movements m LEFT JOIN purchase_receipts r ON r.business_id=m.business_id AND r.movement_id=m.id LEFT JOIN cost_additions a ON a.business_id=m.business_id AND a.movement_id=m.id WHERE m.business_id=? AND m.product_id=? AND m.id>? ORDER BY m.id",[b,productId,anchor]);
  return allocateCost(replayCostPool(rows,p.stock_units),p.stock_units,taken);
 }
 export async function snapshotSaleCost(db:CheckoutDatabase,b:string,saleId:number,lineNo:number,cost:number|null){

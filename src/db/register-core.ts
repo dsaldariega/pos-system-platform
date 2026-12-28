@@ -43,6 +43,12 @@ export async function registerTotals(db:CheckoutDatabase,b:string,s:RegisterSess
  const returns=await sum("SELECT COALESCE(SUM(r.quantity*d.unit_centavos),0) n FROM container_returns r JOIN container_deposits d ON d.business_id=r.business_id AND d.id=r.deposit_id WHERE r.business_id=? AND r.id>? AND r.id<=?",[b,a.returned,z.returned]);
  const added=await sum("SELECT COALESCE(SUM(amount),0) n FROM cash_movements WHERE business_id=? AND session_id=? AND kind='in'",[b,s.id]);
  const withdrawn=await sum("SELECT COALESCE(SUM(amount),0) n FROM cash_movements WHERE business_id=? AND session_id=? AND kind='out'",[b,s.id]);
+ return finishTotals(s,{sales,refunds,deposits,returns,added,withdrawn});
+}
+type RegisterAmounts={sales:number;refunds:number;deposits:number;returns:number;added:number;withdrawn:number};
+function finishTotals(s:RegisterSession,a:RegisterAmounts){
+ const {sales,refunds,deposits,returns,added,withdrawn}=a;
+ if(!Object.values(a).every(natural))throw Error("Cash total exceeds supported range.");
  const expected=Number(BigInt(s.opening)+BigInt(sales)-BigInt(refunds)+BigInt(deposits)-BigInt(returns)+BigInt(added)-BigInt(withdrawn));
  if(!Number.isSafeInteger(expected))throw Error("Cash balance exceeds supported range.");
  if(s.closed_at&&s.expected!==expected)throw Error("Closed register totals do not reconcile.");
@@ -70,7 +76,19 @@ export async function registerReport(db:CheckoutDatabase,b:string,from:string,to
  if(!validDateKey(from)||!validDateKey(to)||from>to)throw Error("Invalid register period.");
  const rows=await db.getAllAsync<RegisterSession>("SELECT "+SC.join(",")+" FROM cash_sessions WHERE business_id=? AND day BETWEEN ? AND ? ORDER BY id DESC LIMIT 1001",[b,from,to]);
  if(rows.length>1000)throw Error("Select a shorter period (maximum 1000 sessions).");
- const result=[];for(const s of rows)result.push(await registerTotals(db,b,s));return result;
+ if(!rows.length)return [];
+ // One SQLite statement computes the six amounts for each session, avoiding six bridge calls per row.
+ const z=await bounds(db,b);
+ const amounts=await db.getAllAsync<RegisterAmounts&{id:number}>(`SELECT s.id,
+  (SELECT COALESCE(SUM(x.total_centavos),0) FROM universal_sales x WHERE x.business_id=s.business_id AND x.id>s.start_sale AND x.id<=COALESCE(s.end_sale,?)) sales,
+  (SELECT COALESCE(SUM(x.total_centavos),0) FROM sale_refunds x WHERE x.business_id=s.business_id AND x.id>s.start_refund AND x.id<=COALESCE(s.end_refund,?)) refunds,
+  (SELECT COALESCE(SUM(x.quantity*x.unit_centavos),0) FROM container_deposits x WHERE x.business_id=s.business_id AND x.id>s.start_issue AND x.id<=COALESCE(s.end_issue,?)) deposits,
+  (SELECT COALESCE(SUM(x.quantity*d.unit_centavos),0) FROM container_returns x JOIN container_deposits d ON d.business_id=x.business_id AND d.id=x.deposit_id WHERE x.business_id=s.business_id AND x.id>s.start_return AND x.id<=COALESCE(s.end_return,?)) returns,
+  (SELECT COALESCE(SUM(x.amount),0) FROM cash_movements x WHERE x.business_id=s.business_id AND x.session_id=s.id AND x.kind='in') added,
+  (SELECT COALESCE(SUM(x.amount),0) FROM cash_movements x WHERE x.business_id=s.business_id AND x.session_id=s.id AND x.kind='out') withdrawn
+ FROM cash_sessions s WHERE s.business_id=? AND s.day BETWEEN ? AND ?`,[z.sale,z.refund,z.issue,z.returned,b,from,to]);
+ const byId=new Map(amounts.map(({id,...a})=>[id,a]));
+ return rows.map(s=>{const a=byId.get(s.id);if(!a)throw Error("Register report changed.");return finishTotals(s,a);});
 }
 export type RegisterTotals=Awaited<ReturnType<typeof registerTotals>>;
 export function summarizeRegisters(rows:readonly RegisterTotals[]){
