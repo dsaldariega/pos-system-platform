@@ -1,3 +1,4 @@
+import {formatPhilippineDateTime} from "../pos/report-period";
 import {receiptCashTotals,type ReceiptDocument} from "../../db/receipt-core";
 const htmlEntities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
 export const escapeReceiptText=(value:unknown)=>String(value??"").replace(/[&<>"']/g,v=>htmlEntities[v]??v);
@@ -15,7 +16,7 @@ export function receiptHtml(doc:ReceiptDocument,logo:string|null=null){
  '@page{margin:24px}*{box-sizing:border-box}body{font:13px Arial,sans-serif;color:#17231d;margin:0;overflow-wrap:anywhere}header{text-align:center;border-bottom:2px solid #087f5b;padding-bottom:12px;margin-bottom:12px}.logo{max-width:100px;max-height:64px;object-fit:contain}h1{font-size:21px;margin:6px 0}h2{font-size:15px;margin:7px 0}.muted{color:#59665e;font-size:11px}.sample{font-weight:bold;color:#92400e}table{border-collapse:collapse;width:100%;table-layout:fixed}thead{display:table-header-group}th,td{padding:7px 3px;border-bottom:1px solid #dce4de;vertical-align:top;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid;page-break-inside:avoid}.amount{text-align:right;font-variant-numeric:tabular-nums}.totals{margin-top:12px;page-break-inside:avoid}.total{font-size:16px;font-weight:bold;color:#064e3b}footer{text-align:center;margin-top:16px;font-size:10px;color:#59665e}</style></head><body><header>'+img+
  '<h1>'+e(brand.name)+'</h1>'+ (brand.address?'<div>'+e(brand.address)+'</div>':'')+(brand.contact?'<div>'+e(brand.contact)+'</div>':'')+
  '<h2>Transaction receipt</h2>'+(brand.sample?'<div class="sample">SAMPLE BUSINESS — NOT A REAL SALE</div>':'')+
- '<div>'+e(sale.invoice_no)+'</div><div class="muted">'+e(sale.created_at||"Date unavailable")+(sale.created_at?" (stored timestamp)":"")+'</div></header>'+
+ '<div>'+e(sale.invoice_no)+'</div><div class="muted">'+e(sale.created_at?formatPhilippineDateTime(sale.created_at):"Date unavailable")+'</div></header>'+
  '<table><thead><tr><th style="width:66%">Item / quantity</th><th class="amount">Amount</th></tr></thead><tbody>'+
  lines.map(l=>'<tr><td><strong>'+e(l.productName)+'</strong><div class="muted">'+e(l.optionLabel)+' · '+e(l.stockLabel)+'</div><div class="muted">Recorded option price: '+e(money(l.priceCentavos))+'</div></td><td class="amount">'+e(money(l.totalCentavos))+'</td></tr>').join("")+
  '</tbody></table><table class="totals"><tbody>'+row("Recorded sale total",money(t.total))+

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Text } from "react-native";
 import type { Sale } from "@/types";
-import {localDateKey,reportDate,reportTimestamp} from "@/features/pos/report-period";
+import {localDateKey,reportDate,formatPhilippineDateTime} from "@/features/pos/report-period";
 type HistoryRow=Pick<Sale,"id"|"invoice_no"|"created_at"|"total_amount"|"item_count"|"items_summary">&{key?:string};
 import { useTheme } from "@/context/theme";
 import { Button, Input, FilterDropdown, TablePanel } from "@/components/ui";
@@ -114,21 +114,11 @@ export function SalesHistoryTable({
           },
           {
             key: "date",
-            label: "DATE",
-            width: 116,
+            label: "DATE / TIME",
+            width: 225,
             render: (s) => (
-              <Text style={{ fontSize: 14, color: C.text }}>
-                {reportDate(String(s.created_at || "")) || "—"}
-              </Text>
-            ),
-          },
-          {
-            key: "time",
-            label: "TIME",
-            width: 88,
-            render: (s) => (
-              <Text style={{ fontSize: 14, color: C.muted }}>
-                {reportTimestamp(String(s.created_at || "")) || "—"}
+              <Text style={{ fontSize: 16, color: C.text }}>
+                {formatPhilippineDateTime(s.created_at)}
               </Text>
             ),
           },

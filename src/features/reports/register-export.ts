@@ -1,3 +1,4 @@
+import {formatPhilippineDateTime} from "../pos/report-period";
 import {summarizeRegisters} from "../../db/register-core";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -8,7 +9,7 @@ import {escapeReceiptText as e} from "../receipts/receipt-html";
 type Rows=Awaited<ReturnType<CanonicalSession["registerReport"]>>;
 const money=(n:number|null)=>n===null?"":(n/100).toFixed(2);
 export function registerExportRows(rows:Rows,sample=false){
- return [["Session","Business day","Opened UTC","Closed UTC","Opening PHP","Sales PHP","Refunds PHP","Deposits PHP","Deposit returns PHP","Cash added PHP","Cash withdrawn PHP","Expected PHP","Actual PHP","Difference PHP","Status","Closing note","Sample business"],...rows.map(s=>[String(s.id),s.day,s.opened_at,s.closed_at??"",money(s.opening),money(s.sales),money(s.refunds),money(s.deposits),money(s.returns),money(s.added),money(s.withdrawn),money(s.expected),money(s.actual),money(s.difference),s.closed_at?"Closed":"Open (provisional)",s.close_note&&/^[=+\-@\t\r\n]/.test(s.close_note.trimStart())?"'"+s.close_note:s.close_note??"",sample?"Yes":"No"])];
+ return [["Session","Business day","Opened (PH time)","Closed (PH time)","Opening PHP","Sales PHP","Refunds PHP","Deposits PHP","Deposit returns PHP","Cash added PHP","Cash withdrawn PHP","Expected PHP","Actual PHP","Difference PHP","Status","Closing note","Sample business"],...rows.map(s=>[String(s.id),s.day,formatPhilippineDateTime(s.opened_at),s.closed_at?formatPhilippineDateTime(s.closed_at):"",money(s.opening),money(s.sales),money(s.refunds),money(s.deposits),money(s.returns),money(s.added),money(s.withdrawn),money(s.expected),money(s.actual),money(s.difference),s.closed_at?"Closed":"Open (provisional)",s.close_note&&/^[=+\-@\t\r\n]/.test(s.close_note.trimStart())?"'"+s.close_note:s.close_note??"",sample?"Yes":"No"])];
 }
 export async function exportRegister(rows:Rows,from:string,to:string,format:"csv"|"pdf",sample=false){
  const filename="unipos-register-"+from+"-"+to;
