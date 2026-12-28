@@ -72,6 +72,11 @@ export async function registerReport(db:CheckoutDatabase,b:string,from:string,to
  if(rows.length>1000)throw Error("Select a shorter period (maximum 1000 sessions).");
  const result=[];for(const s of rows)result.push(await registerTotals(db,b,s));return result;
 }
+export type RegisterTotals=Awaited<ReturnType<typeof registerTotals>>;
+export function summarizeRegisters(rows:readonly RegisterTotals[]){
+ const total=(values:readonly number[])=>{const n=Number(values.reduce((sum,v)=>{if(!Number.isSafeInteger(v))throw Error("Invalid cash report amount.");return sum+BigInt(v);},0n));if(!Number.isSafeInteger(n))throw Error("Cash report exceeds supported range.");return n;};
+ return {sales:total(rows.map(r=>r.sales)),refunds:total(rows.map(r=>r.refunds)),deposits:total(rows.map(r=>r.deposits)),returns:total(rows.map(r=>r.returns)),added:total(rows.map(r=>r.added)),withdrawn:total(rows.map(r=>r.withdrawn)),closed:rows.filter(r=>r.closed_at!==null).length,open:rows.filter(r=>r.closed_at===null).length,difference:total(rows.filter(r=>r.closed_at!==null).map(r=>r.difference??0))};
+}
 export async function readRegisterTables(db:CheckoutDatabase,b:string):Promise<RegisterTables>{return {sessions:await db.getAllAsync<RegisterSession>("SELECT "+SC.join(",")+" FROM cash_sessions WHERE business_id=? ORDER BY id",[b]),movements:await db.getAllAsync<CashMovement>("SELECT "+MC.join(",")+" FROM cash_movements WHERE business_id=? ORDER BY id",[b])};}
 export function validateRegisterTables(input:unknown,b:string,sales:readonly Row[],refunds:readonly Row[],issues:readonly Row[],returns:readonly Row[]):RegisterTables{
  const t=input as RegisterTables;if(!t||typeof t!=="object"||Object.keys(t).length!==2||!Array.isArray(t.sessions)||!Array.isArray(t.movements))throw Error("Invalid register backup.");

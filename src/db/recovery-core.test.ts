@@ -1,3 +1,4 @@
+import {summarizeRegisters} from "./register-core";
 import {replayCostPool,allocateCost} from "./profit-core";
 import {localDateKey as profitTestDay} from "../features/pos/report-period";
 import {readReceiptAutoSave,writeReceiptAutoSave,readReceiptDocument,receiptCashTotals} from "./receipt-core";
@@ -752,4 +753,25 @@ test("cash register boundaries exclude earlier sales, reconcile refunds, and sur
  await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
  assert.equal((await createCanonicalSession(b.db,"b").registerReport(day,day))[0].difference,-100);
  }finally{a.sqlite.close();b.sqlite.close();}
+});
+
+test("register counts exchange credit and deposit cash exactly once across shifts",async()=>{
+ const {sqlite,db}=await fixture();try{
+ sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Retail','general-retail','PHP','universal'); INSERT INTO business_settings(business_id,template_version,layout_id,appearance_json) VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const s=createCanonicalSession(db,"b"),day=profitTestDay(new Date()),id=await s.inventory.create("b",{sku:"P",name:"Product",category:"Retail",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:8,lowStock:1,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:5000,quantityScale:1}]});
+ const line={productId:id,optionId:"piece",inputUnits:1,expectedPriceCentavos:5000,mode:"quantity" as const};
+ const shift=await s.openRegister(20000);
+ const first=await s.checkout({requestId:"original-reg",tenderCentavos:10000,lines:[line]});
+ const exchange={requestId:"exchange-reg",tenderCentavos:0,lines:[line],settlement:{kind:"exchange" as const,expectedRefundCentavos:5000,refund:{saleId:first.id,reason:"Exchange",lines:[{lineNo:1,restock:true}]}}};
+ await s.checkout(exchange);assert.equal((await s.checkout(exchange)).replayed,true);assert.equal((await s.register())?.expected,25000);
+ await s.checkout({requestId:"deposit-reg",tenderCentavos:20000,lines:[line],settlement:{kind:"deposit",label:"Container",quantity:1,unitCentavos:15000}});
+ assert.equal((await s.register())?.expected,45000);
+ const issue=(await s.depositBalances())[0];await s.returnDeposit({requestId:"return-reg",depositId:issue.id,quantity:1});
+ await s.addExpense({day,category:"Utilities",description:"Test",amountCentavos:2000});assert.equal((await s.register())?.expected,30000);
+ await s.moveCash(shift,"out",2000,"Expense from till");await s.closeRegister(shift,28000,"",28000);
+ await s.openRegister(10000);await s.checkout({requestId:"second-shift",tenderCentavos:5000,lines:[line]});
+ const report=await s.registerReport(day,day),t=summarizeRegisters(report);
+ assert.deepEqual(t,{sales:20000,refunds:5000,deposits:15000,returns:15000,added:0,withdrawn:2000,closed:1,open:1,difference:0});
+ const backup=await snapshotBackup(db,async()=>"");assert.equal(backup.schemaVersion,35);assert.equal(backup.register?.sessions.length,2);assert.equal(backup.profit?.expenses.length,1);
+ }finally{sqlite.close();}
 });
