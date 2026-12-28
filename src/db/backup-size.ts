@@ -16,8 +16,9 @@ export function assertBackupTextSize(text:string,limit=BACKUP_MAX_BYTES){
  }
  return bytes;
 }
-export function serializeBackupFile(value:unknown){
+export function encodeBackupFile(value:unknown){
  const text=JSON.stringify(value);
- assertBackupTextSize(text);
- return text;
+ if(typeof text!=="string")throw Error("Invalid backup data.");
+ return {text,bytes:assertBackupTextSize(text)};
 }
+export function serializeBackupFile(value:unknown){return encodeBackupFile(value).text;}
