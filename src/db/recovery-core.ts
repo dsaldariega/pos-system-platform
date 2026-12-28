@@ -28,6 +28,7 @@ const names=Object.keys(BACKUP_TABLES) as TableName[];
 const operational=["sale_items","audit_logs","sales","products","business_categories"] as const;
 export async function assertNoPending(db:CheckoutDatabase){
  if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM pending_checkouts"))?.n)throw Error("Resolve the unconfirmed checkout before backup, restore or reset.");
+ if((await db.getFirstAsync<{n:number}>("SELECT COUNT(*) n FROM held_orders"))?.n)throw Error("Resume and complete or discard held orders before backup, restore or reset.");
 }
 /** Caller owns transaction and serializes all access. */
 export async function snapshotBackup(db:CheckoutDatabase,readImage:(uri:string)=>Promise<string>):Promise<Backup>{
