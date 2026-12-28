@@ -1,5 +1,6 @@
 import {receiptCashTotals,type ReceiptDocument} from "../../db/receipt-core";
-export const escapeReceiptText=(value:unknown)=>String(value??"").replace(/[&<>"']/g,v=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[v]??v));
+const htmlEntities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+export const escapeReceiptText=(value:unknown)=>String(value??"").replace(/[&<>"']/g,v=>htmlEntities[v]??v);
 const money=(n:number)=>(n<0?"−":"")+"PHP "+(Math.abs(n)/100).toFixed(2);
 export function receiptLogoData(base64:string):string|null{
  if(base64.length>2_000_000||! /^[A-Za-z0-9+/]+={0,2}$/.test(base64))return null;

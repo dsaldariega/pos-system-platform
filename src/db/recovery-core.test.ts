@@ -650,7 +650,7 @@ test("receipt preferences migrate from v31 and PDF model uses committed history,
  assert.equal(receiptLogoData("iVBORw0KGgo="),"data:image/png;base64,iVBORw0KGgo=");
  await assert.rejects(readReceiptDocument(db,"b",{source:"universal",id:99999}),/no longer available/);
  const backup=await snapshotBackup(db,async()=>"");assert.equal(backup.schemaVersion,13);
- assert.equal(Object.hasOwn(backup,"receipt_preferences"),false);
+ assert.equal(Object.prototype.hasOwnProperty.call(backup,"receipt_preferences"),false);
  }finally{sqlite.close();}
 });
 test("receipt PDF cash totals distinguish deposit and exchange credit from product revenue",()=>{

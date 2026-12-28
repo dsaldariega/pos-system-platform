@@ -22,7 +22,7 @@ export function saveReceiptPdf(businessId:string,identity:ReceiptIdentity,automa
   if(!doc)return null;
   let logo:string|null=null;
   if(doc.brand.logoUri?.startsWith("file://")){
-   try{const info=await FS.getInfoAsync(doc.brand.logoUri);if(info.exists&&!info.isDirectory&&info.size<=1_500_000)logo=receiptLogoData(await FS.readAsStringAsync(doc.brand.logoUri,{encoding:FS.EncodingType.Base64}));}catch{/* missing logo does not prevent a receipt */}
+   try{const info=await FS.getInfoAsync(doc.brand.logoUri);if(info.exists&&!info.isDirectory&&typeof info.size==="number"&&info.size<=1_500_000)logo=receiptLogoData(await FS.readAsStringAsync(doc.brand.logoUri,{encoding:FS.EncodingType.Base64}));}catch{/* missing logo does not prevent a receipt */}
   }
   const result=await Print.printToFileAsync({html:receiptHtml(doc,logo),width:420,height:595});
   try{
@@ -44,7 +44,9 @@ export function saveReceiptPdf(businessId:string,identity:ReceiptIdentity,automa
 }
 export async function shareReceiptPdf(businessId:string,identity:ReceiptIdentity){
  if(!await Sharing.isAvailableAsync())throw Error("PDF sharing is unavailable on this device.");
+ const expected=receiptEpoch();
  const uri=await saveReceiptPdf(businessId,identity);
+ assertReceiptEpoch(expected);
  if(!uri)throw Error("Receipt unavailable.");
  await Sharing.shareAsync(uri,{mimeType:"application/pdf",UTI:"com.adobe.pdf"});
 }
