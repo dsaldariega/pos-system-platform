@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { AccessibilityInfo, Animated, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { useTheme } from "@/context/theme";
 import {EmptyState,LoadingNotice} from "./ui";
 import {HistoryPager} from "./history-pager";
@@ -23,6 +23,8 @@ export function DataTable<T>({
   loading=false,
   emptyTitle="No records found",
   emptyDescription,
+  onRowPress,
+  rowAccessibilityLabel,
 }: {
   rows: T[];
   columns: DataTableColumn<T>[];
@@ -37,6 +39,9 @@ export function DataTable<T>({
   loading?:boolean;
   emptyTitle?:string;
   emptyDescription?:string;
+  /** Opt in for read-only detail rows; do not nest interactive cell controls. */
+  onRowPress?:(row:T)=>void;
+  rowAccessibilityLabel?:(row:T)=>string;
 }) {
   const { colors: C } = useTheme();
   const [size,setSize]=useState<TablePageSize>(DEFAULT_TABLE_PAGE_SIZE);
@@ -71,40 +76,17 @@ export function DataTable<T>({
     const first=requestAnimationFrame(()=>{second=requestAnimationFrame(()=>setReadyWidth(viewportWidth));});
     return ()=>{cancelAnimationFrame(first);if(second)cancelAnimationFrame(second);};
   },[viewportWidth]);
+  const detailWidth=onRowPress?32:0;
   const baseWidth=columns.reduce((total,column)=>total+column.width,0);
-  const tableWidth=Math.max(minWidth,baseWidth+24,viewportWidth);
+  const tableWidth=Math.max(minWidth,baseWidth+24+detailWidth,viewportWidth);
   // Only distribute surplus space; never shrink the minimum column widths.
-  const columnWidth=(width:number)=>width+Math.max(0,tableWidth-24-baseWidth)*width/Math.max(1,baseWidth);
+  const columnWidth=(width:number)=>width+Math.max(0,tableWidth-24-detailWidth-baseWidth)*width/Math.max(1,baseWidth);
   const body=ready?(<>
-          {visibleRows.map((row,index) => (
-            <View
-              key={keyExtractor(row)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                minHeight: TOUCH_TARGET+6,
-                backgroundColor:index%2?C.surfaceAlt:C.white,
-                borderBottomWidth: 1,
-                borderColor: C.border,
-              }}
-            >
-              {columns.map((c) => (
-                <View
-                  key={c.key}
-                  style={{
-                    width: columnWidth(c.width),
-                  flexShrink: 0,
-                    paddingRight: 8,
-                    justifyContent: "center",
-                  }}
-                >
-                  {c.render(row)}
-                </View>
-              ))}
-            </View>
-          ))}
+          {visibleRows.map((row,index) => {
+            const rowStyle={flexDirection:"row" as const,alignItems:"center" as const,paddingHorizontal:12,paddingVertical:8,minHeight:TOUCH_TARGET+6,backgroundColor:index%2?C.surfaceAlt:C.white,borderBottomWidth:1,borderColor:C.border};
+            const cells=<>{onRowPress?<View importantForAccessibility="no" style={{width:detailWidth,flexShrink:0,justifyContent:"center"}}><Text accessibilityElementsHidden importantForAccessibility="no" style={{fontSize:22,fontWeight:"800",color:C.muted}}>›</Text></View>:null}{columns.map(c=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8,justifyContent:"center"}}>{c.render(row)}</View>)}</>;
+            return onRowPress?<Pressable key={keyExtractor(row)} accessibilityRole="button" accessibilityLabel={rowAccessibilityLabel?.(row)} accessibilityHint="Opens record details" onPress={()=>onRowPress(row)} style={({pressed})=>[rowStyle,pressed?{backgroundColor:C.pale}:null]}>{cells}</Pressable>:<View key={keyExtractor(row)} style={rowStyle}>{cells}</View>;
+          })}
           {loading?<LoadingNotice label="Loading records…"/>:!visibleRows.length?<EmptyState title={emptyTitle} description={emptyDescription}/>:null}
   </>):null;
   return (
@@ -127,10 +109,10 @@ export function DataTable<T>({
       {!ready?<View accessibilityRole="progressbar" accessibilityLabel="Preparing table" accessibilityState={{busy:true}} style={{...(fillHeight?{flex:1,minHeight:0}:{}),overflow:"hidden"}}>
         <View importantForAccessibility="no-hide-descendants" style={{width:tableWidth,flexShrink:0}}>
           <View style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,paddingVertical:10,backgroundColor:C.bg,borderBottomWidth:1,borderColor:C.border}}>
-            {columns.map(c=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:13,width:"58%",borderRadius:4,backgroundColor:C.border}}/></View>)}
+            {onRowPress?<View style={{width:detailWidth}}/>:null}{columns.map(c=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:13,width:"58%",borderRadius:4,backgroundColor:C.border}}/></View>)}
           </View>
           {Array.from({length:fillHeight?5:Math.min(5,Math.max(1,visibleRows.length))},(_,index)=><View key={index} style={{flexDirection:"row",alignItems:"center",paddingHorizontal:12,minHeight:TOUCH_TARGET+6,backgroundColor:index%2?C.surfaceAlt:C.white,borderBottomWidth:1,borderColor:C.border}}>
-            {columns.map((c,i)=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:10,width:(index+i)%3===0?"70%":"48%",borderRadius:4,backgroundColor:C.border}}/></View>)}
+            {onRowPress?<View style={{width:detailWidth}}/>:null}{columns.map((c,i)=><View key={c.key} style={{width:columnWidth(c.width),flexShrink:0,paddingRight:8}}><View style={{height:10,width:(index+i)%3===0?"70%":"48%",borderRadius:4,backgroundColor:C.border}}/></View>)}
           </View>)}
         </View>
       </View>:<Animated.View style={{opacity:reducedMotion?1:opacity,...(fillHeight?{flex:1,minHeight:0}:{})}}><ScrollView
@@ -152,7 +134,7 @@ export function DataTable<T>({
               borderColor: C.border,
             }}
           >
-            {columns.map((c) => (
+            {onRowPress?<View style={{width:detailWidth}}/>:null}{columns.map((c) => (
               <Text
                 key={c.key}
                 style={{

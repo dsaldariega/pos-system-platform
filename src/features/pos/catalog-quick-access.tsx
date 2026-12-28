@@ -6,7 +6,7 @@ import {TOUCH_TARGET,UI_TYPE} from "../../theme/ui-metrics";
 import type {useQuickAccess} from "./use-quick-access";
 type Item={id:number;name:string;sku:string;category:string};
 type Quick=ReturnType<typeof useQuickAccess>;
-const choices=[{label:"All products",value:"all"},{label:"Recently sold",value:"recent"},{label:"Favorites",value:"favorites"},{label:"Manage favorites…",value:"manage"}];
+const choices=[{label:"All products",shortLabel:"All",value:"all"},{label:"Recently sold",shortLabel:"Recent",value:"recent"},{label:"Favorites",value:"favorites"},{label:"Manage favorites…",value:"manage"}];
 export function CatalogQuickAccess({items,quick,disabled=false}:{items:readonly Item[];quick:Quick;disabled?:boolean}){
  const {colors:C}=useTheme(),{height}=useWindowDimensions(),[search,setSearch]=useState("");
  const favorites=new Set(quick.data.favorites);
