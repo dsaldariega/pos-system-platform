@@ -1,3 +1,4 @@
+import {stockCost,combinedCost,recordCostAddition} from "./profit-core";
 import {saveSupplier,archiveSupplier,recordPurchase,type SupplierDraft,type PurchaseInput} from "./purchasing";
 import {normalizeBarcodes,replaceProductBarcodes} from "./product-barcodes";
 import {serialConfig,normalizeSerial} from "./serial-inventory";
@@ -238,7 +239,9 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     if(await db.getFirstAsync("SELECT id FROM stock_movements WHERE business_id=? AND reference=?",[businessId,reference]))throw Error("Production reference already exists.");
     const today=localDateKey(new Date());
     if(batch?.expiry&&( !validDateKey(batch.expiry)||batch.expiry<today))throw Error("Finished-product expiry must be current or future.");
+    const ingredientCosts:(number|null)[]=[];
     for(const i of plan.ingredients){
+     ingredientCosts.push(await stockCost(db,businessId,i.productId,i.quantity));
      const ingredient=await getProduct(businessId,i.productId);
      if(await isBatchTracked(db,businessId,i.productId)){
       const lots=await assertLotBalance(db,businessId,i.productId,ingredient.stock_units);
@@ -250,6 +253,7 @@ export function createCanonicalInventory(db:CheckoutDatabase,enqueue=createWrite
     }
     if(tracked&&batch){await assertLotBalance(db,businessId,id,output.stock_units);await addLot(db,businessId,id,quantity,batch.number,batch.expiry,"restock",reference);}
     const balance=await movement(businessId,output,"restock",quantity,reference,true);
+    await recordCostAddition(db,businessId,id,combinedCost(ingredientCosts));
     if(tracked)await assertLotBalance(db,businessId,id,balance);
     await db.runAsync("INSERT INTO production_runs(business_id,id,product_id,quantity,ingredients_json,reference) VALUES(?,?,?,?,?,?)",[businessId,runId,id,quantity,JSON.stringify(plan.ingredients),reference]);
     return {id:runId,reference,balance};

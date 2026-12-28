@@ -1,3 +1,4 @@
+import {returnedStockCost,recordCostAddition} from "./profit-core";
 import {readPeriodGrossSales} from "./history-query";
 import {serialConfig} from "./serial-inventory";
 import type {MigrationDatabase} from "./migrations";
@@ -84,6 +85,7 @@ export async function recordRefund(db:CheckoutDatabase,b:string,request:RefundRe
   const total=sumCentavos(selected.map(l=>l.amount));
   await db.runAsync("INSERT INTO sale_refunds(business_id,id,sale_id,request_id,reason,total_centavos,request_payload) VALUES(?,?,?,?,?,?,?)",[b,id,request.saleId,request.requestId,reason,total,payload]);
   for(const {line:l,restock,quantity,amount,explicit} of selected){
+   const returnedCost=restock?await returnedStockCost(db,b,request.saleId,l.line_no,l.stock_units,quantity):null;
    await db.runAsync("INSERT INTO sale_refund_lines(business_id,refund_id,sale_id,line_no,amount_centavos,restock_units,returned_units) VALUES(?,?,?,?,?,?,?)",[b,id,request.saleId,l.line_no,amount,restock?quantity:0,explicit?quantity:null]);
    if(restock){const ref=reference(id,l.line_no);
     if(await db.getFirstAsync("SELECT id FROM stock_movements WHERE business_id=? AND reference=?",[b,ref]))throw Error("Refund movement already exists.");
@@ -91,6 +93,7 @@ export async function recordRefund(db:CheckoutDatabase,b:string,request:RefundRe
     const next=applyStockMovement(p.stock_units,{businessId:b,productId:l.product_id,unit:l.stock_unit,kind:"return",delta:quantity,reference:ref});
     await db.runAsync("UPDATE universal_products SET stock_units=? WHERE business_id=? AND id=?",[next,b,l.product_id]);
     await db.runAsync("INSERT INTO stock_movements(business_id,product_id,stock_unit,kind,delta,balance_after,reference) VALUES(?,?,?,?,?,?,?)",[b,l.product_id,l.stock_unit,"return",quantity,next,ref]);
+    await recordCostAddition(db,b,l.product_id,returnedCost);
    }
   }
   if(!inCheckout)await db.execAsync("COMMIT");return {id,reference:"RF-"+id,totalCentavos:total,replayed:false};

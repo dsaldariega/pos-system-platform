@@ -1,3 +1,4 @@
+import {stockCost,combinedCost,snapshotSaleCost} from "./profit-core";
 import {snapshotSettlement,settlementTender,type CheckoutSettlement} from "./checkout-settlement";
 import {recordRefund} from "./sale-refunds";
 import {issueDeposit} from "./container-deposits";
@@ -96,6 +97,12 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
     const saleDay=localDateKey(new Date());
     for(const [i,p] of pending.entries()){
      await db.runAsync("INSERT INTO universal_sale_items(business_id,sale_id,line_no,product_id,product_name,option_label,stock_unit,stock_units,price_centavos,line_total_centavos,category_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?)",[r.businessId,id,i+1,p.line.productId,p.product.name,(p.service?"Service":p.option.label)+(p.madeToOrder?" · Made to order":"")+(p.modifierLabel?" · "+p.modifierLabel:"")+(p.line.serials?.length?" · Serial: "+p.line.serials.join(", "):""),p.product.stock_unit,p.stockUnits,p.effectivePrice,p.lineTotalCentavos,p.product.category]);
+     if(requireActive){
+      const components:(number|null)[]=[];
+      if(p.service)components.push(null);else if(!p.madeToOrder)components.push(await stockCost(db,r.businessId,p.line.productId,p.stockUnits));
+      for(const ingredient of p.ingredients)components.push(await stockCost(db,r.businessId,ingredient.productId,ingredient.quantity));
+      await snapshotSaleCost(db,r.businessId,id,i+1,components.length?combinedCost(components):null);
+     }
      await assignSerials(db,r.businessId,p.line.productId,p.line.serials??[],p.line.expectedWarrantyDays,id,i+1,saleDay);
      await consumeModifierIngredients(db,r.businessId,id,i+1,p.ingredients,saleDay,p.madeToOrder);
      if(p.madeToOrder||p.service)continue;
