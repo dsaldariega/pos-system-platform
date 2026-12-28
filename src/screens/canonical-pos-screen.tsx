@@ -1,3 +1,4 @@
+import {RegisterDialog} from "../features/reports/register-dialog";
 import {SupplierDialog} from "../features/inventory/supplier-dialog";
 import {ReceiptActions,type AutoReceiptStatus} from "../features/receipts/receipt-actions";
 import {saveReceiptPdf} from "../features/receipts/receipt-service";
@@ -75,7 +76,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  const [serialOpen,setSerialOpen]=useState<OperationalProduct|null>(null);
  const [modifierOpen,setModifierOpen]=useState<OperationalProduct|null>(null);
  const [orderDialogOpen,setOrderDialogOpen]=useState(false);
- const [variantOpen,setVariantOpen]=useState(false),[suppliersOpen,setSuppliersOpen]=useState(false);
+ const [variantOpen,setVariantOpen]=useState(false),[suppliersOpen,setSuppliersOpen]=useState(false),[registerOpen,setRegisterOpen]=useState(false);
  const cashierItems=useMemo(()=>items.filter(p=>!p.ingredientOnly),[items]);
  const quick=useQuickAccess(session.businessId,cashierItems,tab==="POS");
  const {wide,sideNav,navWidth,panelWidth,padding}=operationalLayout(width,height);
@@ -131,7 +132,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  let pendingTotal:number|null=null;
  if(pending.current){try{pendingTotal=sumCentavos(pending.current.lines.map(l=>{const p=itemsById.get(l.productId),o=p?.options.find(o=>o.id===l.optionId);if(!p||!o||o.priceCentavos!==l.expectedPriceCentavos||(l.expectedStockPerOption!==undefined&&o.stockPerOption!==l.expectedStockPerOption)||(l.expectedQuantityScale!==undefined&&o.quantityScale!==l.expectedQuantityScale))throw Error("Unavailable pending quote");const base=quoteOperationalOption(o,l.inputUnits,l.mode,p.stockUnit==="gram").lineTotalCentavos;const mod=quotePreparedModifiers(p.modifiers??[],l.modifierSelections??[],p.id,l.inputUnits);if((p.modifiers?.length||l.expectedModifierConfiguration!==undefined)&&(mod.configuration!==l.expectedModifierConfiguration||mod.extraCentavos!==l.expectedModifierExtraCentavos))throw Error("Unavailable pending modifier quote");return sumCentavos([base,mod.extraCentavos]);}));}catch{pendingTotal=null;}}
  async function cancelPending(){if(lock.current||!pending.current)return;lock.current=true;setBusy(true);try{await session.resolve(pending.current.id,true);pending.current=null;setSettlement(undefined);cartRef.current=[];setCart([]);setTender("");removal.discard();setError("");setMessage("Unconfirmed checkout cancelled.");}catch(e){setError(String(e));}finally{lock.current=false;setBusy(false);}}
- function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||suppliersOpen||variantOpen||!!batchOpen||!!recipeOpen||!!modifierOpen||!!serialOpen||kitchenOpen||(t!=="POS"&&(cart.length>0||!!settlement));}
+ function navDisabled(t:OperationalTab){return frozen||orderDialogOpen||!!selected||quick.manageOpen||alertsOpen||suppliersOpen||registerOpen||variantOpen||!!batchOpen||!!recipeOpen||!!modifierOpen||!!serialOpen||kitchenOpen||(t!=="POS"&&(cart.length>0||!!settlement));}
  function navigate(t:OperationalTab){if(!lock.current&&!navDisabled(t))setTab(t);}
  return <View style={{flex:1,backgroundColor:C.bg}}>
  <View style={{backgroundColor:C.white,borderBottomWidth:1,borderColor:C.border,paddingHorizontal:10,paddingVertical:6,flexDirection:"row",alignItems:"center",gap:8}}>
@@ -171,6 +172,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  {serialOpen?<SerialManager key={serialOpen.id} session={session} product={serialOpen} onClose={()=>setSerialOpen(null)} onSaved={async()=>{try{await reload();setMessage("Serial inventory saved.");}catch{setBlocked(true);setError("Serial inventory saved. Reopen POS to refresh.");}}}/>:null}
  {modifierOpen?<ModifierEditor key={modifierOpen.id} product={modifierOpen} items={items} onClose={()=>setModifierOpen(null)} onSave={async groups=>{await session.inventory.saveModifiers(session.businessId,modifierOpen.id,groups);try{await reload();setMessage("Modifiers saved.");}catch{setBlocked(true);setError("Modifiers saved. Reopen POS to refresh inventory.");}}}/>:null}
  {recipeOpen?<RecipeProductionDialog key={recipeOpen.id} product={recipeOpen} items={items} session={session} onClose={()=>setRecipeOpen(null)} onProduced={async()=>{try{await reload();setMessage("Preparation saved.");}catch{setBlocked(true);setError("Preparation saved. Reopen POS to refresh inventory.");}}}/>:null}
+ {registerOpen?<RegisterDialog session={session} onClose={()=>setRegisterOpen(false)}/>:null}
  {suppliersOpen?<SupplierDialog session={session} onClose={()=>setSuppliersOpen(false)}/>:null}
  {batchOpen?<BatchStockDialog loadSuppliers={session.suppliers} key={batchOpen.id} product={batchOpen} onClose={()=>setBatchOpen(null)} onSave={async a=>{const id=batchOpen.id;if(a.kind==="enable")await session.inventory.enableBatches(session.businessId,id);else if(a.kind==="receive")await session.inventory.receiveBatch(session.businessId,id,a.quantity,a.batchNumber,a.expiryDate,a.reference,a.purchase);else await session.inventory.deductBatch(session.businessId,id,a.lotId,a.quantity,a.kind==="damage"?"damage":"adjustment",a.reference);try{await reload();setMessage("Batch inventory saved.");}catch{setBlocked(true);setError("Batch saved. Reopen POS to refresh inventory.");}}}/>:null}
  {adjust?<StockAdjustmentDialog loadSuppliers={session.suppliers} key={adjust.id} product={adjust} onClose={()=>setAdjust(null)} onSave={async(kind,delta,reference,purchase)=>{await session.inventory.adjust(session.businessId,adjust.id,kind,delta,reference,purchase);try{await reload();setError("");setMessage("Stock movement saved.");}catch{setBlocked(true);setError("Stock saved. Reopen POS to refresh inventory.");}}}/>:null}
