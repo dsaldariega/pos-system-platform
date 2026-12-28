@@ -1,0 +1,11 @@
+# Supplier and purchase cost management (v1.2.0 development)
+
+Open Inventory → Suppliers to add, edit, archive or reactivate suppliers. Name is required; contact and notes are optional. Open Purchases for a supplier to review linked product receipts, or select Purchase history to view all suppliers and unassigned purchases.
+
+When restocking ordinary products, receiving batches or receiving serial numbers, enter optional purchase details. The total purchase cost is for the entire received quantity, not a selling price or per-unit price. For example, receive 50 kg and enter PHP 2,000.00; the approximate cost per kg shown in history is PHP 40.00. Unit costs are display estimates only; total cost is stored exactly in integer centavos. Leave the cost blank if unknown, or enter 0 for explicitly free stock. Leaving both supplier and cost blank records ordinary stock movement only. Services and made-to-order finished products do not receive physical stock; ingredient purchases use their own inventory records.
+
+The purchase record and inventory movement commit together or roll back together. Archiving retains history and prevents new receipts using that supplier. Renaming a supplier does not rewrite its historical name snapshot. Product display names in purchase history reflect the current catalog. There is no editing/deletion of posted purchase metadata in this initial implementation; correction/reversal and costing rules need a separate design. Existing opening balances, CSV stock adjustments, production and past sales do not gain invented costs.
+
+JSON backups with purchasing records use backup schema 32, include supplier records and purchase metadata, and require an updated UniPOS to restore. Existing supported backups remain readable. Reset clears purchasing records only after the required recovery backup. Database schema 33 is additive. Profit monitoring is not implemented yet; a future costing policy must account for unknown stock cost, quantities, production, refunds, and exchanges before recognizing profit. Purchase receipt totals are not automatically operating expenses or cash register withdrawals.
+
+Validation pending: source checks, direct v1.1.0 upgrade, regular/batch/serial receiving, supplier archive and retry, backup/restore and reset, device layout. The prior expo-print lockfile synchronization is also pending.

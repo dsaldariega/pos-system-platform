@@ -659,3 +659,36 @@ test("receipt PDF cash totals distinguish deposit and exchange credit from produ
  assert.deepEqual(receiptCashTotals({...sale,tender_centavos:6000,change_centavos:1000},{kind:"exchange",cash_centavos:0,adjustment_centavos:6000,deposit_label:null}),{total:5000,adjustment:-6000,due:-1000,cash:0,change:1000});
  assert.throws(()=>receiptCashTotals(sale,{kind:"deposit",cash_centavos:1,adjustment_centavos:15000,deposit_label:null}),/does not reconcile/);
 });
+
+test("supplier receipt cost and stock movement are atomic and survive backup/restore",async()=>{
+ const a=await fixture(),b=await fixture();try{
+ a.sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); INSERT INTO business_settings VALUES('b',1,'product-grid','{\"mode\":\"light\",\"preset\":\"forest\"}')");
+ const session=createCanonicalSession(a.db,"b");
+ const id=await session.inventory.create("b",{sku:"S",name:"Stock",category:"Grocery",subcategory:"",imageUri:null,stockUnit:"piece",openingStock:10,lowStock:2,allowValueSale:false,options:[{id:"piece",label:"Piece",stockUnit:"piece",stockPerOption:1,priceCentavos:1500,quantityScale:1}]});
+ const supplier=await session.inventory.saveSupplier("b",null,{name:"ABC Supply",contact:"",notes:""});
+ await session.inventory.adjust("b",id,"restock",20,"Delivery 1",{supplierId:supplier,totalCentavos:20000});
+ await session.inventory.saveSupplier("b",supplier,{name:"New supplier name",contact:"",notes:""});
+ await session.inventory.archiveSupplier("b",supplier,true);
+ await assert.rejects(session.inventory.adjust("b",id,"restock",5,"Invalid delivery",{supplierId:supplier,totalCentavos:5000}),/active supplier/);
+ assert.equal((await session.catalog())[0].stockQuantity,30);
+ const history=await session.purchases(supplier);assert.equal(history.count,1);assert.equal(history.rows[0].supplier_name,"ABC Supply");assert.equal(history.rows[0].quantity,20);assert.equal(history.rows[0].total_centavos,20000);
+ await session.inventory.adjust("b",id,"restock",1,"Free sample",{supplierId:null,totalCentavos:0});
+ await session.inventory.adjust("b",id,"restock",1,"No cost entered");
+ const backup=await snapshotBackup(a.db,async()=>"");assert.equal(backup.schemaVersion,32);assert.equal(backup.purchasing?.receipts.length,2);
+ const corrupt=JSON.parse(JSON.stringify(backup));corrupt.purchasing.receipts[0].movement_id=999999;
+ assert.throws(()=>validateBackup(corrupt),/Purchase movement mismatch/);
+ await b.db.execAsync("BEGIN IMMEDIATE");await replaceBusinessRecords(b.db,backup,null,new Map());await b.db.execAsync("COMMIT");
+ const restored=createCanonicalSession(b.db,"b");assert.equal((await restored.catalog())[0].stockQuantity,32);assert.equal((await restored.suppliers())[0].archived,1);assert.equal((await restored.purchases()).count,2);
+ await b.db.execAsync("BEGIN IMMEDIATE");await deleteBusinessRecords(b.db,"b");await b.db.execAsync("COMMIT");
+ assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM purchase_receipts").get()?.n,0);assert.equal(b.sqlite.prepare("SELECT COUNT(*) n FROM suppliers").get()?.n,0);
+ }finally{a.sqlite.close();b.sqlite.close();}
+});
+test("schema 32 database upgrades add purchasing without changing existing records",async()=>{
+ const {sqlite,db}=await fixture();try{
+ sqlite.exec("INSERT INTO business_profiles(id,name,template_id,currency,operational_engine) VALUES('b','Store','general-retail','PHP','universal'); DROP TABLE purchase_receipts; DROP TABLE suppliers; PRAGMA user_version=32");
+ let snapshots=0;await migrateDatabase(db,async()=>{snapshots++;});assert.equal(snapshots,1);
+ assert.equal(sqlite.prepare("PRAGMA user_version").get()?.user_version,33);
+ assert.equal(sqlite.prepare("SELECT name FROM business_profiles WHERE id='b'").get()?.name,"Store");
+ assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM suppliers").get()?.n,0);
+ }finally{sqlite.close();}
+});

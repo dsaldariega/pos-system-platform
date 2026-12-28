@@ -14,6 +14,7 @@ const PURCHASE_COLUMNS=["business_id","movement_id","supplier_id","supplier_name
 export async function createPurchasingSchema(db:MigrationDatabase){
  await db.execAsync("CREATE TABLE IF NOT EXISTS suppliers(business_id TEXT NOT NULL REFERENCES business_profiles(id),id INTEGER NOT NULL CHECK(id>0),name TEXT NOT NULL COLLATE NOCASE CHECK(length(trim(name))>0),contact TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),PRIMARY KEY(business_id,id),UNIQUE(business_id,name)); CREATE TABLE IF NOT EXISTS purchase_receipts(business_id TEXT NOT NULL REFERENCES business_profiles(id),movement_id INTEGER NOT NULL REFERENCES stock_movements(id),supplier_id INTEGER,supplier_name TEXT,total_centavos INTEGER CHECK(total_centavos IS NULL OR (typeof(total_centavos)='integer' AND total_centavos BETWEEN 0 AND 9007199254740991)),PRIMARY KEY(business_id,movement_id),FOREIGN KEY(business_id,supplier_id) REFERENCES suppliers(business_id,id),CHECK((supplier_id IS NULL AND supplier_name IS NULL) OR (supplier_id IS NOT NULL AND supplier_name IS NOT NULL)),CHECK(supplier_id IS NOT NULL OR total_centavos IS NOT NULL)); CREATE INDEX IF NOT EXISTS idx_purchase_supplier ON purchase_receipts(business_id,supplier_id,movement_id);");
 }
+const foldName=(name:string)=>name.trim().replace(/[A-Z]/g,v=>v.toLowerCase());
 const positive=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>0;
 const natural=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 function bounded(v:unknown,max:number,required=false):v is string{return typeof v==="string"&&v.length<=max&&(!required||!!v.trim());}
@@ -64,8 +65,8 @@ export function validatePurchasingTables(value:unknown,b:string,movements:readon
  const ids=new Set<number>(),names=new Set<string>(),used=new Set<number>(),movementMap=new Map(movements.map(m=>[m.id,m]));
  const exact=(row:unknown,cols:readonly string[])=>!!row&&typeof row==="object"&&Object.keys(row).length===cols.length&&cols.every(k=>Object.prototype.hasOwnProperty.call(row,k));
  for(const s of t.suppliers){
-  if(!exact(s,SUPPLIER_COLUMNS)||s.business_id!==b||!positive(s.id)||ids.has(s.id)||!bounded(s.name,160,true)||names.has(s.name.trim().toLowerCase())||!bounded(s.contact,240)||!bounded(s.notes,1000)||![0,1].includes(s.archived))throw Error("Invalid supplier backup row.");
-  ids.add(s.id);names.add(s.name.trim().toLowerCase());
+  if(!exact(s,SUPPLIER_COLUMNS)||s.business_id!==b||!positive(s.id)||ids.has(s.id)||!bounded(s.name,160,true)||names.has(foldName(s.name))||!bounded(s.contact,240)||!bounded(s.notes,1000)||![0,1].includes(s.archived))throw Error("Invalid supplier backup row.");
+  ids.add(s.id);names.add(foldName(s.name));
  }
  for(const p of t.receipts){
   if(!exact(p,PURCHASE_COLUMNS)||p.business_id!==b||!positive(p.movement_id)||used.has(p.movement_id)||p.supplier_id!==null&&(!positive(p.supplier_id)||!ids.has(p.supplier_id))||p.supplier_id===null&&p.supplier_name!==null||p.supplier_id!==null&&!bounded(p.supplier_name,160,true)||p.total_centavos!==null&&!natural(p.total_centavos)||p.supplier_id===null&&p.total_centavos===null)throw Error("Invalid purchase backup row.");
