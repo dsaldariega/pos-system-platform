@@ -1,10 +1,11 @@
+import {parseLegacyDecimal,parseRequiredNumericInput} from "../utils/input-validation";
 import { parseCsv } from "../utils/csv";
 import { validateAgriVetProduct, type NewProduct } from "./agrivet-product";
 
 export const CATALOG_HEADERS = ["sku","name","category","subcategory","price_per_kg","sack_kg","sack_price","stock_qty","low_stock_threshold","allow_peso_sale","batch_number","expiry_date"] as const;
 export const CATALOG_CSV_TEMPLATE = CATALOG_HEADERS.join(",") + "\r\n";
 export const MAX_CATALOG_ROWS = 5000;
-export function parseCatalogCsv(text: string): NewProduct[] {
+export function parseCatalogCsv(text: string,canonicalPrecision=false): NewProduct[] {
   if (text.length > 5_000_000) throw Error("CSV is too large (maximum 5 MB).");
   const rows = parseCsv(text);
   if (rows.length < 2) throw Error("CSV contains no products.");
@@ -22,8 +23,7 @@ export function parseCatalogCsv(text: string): NewProduct[] {
       const number = (key:string, fallback?:number)=>{
         const v=cell(key);
         if(!v){if(fallback!==undefined)return fallback;throw Error(key+" is required.");}
-        if(!/^\d+(?:\.\d+)?$/.test(v))throw Error(key+" must be a non-negative decimal number.");
-        return Number(v);
+        try{if(canonicalPrecision){const scale=key==="price_per_kg"||key==="sack_price"?100:1000;const units=parseRequiredNumericInput(v,{scale,allowZero:true});const decimal=units/scale;if(!Number.isFinite(decimal)||Math.round(decimal*scale)!==units)throw Error("Value cannot be represented exactly.");return decimal;}return parseLegacyDecimal(v,true);}catch(e){throw Error(key+" must be a supported non-negative decimal number: "+(e instanceof Error?e.message:String(e)));}
       };
       const flag=cell("allow_peso_sale").toLowerCase();
       if(flag&&!["1","0","yes","no","true","false"].includes(flag))throw Error("Invalid peso selling flag.");

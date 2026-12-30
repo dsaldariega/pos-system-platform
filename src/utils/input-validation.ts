@@ -41,7 +41,7 @@ export type FieldRule=
  | ({kind:"number";label:string}&NumericPolicy)
  | {kind:"legacy-number";label:string;required?:boolean;allowZero?:boolean}
  | ({kind:"text"|"identifier"|"phone"|"email"}&TextPolicy)
- | {kind:"date";label:string;required?:boolean;min?:string;max?:string}
+ | {kind:"date";label:string;required?:boolean;min?:string;max?:string;trim?:boolean}
  | {kind:"hex";label:string;required?:boolean}
  | {kind:"confirmation";label:string;expected:string};
 
@@ -62,16 +62,17 @@ export function fieldIsRequired(rule:FieldRule):boolean{
 /** Return a field-specific error, or undefined. This does not mutate the draft. */
 export function validateField(raw:string,rule:FieldRule):string|undefined{
  if(rule.kind==="confirmation")return raw===rule.expected?undefined:"Type "+rule.expected+" exactly.";
- const blank=rule.kind==="date"||rule.kind==="hex"?raw==="":!raw.trim();
+ const valueForDate=rule.kind==="date"&&rule.trim?raw.trim():raw;
+ const blank=rule.kind==="date"?valueForDate==="":rule.kind==="hex"?raw==="":!raw.trim();
  if(blank)return fieldIsRequired(rule)?rule.label+" is required.":undefined;
  if(rule.kind==="number"){
   try{parseNumericInput(raw,rule);return undefined;}catch(e){return e instanceof Error?e.message:"Invalid number.";}
  }
  if(rule.kind==="legacy-number"){try{parseLegacyDecimal(raw,rule.allowZero);return undefined;}catch(e){return e instanceof Error?e.message:"Invalid number.";}}
  if(rule.kind==="date"){
-  if(!validDateKey(raw))return "Enter a valid date (YYYY-MM-DD).";
-  if(rule.min&&raw<rule.min)return "Date must be on or after "+rule.min+".";
-  if(rule.max&&raw>rule.max)return "Date must be on or before "+rule.max+".";
+  if(!validDateKey(valueForDate))return "Enter a valid date (YYYY-MM-DD).";
+  if(rule.min&&valueForDate<rule.min)return "Date must be on or after "+rule.min+".";
+  if(rule.max&&valueForDate>rule.max)return "Date must be on or before "+rule.max+".";
   return undefined;
  }
  if(rule.kind==="hex")return isHexColor(raw)?undefined:"Enter a six-digit HEX color, e.g. #1B4332.";

@@ -1,3 +1,4 @@
+import {parseRequiredNumericInput} from "../utils/input-validation";
 import {parseCsv} from "../utils/csv";
 import {parseRetailPrice,validateRetailProduct,RETAIL_CSV_HEADERS,RETAIL_CSV_METADATA_HEADERS,type RetailProductInput} from "./retail-product";
 export const RETAIL_CSV_TEMPLATE=RETAIL_CSV_HEADERS.join(",")+"\r\n";
@@ -10,7 +11,7 @@ export function parseRetailCatalog(text:string):RetailProductInput[]{
  if(new Set(keys).size!==keys.length)throw Error("Duplicate CSV headers.");
  for(const key of ["sku","name","category","unit_price"])if(!keys.includes(key))throw Error("Missing CSV column: "+key);
  const skus=new Set<string>(),names=new Set<string>();
- const integer=(value:string,fallback:number)=>{if(!value)return fallback;if(!/^\d+$/.test(value))throw Error("Stock quantities must be whole numbers.");return Number(value);};
+ const integer=(value:string,fallback:number)=>value?parseRequiredNumericInput(value,{scale:1,allowZero:true}):fallback;
  return rows.map((row,i)=>{
   try{
    if(row.length!==header.length)throw Error("Column count mismatch.");

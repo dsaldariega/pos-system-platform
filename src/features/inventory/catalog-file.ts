@@ -9,11 +9,11 @@ export async function shareCatalogTemplate(){
   if(!await Sharing.isAvailableAsync())throw Error("File sharing unavailable.");
   await Sharing.shareAsync(uri,{mimeType:"text/csv"});
 }
-export async function pickCatalog(){
+export async function pickCatalog(canonicalPrecision=false){
   const result=await DocumentPicker.getDocumentAsync({type:["text/csv","text/comma-separated-values","application/vnd.ms-excel"],copyToCacheDirectory:true});
   if(result.canceled)return null;
   if((result.assets[0].size??0)>5_000_000)throw Error("CSV is too large.");
-  return {name:result.assets[0].name,products:parseCatalogCsv(await FileSystem.readAsStringAsync(result.assets[0].uri))};
+  return {name:result.assets[0].name,products:parseCatalogCsv(await FileSystem.readAsStringAsync(result.assets[0].uri),canonicalPrecision)};
 }
 
 import {RETAIL_CSV_TEMPLATE,RETAIL_CSV_METADATA_TEMPLATE,parseRetailCatalog} from "../../templates/retail-csv";

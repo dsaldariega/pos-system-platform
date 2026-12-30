@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseNumericInput,parseRequiredNumericInput,validateField,validateDateRange,validateFields,inputDefaults,semanticInputKind,fieldIsRequired,type FieldRule} from "./input-validation";
+import {parseNumericInput,parseRequiredNumericInput,parseLegacyDecimal,numberRule,validateField,validateDateRange,validateFields,inputDefaults,semanticInputKind,fieldIsRequired,type FieldRule} from "./input-validation";
 
 test("numeric grammar rejects malformed complete values without sanitizing",()=>{
  for(const value of ["1e3","1E2","+1","-1","1,000","1,5","1.2.3","12abc","₱10",".5","1.","NaN","Infinity","１２","1 2"])assert.throws(()=>parseRequiredNumericInput(value,{scale:100}));
@@ -74,4 +74,18 @@ test("semantic keyboard settings and submit validation are consistent",()=>{
  assert.equal(fieldIsRequired({kind:"number",label:"Price",scale:100}),true);
  assert.equal(fieldIsRequired({kind:"number",label:"Cost",scale:100,required:false}),false);
  assert.deepEqual(validateFields([{key:"name",value:"",rule:{kind:"text",label:"Name",required:true}},{key:"qty",value:"0",rule:{kind:"number",label:"Stock",scale:1,allowZero:true}}]),{name:"Name is required."});
+});
+
+test("legacy decimal precision is retained without accepting malformed numeric text",()=>{
+ assert.equal(parseLegacyDecimal("1.23456"),1.23456);
+ assert.equal(parseLegacyDecimal("0",true),0);
+ for(const value of ["","1e3","1x2","-1","1.2.3","1,000"])assert.throws(()=>parseLegacyDecimal(value,true));
+ assert.throws(()=>parseLegacyDecimal("0"));
+ assert.equal(semanticInputKind({kind:"legacy-number",label:"Legacy stock"}),"decimal");
+});
+test("optional trimmed dates are explicit and dynamic numeric scales are checked",()=>{
+ assert.equal(validateField(" 2028-02-29 ",{kind:"date",label:"Expiry",trim:true}),undefined);
+ assert.ok(validateField(" 2028-02-29 ",{kind:"date",label:"Report date"}));
+ assert.equal(numberRule("Stock",1000,{allowZero:true}).scale,1000);
+ assert.throws(()=>numberRule("Stock",99));
 });

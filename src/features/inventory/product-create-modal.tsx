@@ -53,7 +53,7 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
   }
   const field = (label:string,value:string,onChangeText:(value:string)=>void,numeric=false) => (
     <View key={label} style={{width:"48%",flexGrow:1,gap:4}}>
-      <Input rule={numeric?{kind:"legacy-number",label,allowZero:label!=="Sack size (kg)"}:label.startsWith("Expiry")?{kind:"date",label}:{kind:label.startsWith("SKU")||label.startsWith("Batch")?"identifier":"text",label,required:!label.includes("(optional)")}} submitted={submitted} value={value} onChangeText={onChangeText} editable={!busy} />
+      <Input rule={numeric?{kind:"legacy-number",label,allowZero:label!=="Sack size (kg)"}:label.startsWith("Expiry")?{kind:"date",label,trim:true}:{kind:label.startsWith("SKU")||label.startsWith("Batch")?"identifier":"text",label,required:!label.includes("(optional)")}} submitted={submitted} value={value} onChangeText={onChangeText} editable={!busy} />
     </View>
   );
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>

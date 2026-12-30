@@ -1,3 +1,4 @@
+import {parseRequiredNumericInput} from "../utils/input-validation";
 import {validDateKey} from "../features/pos/report-period";
 /** Retail domain uses integer pieces and integer centavos, not weight fields. */
 export interface RetailProductInput {
@@ -21,12 +22,7 @@ export function validateRetailProduct(p:RetailProductInput):void{
  }
 }
 export function parseRetailPrice(value:string):number{
- const text=value.trim();
- if(!/^\d+(?:\.\d{1,2})?$/.test(text))throw Error("Enter a PHP price with up to two decimal places.");
- const [whole,fraction=""]=text.split(".");
- const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));
- if(!Number.isSafeInteger(cents))throw Error("Price is outside the supported range.");
- return cents;
+ return parseRequiredNumericInput(value,{scale:100,allowZero:true});
 }
 export const RETAIL_DEFAULT_CATEGORIES=["Grocery","Beverages","Household","Personal Care"] as const;
 export const RETAIL_CSV_HEADERS=["sku","name","category","subcategory","unit_price","stock_pieces","low_stock_pieces"] as const;

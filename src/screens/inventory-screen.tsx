@@ -47,6 +47,7 @@ export function InventoryScreen({ screenProps: p }: ScreenProps) {
         description="Search, filter, sort, and manage your product catalog."
         search={
           <Input
+            inputKind="search"
             value={invSearch}
             onChangeText={setInvSearch}
             placeholder="Search products…"
