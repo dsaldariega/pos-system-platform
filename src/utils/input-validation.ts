@@ -97,3 +97,9 @@ export function validateFields<K extends string>(fields:readonly {key:K;value:st
  for(const field of fields){const error=validateField(field.value,field.rule);if(error)errors[field.key]=error;}
  return errors;
 }
+
+/** Numeric rule for existing dynamic scales; reject unsupported configuration. */
+export function numberRule(label:string,scale:number,policy:Omit<NumericPolicy,"scale">={}):Extract<FieldRule,{kind:"number"}>{
+ if(scale!==1&&scale!==10&&scale!==100&&scale!==1000)throw Error("Unsupported numeric scale.");
+ return {kind:"number",label,scale,...policy};
+}

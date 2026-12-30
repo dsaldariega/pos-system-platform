@@ -53,7 +53,7 @@ import {presentCanonicalProduct} from "../features/pos/catalog-presentation";
 import {canonicalTotal,checkoutLines,directSellingOption,addCanonicalPieces,stepCanonicalLine,remainingCanonicalStock,createCartAvailability,type CanonicalCartLine} from "../features/pos/canonical-cart";
 import {SellingOptionDialog} from "../features/pos/selling-option-dialog";
 import {RetailProductDialog} from "../features/inventory/retail-product-dialog";
-import {parseScaledInput} from "../features/pos/quantity-input";
+import {parseRequiredNumericInput} from "../utils/input-validation";
 const money=(n:number)=>"₱"+(n/100).toFixed(2);
 /** Staged Retail screen: host must supply isolated session and durable pending-request lifecycle before activation. */
 export function CanonicalPosScreen({session,newRequestId,business,restart,refreshProfile}:{session:CanonicalSession;newRequestId:()=>Promise<string>;business:BusinessDefinition;restart:()=>void;refreshProfile:()=>Promise<void>}){
@@ -120,7 +120,7 @@ export function CanonicalPosScreen({session,newRequestId,business,restart,refres
  function availablePresentation(product:OperationalProduct){return presentCanonicalProduct({...product,stockQuantity:Math.max(0,remaining(product))});}
 
  async function submit(){if(lock.current||blocked||initializing||(!cartRef.current.length&&!pending.current))return;removal.discard();lock.current=true;setBusy(true);setError("");try{
-  if(!pending.current){const amount=/^0+(?:\.0{1,2})?$/.test(tender.trim())?0:parseScaledInput(tender,100);settlementTender(canonicalTotal(cartRef.current),amount,settlement);pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cartRef.current),settlement,heldOrderId:activeHeld.current};}
+  if(!pending.current){const amount=parseRequiredNumericInput(tender,{scale:100,allowZero:true});settlementTender(canonicalTotal(cartRef.current),amount,settlement);pending.current={id:await newRequestId(),tender:amount,lines:checkoutLines(cartRef.current),settlement,heldOrderId:activeHeld.current};}
   const p=pending.current;const request={requestId:p.id,tenderCentavos:p.tender,lines:p.lines,settlement:p.settlement,heldOrderId:p.heldOrderId};await session.prepare(request);const receipt=await session.checkout(request);await session.resolve(p.id);pending.current=null;activeHeld.current=undefined;setSettlement(undefined);cartRef.current=[];setCart([]);setTender("");setMessage(receipt.invoice+" saved · Change "+money(receipt.changeCentavos));void signalCompletedSale(session.businessId);setSalesRevision(v=>v+1);
   setLastReceipt({id:receipt.id,status:"checking"});
   void saveReceiptPdf(session.businessId,{source:"universal",id:receipt.id},true).then(uri=>setLastReceipt(v=>v?.id===receipt.id?{id:receipt.id,status:uri?"saved":"manual"}:v)).catch(()=>setLastReceipt(v=>v?.id===receipt.id?{id:receipt.id,status:"failed"}:v));
