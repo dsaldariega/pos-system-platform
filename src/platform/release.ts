@@ -1,10 +1,10 @@
-/** Published release metadata; development architecture changes do not bump this version. */
-export const APP_VERSION="1.2.0";
-export const RELEASE_STATUS="Business Productivity & Accessibility Update";
+/** Application release metadata, synchronized with app.json and package.json. */
+export const APP_VERSION="1.2.1";
+export const RELEASE_STATUS="Input Validation & Reliability Update";
 export const RELEASE_NOTES=[
- "Automatic digital PDF receipts with manual sharing and folder export.",
- "Supplier directory, purchase history, inventory costing, and profit and expense reports.",
- "Cash register sessions with cash movements, reconciliation, and period PDF/CSV reports.",
- "Durable held orders and stocktake reconciliation with backup support.",
- "Richer sample businesses, Philippine-time records, tappable report rows, and more readable landscape layouts."
+ "Shared field validation across all 13 business templates, with appropriate numeric and text keyboards and inline feedback.",
+ "Exact currency and measurement precision, explicit blank/zero handling, identifier preservation, and consistent manual/CSV checks.",
+ "One Universal POS operational engine, with the original AgriVet screens and duplicate transaction paths retired.",
+ "Dedicated migration and recovery for older installations, retaining supported historical records and backup compatibility.",
+ "Expanded validation, startup, architecture and recovery regression coverage, plus a native TextInput type compatibility fix.",
 ] as const;

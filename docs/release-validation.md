@@ -1,51 +1,24 @@
-# UniPOS v1.2.0 — release validation
+# UniPOS v1.2.1 — release validation
 
-**Status: v1.2.0 published December 28, 2026.** Owner reported local checks and physical-device testing successful on the development candidate. Exact final command logs, explicit production upgrade results, and the exhaustive per-workflow matrix are not independently captured. Database schema 36; supported JSON backup formats up to 36.
+**Status: release preparation authorized December 30, 2026.** The owner reported readiness to proceed after the TextInput type fix at `a7ea11c36f903560667ca4cd5cba1993c7023ee0`. Exact final check logs and detailed physical-device/older-installation migration results were not independently captured. No automated or device test run by the release editor is claimed.
 
-## Publication evidence
+## Source and configuration
 
-- GitHub tag v1.2.0 points to main merge commit `b59b125a3798dd26268af053a961ca44e0ac0e8c` (PR #3).
-- EAS build `efb46f8f-d2d4-4a66-86af-4102ce5b223c` finished December 28, 2026, 10:40 PM Philippine time; Android production profile, internal distribution, version 1.2.0 (6), same source revision.
-- [Stable GitHub release](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0) published December 28, 2026, 11:14 PM Philippine time; latest release, not a draft or prerelease.
-- Uploaded asset: `UniPOS-v1.2.0.apk`, 102,714,191 bytes. GitHub-reported SHA-256: `0752e8ce8733a295f4b28dcf83e5c7e80d3e2ee7d68a3e522919f2669365820b`. Independent comparison with the EAS binary and signing verification are not recorded.
+- Phases 1–13 completed as source work with 32 registered test files and a subsequent type compatibility fix.
+- Version 1.2.1; Android versionCode 7; stable application ID `com.dsaldariega.agrivetpos`; existing EAS project `4b946639-efe3-4cbb-b29f-25eae760ff23`.
+- Database schema and supported backup formats remain 36; no dependency changes. Old operational fallback retired. Migration-only recovery and historical reporting remain.
+- Production profile: Android APK, internal distribution, production environment, no development client, local version source.
 
-## Automated gates (owner-reported OK on development candidate; final logs not archived)
-Run on the owner’s development machine using Node 22.13+ or Node 24:
-```sh
-npm install
-npm run check
-```
-This runs typecheck, the full registered test suite, Expo doctor and Android export. Fix every failure on dev; rerun before packaging. Record exact revision and outputs. Do not treat unexecuted test definitions as passing tests.
+## Acceptance evidence and remaining gates
 
-## Physical-device matrix (owner reports general testing complete; individual results not documented)
-| Area | Required checks |
-| --- | --- |
-| 13 presets | Fresh real setup and sample generation, valid defaults, one checkout, dashboard, inventory, export and backup/restore for each |
-| 16 features | Enable dependencies; reject disabling when data exists; restore custom selection; mixed AgriVet/food and retail/service |
-| Upgrade | Back up v1.1.0, install v1.2.0 without uninstalling, confirm IDs, stock, invoice history, images, settings, held drafts and verified recovery copy; retain supported legacy upgrade/restore paths |
-| Checkout | Pieces, packs, kilo, sack, peso, meter, liter; rapid taps, stale prices, stock reservations, insufficient funds, rollback and replay after interruption |
-| Inventory | Variants, barcodes/leading zeros, batch FEFO and expiry, recipes and shared ingredients, production, modifiers, service and serial stock |
-| Financial | Full/partial refund, over-refund protection, exchange under/equal/over credit, cash change, deposit checkout and partial returns, liability separate from net sales |
-| Warranty | Valid, expired, duplicate and refunded-line claim, replacement unavailable, stock deduction and restore |
-| Kitchen | Paid ticket, retry, state progression and restore; review units and refund handling |
-| Reports | Gross/refund/net reconciliations across midnight/month-end, date filters, search, pagination, Activity, CSV exports |
-| Recovery | Existing and fresh restore, old format conversion, schema 30 selections, images, malformed backup, missing images, identity mismatch, pending orders, reset and snapshot failure |
-| Performance | 7k+ transactions, large catalog, repeated cart edits, sample generation, export/restore memory, image loading, queue delays |
-| New workflows | PDF receipts and folder export; suppliers, costs and unknown-cost behavior; expenses, register, held orders and stocktaking; regenerated samples; Philippine date/time and row details |
-| UX | Tablet and narrow landscape phone, light/dark, all accents, long text, keyboard, dropdowns, modal dismissal and loading states |
+Use the [Phase 8 validation checklist](phase-8-v1.2.1-validation.md) and [Phase 13 architecture/recovery checklist](phase-13-v1.2.1-engine-retirement.md).
 
-## Known release boundaries
-Legacy AgriVet records remain read-only after successful cutover; a blocked upgrade retains legacy operation until resolved. Sample is not isolated. No regulated dispensing, camera scanning, mixed-unit CSV, appointments, warranty transfer, multi-device kitchen displays or physical container tracking. Backup/export still uses full-memory processing; compare large-file export and restore limits. No measured speedup claimed.
+Record the result of `npm run check` (typecheck, full tests, Expo doctor and Android export) and detailed device acceptance. Before publication, install the finished APK over v1.2.0 on a disposable test installation and confirm version, signing compatibility, checkout, field validation, stock, held orders, history and backups. Test an older AgriVet fixture separately, including failed conversion and persisted-checkout recovery. Do not silently round incompatible historical values or reset data to force migration.
 
-## Production build and release decision
+## Production build and publication
 
-Build only from the latest main revision using the existing production EAS profile. Confirm app.json reports 1.2.0, Android versionCode 6, and application ID com.dsaldariega.agrivetpos.
+Advance main to the authorized release revision; trigger the existing EAS Android production APK profile from that exact commit without auto-submit. Verify build metadata and artifact before using tag `v1.2.1`. Do not publish an older APK under the new tag.
 
-```sh
-git checkout main
-git pull origin main
-git log -1 --oneline
-npx eas-cli build --platform android --profile production
-```
+The latest public release remains v1.2.0 until the new APK is published. Record build ID, source revision, completion time, artifact verification and GitHub publication evidence as these occur.
 
-Verify the EAS artifact version, signing and source revision. Exercise update/install without uninstalling on a disposable device and complete the data-integrity checks above. Do not publish an older artifact under the v1.2.0 tag.
+[Previous release evidence: v1.2.0](release-validation-v1.2.0.md).

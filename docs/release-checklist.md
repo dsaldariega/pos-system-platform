@@ -1,15 +1,15 @@
-# UniPOS v1.2.0 release checklist
+# UniPOS v1.2.1 release checklist
 
-- [x] Owner reported final local automated checks and physical-device testing successful on the development candidate (December 28, 2026).
-- [x] Owner approved release preparation; app/package version 1.2.0 and Android versionCode 6, synchronized lockfile and in-app changelog.
-- [x] Update README, user guide, changelog and release notes.
-- [ ] Archive final versioned-candidate test output, including date/time and Activity regression tests (not independently captured).
-- [x] Merge dev into main (PR #3).
-- [x] Build production Android APK from main using the existing EAS project.
-- [x] Verify EAS build metadata: finished, version 1.2.0 (6), production profile, source revision b59b125.
-- [x] Publish stable GitHub release v1.2.0 with APK attachment; confirm latest release and tag.
-- [x] Finalize publication date and status in documentation.
-- [ ] Record explicit production APK direct-update test results and independent binary/signing verification.
-- [ ] Refresh README screenshots using the production APK (non-blocking documentation follow-up).
+- [x] Complete approved validation and engine-retirement phases 1–13 on dev, including TextInput ref fix.
+- [x] Owner confirmed readiness to proceed and authorized release preparation and production build on December 30, 2026.
+- [x] Synchronize app/package/lock version 1.2.1, Android versionCode 7, in-app release notes, README and user documentation.
+- [ ] Archive exact final automated check output and detailed physical-device/migration acceptance results (not independently captured).
+- [ ] Advance main to approved release revision.
+- [ ] Trigger Android EAS production APK from exact main revision.
+- [ ] Verify finished build, app version, versionCode, source revision and artifact.
+- [ ] Test direct installation/update on a disposable device, including data and recovery checks.
+- [ ] Publish stable GitHub release v1.2.1 with the verified APK attachment.
+- [ ] Finalize publication status/date in documentation.
+- [ ] Refresh screenshots using a current production APK (non-blocking).
 
-Published December 28, 2026: [v1.2.0](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0). No Play Store submission. See [release validation](release-validation.md) for evidence and remaining verification.
+The latest published release remains [v1.2.0](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0). No automatic Play Store submission. See [release validation](release-validation.md) and [archived v1.2.0 checklist](release-checklist-v1.2.0.md).
