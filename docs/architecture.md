@@ -1,5 +1,8 @@
 # UniPOS System Platform — Phase 2A–2E
 
+> **Current development architecture (v1.2.1 candidate):** All 13 presets use the Universal POS Engine. The original operational host, controllers, write repositories and fallback have been retired on dev. Original-format data migration, historical reporting and recovery of previously persisted checkouts remain supported. The sections below are historical implementation notes, not current engine-selection instructions. See [Phase 13 retirement review](phase-13-v1.2.1-engine-retirement.md). The published APK remains v1.2.0 pending acceptance.
+
+
 ## Domain boundaries
 
 - Platform identity: installed app name and stable package identifiers.

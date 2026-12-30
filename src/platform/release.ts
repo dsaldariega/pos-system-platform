@@ -1,7 +1,6 @@
-/** Release metadata; legacy recovery behavior is unchanged. */
+/** Published release metadata; development architecture changes do not bump this version. */
 export const APP_VERSION="1.2.0";
 export const RELEASE_STATUS="Business Productivity & Accessibility Update";
-export const ENABLE_AGRIVET_UPGRADE=false;
 export const RELEASE_NOTES=[
  "Automatic digital PDF receipts with manual sharing and folder export.",
  "Supplier directory, purchase history, inventory costing, and profit and expense reports.",

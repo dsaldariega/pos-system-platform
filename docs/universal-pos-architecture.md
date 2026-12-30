@@ -1,5 +1,8 @@
 # Universal POS architecture decision
 
+> **Current development architecture (v1.2.1 candidate):** All 13 presets use the Universal POS Engine. The original operational host, controllers, write repositories and fallback have been retired on dev. Original-format data migration, historical reporting and recovery of previously persisted checkouts remain supported. The sections below are historical implementation notes, not current engine-selection instructions. See [Phase 13 retirement review](phase-13-v1.2.1-engine-retirement.md). The published APK remains v1.2.0 pending acceptance.
+
+
 Accepted direction: one offline-first application, shared transactional core, capability-driven templates, independent layout and appearance. PHP only; money in integer centavos; inventory in integer base units (pieces or grams). Selling options hold independent prices and stock conversion. Value-based AgriVet sales retain the entered amount. Future recipe consumption needs explicit ingredient units and conversion; no recipe feature is enabled.
 
 ## First increment

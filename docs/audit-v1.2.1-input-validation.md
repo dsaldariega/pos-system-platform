@@ -89,3 +89,7 @@ D01–D10 approved by owner. Added opt-in semantic input types, typed native key
 ## Implementation outcome — Phases 3–8
 
 Phases 3–7 were committed separately on dev. Phase 8 is source review and local acceptance preparation only. All 30 test files are registered in npm test. No automated test, device validation or upgrade verification is claimed. Version stays 1.2.0 / Android versionCode 6; published tag/APK and main unchanged. See [Phase 8 acceptance checklist](phase-8-v1.2.1-validation.md) before release preparation.
+
+## Superseding architecture decisions R01–R08
+
+Phases 9–13 retire the original operational path, including the separate legacy-number validation rule introduced in Phase 6. Historical data and migration compatibility remain; all new numeric inputs use the Universal Engine's unit-aware validation. See [Phase 13 review](phase-13-v1.2.1-engine-retirement.md). No version bump or publication occurred.

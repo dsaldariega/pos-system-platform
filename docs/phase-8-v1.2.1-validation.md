@@ -38,3 +38,7 @@ Record command output. Do not merge or build if any check fails. This suite incl
 
 ## Release gate
 After local and physical verification and explicit approval, update version metadata to 1.2.1, release notes, main merge and production APK as separate release steps. None of those steps is authorized or executed in this implementation phase. Do not alter the v1.2.0 tag or published APK.
+
+## Additional acceptance gate — engine retirement
+
+Phases 9–13 replace the original operational fallback with migration recovery. Run the complete checks again, including the registered startup and source architecture tests, and follow [Phase 13 recovery/device matrix](phase-13-v1.2.1-engine-retirement.md). The previous legacy-form and CSV acceptance items are superseded by migration-only compatibility; new entry uses universal precision.
