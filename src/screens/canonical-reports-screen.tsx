@@ -1,3 +1,4 @@
+import {validateDateRange} from "../utils/input-validation";
 import {ActivityDetailsDialog} from "../features/reports/activity-details-dialog";
 import {UI_TYPE} from "../theme/ui-metrics";
 import {formatActivityKind} from "../features/pos/activity-presentation";
@@ -41,7 +42,7 @@ export function CanonicalReportsScreen({session,receiptBusinessId,activity=false
  const exportLock=useRef(false);
  const [overview,setOverview]=useState(false),[summary,setSummary]=useState<HistorySummary|null>(null),[summaryError,setSummaryError]=useState("");
  useEffect(()=>{if(!overview||activity)return;let active=true;setSummary(null);setSummaryError("");session.dashboard().then(v=>{if(active)setSummary(v);}).catch(e=>{if(active)setSummaryError(String(e));});return()=>{active=false;};},[session,overview,activity,attempt]);
- const valid=validPeriod(from,to),filter:HistoryFilter={search,from,to,kind};
+ const valid=validPeriod(from,to),rangeErrors=validateDateRange(from,to),filter:HistoryFilter={search,from,to,kind};
  const filterKey=JSON.stringify([from,to,kind,search,activity,size]),requested=selection.key===filterKey?selection.page:0;
  const requestKey=JSON.stringify([filterKey,requested,attempt]);
  const current=result?.key===requestKey?result.page:null;
@@ -74,14 +75,14 @@ export function CanonicalReportsScreen({session,receiptBusinessId,activity=false
 
  {header}
  {activity&&kinds.length?<View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{text("All activity · "+kinds.reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Sales · "+kinds.filter(k=>k.kind.toLowerCase()==="sale").reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Stock updates · "+kinds.filter(k=>["stock_update","stock_adjust","restock","adjustment","damage","opening"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}{text("Catalog changes · "+kinds.filter(k=>["product_create","product_edit","price_update","product_archive","product_add","product_update"].includes(k.kind.toLowerCase())).reduce((sum,k)=>sum+k.count,0).toLocaleString(),C.muted)}</View>:null}
- <TablePanel style={{flex:1,minHeight:0}} search={<Input value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity?<ActionMenu label="More reports" actions={[
+ <TablePanel style={{flex:1,minHeight:0}} search={<Input inputKind="search" value={search} onChangeText={setSearch} placeholder="Search records…"/>} actions={<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{!activity?<ActionMenu label="More reports" actions={[
  ...(depositsEnabled&&session.depositBalances&&session.issueDeposit&&session.returnDeposit?[{label:"Container deposits",onPress:()=>setDepositsOpen(true)}]:[]),
  ...(serialsEnabled&&session.serialRecords?[{label:"Serials and warranties",onPress:()=>setSerialLookup(true)}]:[]),
  ...(session.refundSummary&&valid?[{label:"Refund history",onPress:()=>setRefundReport(true)}]:[]),
  {label:"Sales overview",onPress:()=>setOverview(true)},
  ...(onViewActivity?[{label:"Activity history",onPress:onViewActivity}]:[])
  ]}/>:null}{!activity&&session.profit&&session.expenses&&session.addExpense&&session.voidExpense?<Button compact secondary label="Profit & expenses" onPress={()=>setProfitOpen(true)}/>:null}{!activity&&session.register&&session.openRegister&&session.moveCash&&session.closeRegister&&session.registerReport?<Button compact secondary label="Cash register" onPress={()=>setRegisterOpen(true)}/>:null}<Button compact secondary label={exporting?"Exporting…":"Export CSV"} busy={exporting} disabled={!valid||!current||!count||exporting} onPress={()=>void exportRows()}/></View>}>
- <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Action" value={kind} options={["All",...kinds.map(k=>k.kind)].map(v=>({label:formatActivityKind(v),value:v}))} onSelect={setKind}/>:null}</View>
+ <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:6}}><Button compact secondary label="All dates" onPress={()=>preset("all")}/><Button compact secondary label="Today" onPress={()=>preset("today")}/><Button compact secondary label="This month" onPress={()=>preset("month")}/><View style={{flex:1,minWidth:125}}><Input inputKind="date" error={rangeErrors.from} value={from} onChangeText={setFrom} placeholder="From YYYY-MM-DD"/></View><View style={{flex:1,minWidth:125}}><Input inputKind="date" error={rangeErrors.to} value={to} onChangeText={setTo} placeholder="To YYYY-MM-DD"/></View>{activity?<FilterDropdown label="Action" value={kind} options={["All",...kinds.map(k=>k.kind)].map(v=>({label:formatActivityKind(v),value:v}))} onSelect={setKind}/>:null}</View>
  {refundNotice?<InlineNotice tone="success" message={refundNotice}/>:null}{!valid?<InlineNotice tone="warning" message="Enter valid dates in chronological order."/>:null}{error?<InlineNotice tone="error" message={error}/>:null}{kindError?<InlineNotice tone="error" message={kindError}/>:null}
  {loading?null:current?text(count.toLocaleString()+" records"+(activity?"":" · Gross sales "+money(current.totalCentavos))+(count?" · Tap a row for details":""),C.muted):null}
  {failedKey===requestKey||kindError?<Button compact secondary label="Retry" onPress={()=>setAttempt(v=>v+1)}/>:null}

@@ -1,0 +1,3 @@
+# Phase 5 — financial forms and report periods
+
+Profit/expense, register and sales/Activity report inputs now share calendar, amount and text rules. Expense date cannot be future; optional descriptions and correction reasons retain existing limits. Cash opening/count may be zero; additions/withdrawals must be positive, with reasons and conditional discrepancy note. Preview uses exact parsed centavos, not loose Number coercion. Register and profit dates required; history filters remain open-ended. Original financial calculations and write transactions unchanged. Local and physical validation pending.
