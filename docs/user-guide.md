@@ -1,6 +1,6 @@
 # UniPOS v1.2.0 — User guide
 
-This guide covers version 1.2.0 (release candidate until its APK is published). Check Settings → About for the installed version. Older versions may not include these features. Download verified APKs from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). Verify workflows on a disposable sample business before real use.
+This guide covers version 1.2.0. Check Settings → About for the installed version. Older versions may not include these features. Download verified APKs from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). Verify workflows on a disposable sample business before real use.
 
 ## Get started
 1. Choose a business name and starting preset. Search the thirteen presets or choose Custom Business.
@@ -80,7 +80,7 @@ CSV imports use the supplied format. Preserve SKU and barcode leading zeros. Mix
 ## Update from v1.1.0
 
 1. Resolve pending checkout and export a JSON backup to a separate location.
-2. Install the verified v1.2.0 APK after publication over the existing app. Do not uninstall or reset.
+2. Install the published v1.2.0 APK over the existing app. Do not uninstall or reset.
 3. Check Settings → About for version 1.2.0.
 4. Verify product balances, receipt history, photos and settings. For existing AgriVet businesses, retain the recovery backup and verify the supported operational engine; do not force a migration.
 5. If the upgrade is paused, resolve the issue before making further sales. Do not reset to force an upgrade.

@@ -1,8 +1,15 @@
 # UniPOS v1.2.0 — release validation
 
-**Status: v1.2.0 release candidate on dev.** Owner reported local checks and physical-device testing successful on December 28, 2026, before release metadata preparation. Detailed command logs and the exhaustive per-workflow matrix were not independently captured. The versioned candidate and signed production APK remain to be validated. Database schema 36; supported JSON backup formats up to 36.
+**Status: v1.2.0 published December 28, 2026.** Owner reported local checks and physical-device testing successful on the development candidate. Exact final command logs, explicit production upgrade results, and the exhaustive per-workflow matrix are not independently captured. Database schema 36; supported JSON backup formats up to 36.
 
-## Automated gates (owner-reported OK on development candidate; rerun after metadata update)
+## Publication evidence
+
+- GitHub tag v1.2.0 points to main merge commit `b59b125a3798dd26268af053a961ca44e0ac0e8c` (PR #3).
+- EAS build `efb46f8f-d2d4-4a66-86af-4102ce5b223c` finished December 28, 2026, 10:40 PM Philippine time; Android production profile, internal distribution, version 1.2.0 (6), same source revision.
+- [Stable GitHub release](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0) published December 28, 2026, 11:14 PM Philippine time; latest release, not a draft or prerelease.
+- Uploaded asset: `UniPOS-v1.2.0.apk`, 102,714,191 bytes. GitHub-reported SHA-256: `0752e8ce8733a295f4b28dcf83e5c7e80d3e2ee7d68a3e522919f2669365820b`. Independent comparison with the EAS binary and signing verification are not recorded.
+
+## Automated gates (owner-reported OK on development candidate; final logs not archived)
 Run on the owner’s development machine using Node 22.13+ or Node 24:
 ```sh
 npm install

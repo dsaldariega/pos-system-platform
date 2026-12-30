@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 — Business Productivity & Accessibility Update (release candidate)
+## 1.2.0 — Business Productivity & Accessibility Update (December 28, 2026)
 
 - Automatic digital PDF receipts with manual sharing and folder export.
 - Supplier directory, purchase history, inventory costing, and profit and expense reports.
@@ -10,7 +10,7 @@
 - Improve backup and recovery handling; retain supported older backup formats. Unknown costs remain incomplete rather than zero.
 - Improve appearance, responsive dashboard cards, single-line filters and shared typography.
 
-**Availability:** Source prepared on dev; production APK and GitHub release pending. The last published release is [v1.1.0](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0).
+**Availability:** [Android APK, version 1.2.0 (6)](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0). Production build completed and stable release published December 28, 2026.
 
 ## 1.1.0 — Universal Expansion Update (December 27, 2026)
 

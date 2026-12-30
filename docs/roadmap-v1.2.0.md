@@ -1,8 +1,8 @@
 # UniPOS v1.2.0 — Business Productivity & Accessibility Update (development history)
 
-**Release preparation:** Owner reported local and physical-device checks successful on December 28, 2026, and approved v1.2.0 metadata preparation. All planned feature source work is implemented. Final signed APK, direct upgrade verification and publication remain pending. The sections below retain historical phase notes; references to pending implementation or checks reflect their original stage, not current release status.
+**Release outcome:** v1.2.0 was published December 28, 2026. Owner reported successful local and physical-device checks on the development candidate; EAS production build and GitHub publication are verified. Detailed final test logs and independent upgrade/signing evidence are not recorded. See [release validation](release-validation.md). The sections below retain historical phase notes; references to pending implementation or checks reflect their original stage, not current release status.
 
-v1.1.0 remains the published version. The v1.1.1 UI/UX polish is an internal milestone; its changes will ship with v1.2.0. Do not bump app version or Android versionCode, create a public v1.1.1 release, or start an APK build during this milestone. Develop on dev, preserve existing data and backups, and test direct upgrades from the published v1.1.0 before a production release.
+At the beginning of this roadmap, v1.1.0 was the published version. The v1.1.1 UI/UX polish was an internal milestone; its changes shipped with v1.2.0. Do not bump app version or Android versionCode, create a public v1.1.1 release, or start an APK build during this milestone. Develop on dev, preserve existing data and backups, and test direct upgrades from the published v1.1.0 before a production release.
 
 ## Internal polish milestone (v1.1.1)
 

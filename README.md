@@ -12,9 +12,7 @@
 
 UniPOS is a free, offline-first, customizable point-of-sale application for small businesses. Choose a business preset, combine supported capabilities, and personalize the system with your own business name, logo and colors. Designed primarily for Android tablets, with landscape mobile support. Built with Expo, React Native, TypeScript and SQLite; one configured business at a time, PHP only, no required account or hosted database.
 
-**Latest published release:** [UniPOS v1.1.0 — Universal Expansion Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.1.0), published December 27, 2026.
-
-**Release candidate on dev:** v1.2.0 — Business Productivity & Accessibility Update. Production APK pending.
+**Latest published release:** [UniPOS v1.2.0 — Business Productivity & Accessibility Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0), published December 28, 2026.
 
 ## Application showcase
 
@@ -89,9 +87,9 @@ Your uploaded business logo and name appear in the shared navbar; the sidebar is
 
 ## Install and update
 
-Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). The v1.1.0 APK is available in the release Assets section. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
+Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). Download `UniPOS-v1.2.0.apk` from the release Assets section. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-For v1.2.0, install only after the signed APK is published. Local checks and physical-device testing of the development candidate were reported successful by the owner. Final versioned production build and update-in-place verification remain pending; see [release validation](docs/release-validation.md).
+The v1.2.0 production Android APK (versionCode 6) was built from the tagged main revision and published on December 28, 2026. The owner reported successful local checks and physical-device testing of the development candidate. See [release validation](docs/release-validation.md) for recorded evidence and remaining verification details.
 
 ## Data and limitations
 
