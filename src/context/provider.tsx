@@ -1,26 +1,15 @@
 import {UniPOSBrand} from "@/components/unipos-brand";
 import {createDefaultBusinessConfiguration} from "../business/configuration";
 import {CanonicalHost} from "../screens/canonical-host";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import type { Product } from "@/types";
-import type { BusinessDefinition } from "@/business/types";
 import { getBusinessDefinition } from "@/db/business-repository";
 import {resolveBusinessStartup,type StartupResolution} from "../business/startup-resolution";
 import {MigrationRecoveryScreen} from "../screens/migration-recovery-screen";
 import {upgradeExistingAgriVet} from "@/db/upgrade-existing-business";
 import { useTheme } from "@/context/theme";
 import { BusinessSetup } from "@/features/onboarding/business-setup";
-type Value = {
-  items: Product[];
-  loading: boolean;
-  business: BusinessDefinition;
-  refresh: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
-  restart: () => void;
-};
-const Ctx = createContext<Value | null>(null);
-export function AppProvider(_props: { children: React.ReactNode }) {
+export function AppProvider() {
   const [resolution,setResolution]=useState<StartupResolution|null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,9 +55,4 @@ export function AppProvider(_props: { children: React.ReactNode }) {
   if(resolution.kind==="setup")return <BusinessSetup onComplete={restart}/>;
   if(resolution.kind==="recovery")return <MigrationRecoveryScreen key={resolution.business.profile.id} business={resolution.business} reason={resolution.reason} onRetry={restart}/>;
   return <CanonicalHost key={resolution.business.profile.id} business={resolution.business} restart={restart} refreshProfile={refreshProfile}/>;
-}
-export function useApp() {
-  const v = useContext(Ctx);
-  if (!v) throw Error("Original operational route retired.");
-  return v;
 }

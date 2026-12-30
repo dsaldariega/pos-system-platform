@@ -27,13 +27,6 @@ export async function readLegacyPending(db:CheckoutDatabase,id:string){
  if(p.requestId!==row.request_id)throw Error("Pending order identity mismatch.");
  return p;
 }
-export async function prepareLegacyPending(db:CheckoutDatabase,id:string,p:LegacyPending){
- validateLegacyPending(p);
- const current=await readLegacyPending(db,id);
- if(current){if(JSON.stringify(current)!==JSON.stringify(p))throw Error("Resolve the existing checkout first.");return;}
- if(await db.getFirstAsync("SELECT request_id FROM legacy_checkout_receipts WHERE business_id=? AND request_id=?",[id,p.requestId]))throw Error("Request already saved.");
- await db.runAsync("INSERT INTO pending_checkouts(business_id,request_id,request_json) VALUES(?,?,?)",[id,p.requestId,JSON.stringify(p)]);
-}
 export async function resolveLegacyPending(db:CheckoutDatabase,id:string,requestId:string,cancel:boolean){
  const p=await readLegacyPending(db,id);
  if(p&&p.requestId!==requestId)throw Error("Pending order changed.");

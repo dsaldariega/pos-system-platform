@@ -8,6 +8,7 @@ const cash=(n:number)=>"₱"+n.toFixed(2);
 /** Recovery only. The caller owns the shared write queue and a single transaction.
  * No new request, cart, price or payment can be supplied by a caller. */
 export async function recoverPersistedCheckout(d:CheckoutDatabase,businessId:string,requestId:string,action:"recover"|"cancel"):Promise<string|null>{
+ if(action!=="recover"&&action!=="cancel")throw Error("Invalid recovery action.");
  const pending=await readLegacyPending(d,businessId);
  if(!pending||pending.requestId!==requestId)throw Error("Pending checkout changed. Reload recovery.");
  const {lines,tender}=pending;
@@ -43,13 +44,15 @@ export async function recoverPersistedCheckout(d:CheckoutDatabase,businessId:str
         throw Error("Insufficient stock for " + (p?.name || "product"));
       for(const line of lines.filter(l=>l.product.id===productId)){
         const expected=line.saleMode==="SACK"?p.sack_price:p.price_per_kg;
-        if(line.unitPrice!==expected||(line.saleMode==="SACK"&&line.product.sack_kg!==p.sack_kg)||(line.saleMode==="PESO"&&!p.allow_peso_sale))throw Error("Product pricing or selling options changed for "+p.name+". Remove and re-add the product.");
+        if(line.unitPrice!==expected||(line.saleMode==="SACK"&&line.product.sack_kg!==p.sack_kg)||(line.saleMode==="PESO"&&!p.allow_peso_sale))throw Error("Product pricing or selling options changed for "+p.name+". Recover with the original application or cancel only after verifying payment.");
       }
     }
-    const sale = await d.runAsync(
+    await d.runAsync(
       "INSERT INTO sales(business_id,invoice_no,subtotal,total_amount,amount_tendered,change_amount) VALUES(?,?,?,?,?,?)",
       [businessId, invoice, total, total, amountTendered, Number((amountTendered - total).toFixed(2))],
     );
+    const sale=await d.getFirstAsync<{id:number}>("SELECT id FROM sales WHERE business_id=? AND invoice_no=?",[businessId,invoice]);
+    if(!sale)throw Error("Recovered sale identity missing.");
     for (const l of lines) {
       const p = await d.getFirstAsync<Product>(
         "SELECT * FROM products WHERE id=? AND business_id=?",
@@ -60,7 +63,7 @@ export async function recoverPersistedCheckout(d:CheckoutDatabase,businessId:str
         "INSERT INTO sale_items(business_id,sale_id,product_id,product_name,category,sale_mode,quantity_kg,unit_price,line_total) VALUES(?,?,?,?,?,?,?,?,?)",
         [
           businessId,
-          sale.lastInsertRowId,
+          sale.id,
           l.product.id,
           l.product.name,
           l.product.category,

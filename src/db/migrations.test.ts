@@ -1,4 +1,4 @@
-import {prepareLegacyPending,readLegacyPending,resolveLegacyPending} from "./legacy-checkout-recovery";
+import {readLegacyPending,resolveLegacyPending} from "./legacy-checkout-recovery";
 import type {Product} from "../types";
 import {readSalesPage,readActivityPage,readHistoryDashboard,exportSalesRows,readActivityKinds,EMPTY_HISTORY_FILTER} from "./history-query";
 import {readCheckoutFeedback,writeCheckoutFeedback} from "./checkout-feedback-core";
@@ -276,17 +276,15 @@ test("legacy pending recovery survives migration and rejects cancellation after 
   // Match the plain object shape returned by Expo SQLite and JSON recovery.
   const product={...sqlite.prepare("SELECT * FROM products WHERE id=7").get()!} as unknown as Product;
   const p={requestId:"legacy-test",tender:150,lines:[{product,saleMode:"KILO" as const,quantityKg:1,unitPrice:130,lineTotal:130}]};
-  await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
+  sqlite.prepare("INSERT INTO pending_checkouts(business_id,request_id,request_json) VALUES(?,?,?)").run(LEGACY_BUSINESS_ID,p.requestId,JSON.stringify(p));
   assert.deepEqual(await readLegacyPending(access,LEGACY_BUSINESS_ID),p);
-  await assert.rejects(prepareLegacyPending(access,LEGACY_BUSINESS_ID,{...p,tender:200}),/existing checkout/);
   await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,true);
   assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
-  await prepareLegacyPending(access,LEGACY_BUSINESS_ID,p);
+  sqlite.prepare("INSERT INTO pending_checkouts(business_id,request_id,request_json) VALUES(?,?,?)").run(LEGACY_BUSINESS_ID,p.requestId,JSON.stringify(p));
   sqlite.prepare("INSERT INTO legacy_checkout_receipts(business_id,request_id,invoice,request_json) VALUES(?,?,?,?)").run(LEGACY_BUSINESS_ID,p.requestId,"AV-1",JSON.stringify(p));
   await assert.rejects(resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,true),/already saved/);
   await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,false);
   assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
-  await assert.rejects(prepareLegacyPending(access,LEGACY_BUSINESS_ID,p),/already saved/);
   assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,12.5);
  }finally{sqlite.close();}
 });

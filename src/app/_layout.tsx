@@ -2,7 +2,6 @@ import React from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AppProvider } from "@/context/provider";
 import { ThemeProvider, useTheme } from "@/context/theme";
 function RootStack() {
   const { mode } = useTheme();
@@ -17,9 +16,7 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AppProvider>
-          <RootStack />
-        </AppProvider>
+        <RootStack />
       </ThemeProvider>
     </SafeAreaProvider>
   );

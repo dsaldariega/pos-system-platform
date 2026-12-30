@@ -1,13 +1,10 @@
 import {readBusinessFeatures,saveBusinessFeatures} from "./business-features";
 import type {BusinessFeatures} from "../templates/business-features";
-import {isPieceTemplate} from "../templates/types";
 import {assertTemplateEngine} from "../templates/capabilities";
 import type {AvailableTemplateId} from "../templates/types";
-import type {RetailProductInput} from "../templates/retail-product";
 import { validateAppearance } from "../theme/custom";
 import { assertActiveBusiness } from "./business-scope";
 import { serializeWrite } from "./write-queue";
-import type { NewProduct } from "../templates/agrivet-product";
 import { getDb } from "./database";
 import type { BusinessDefinition } from "../business/types";
 import type { PosLayoutId } from "../layouts/types";
@@ -16,7 +13,6 @@ import { assertNewBusinessProfile } from "../business/validation";
 
 import type {CatalogDraft} from "./canonical-inventory";
 import {createUniversalBusinessRecords} from "./universal-business-setup";
-import {agrivetSetupDraft,pieceSetupDraft} from "../templates/setup-catalog";
 
 interface BusinessRow {
   id: string; name: string; logo_uri: string | null;
@@ -55,12 +51,6 @@ export async function createUniversalBusiness(definition:BusinessDefinition,prod
  await serializeWrite(()=>db.withTransactionAsync(async()=>{await createUniversalBusinessRecords(db,definition,products);}));
 }
 
-// Source compatibility for callers; neither adapter selects a separate engine.
-export async function createBusiness(definition:BusinessDefinition,products:readonly NewProduct[]=[]){
- if(definition.profile.templateId!=="agrivet")throw Error("AgriVet catalog requires AgriVet template.");
- return createUniversalBusiness(definition,products.map(agrivetSetupDraft));
-}
-
 export async function saveAppearance(businessId:string,appearance:AppearanceConfiguration){
  validateAppearance(appearance);
  const db=await getDb();await assertActiveBusiness(db,businessId);
@@ -77,11 +67,6 @@ export async function updateBusinessProfile(id:string,fields:{name:string;addres
  if(id.startsWith("demo-")&&!fields.name.trim().startsWith("DEMO"))throw Error("Demo business names must start with DEMO.");
  const db=await getDb();await assertActiveBusiness(db,id);
  await serializeWrite(async()=>{await db.runAsync("UPDATE business_profiles SET name=?,address=?,contact=?,logo_uri=? WHERE id=?",[fields.name.trim(),fields.address,fields.contact,fields.logoUri,id]);});
-}
-
-export async function createRetailBusiness(definition:BusinessDefinition,products:readonly RetailProductInput[]=[]){
- if(!isPieceTemplate(definition.profile.templateId))throw Error("Piece catalog requires a piece template.");
- return createUniversalBusiness(definition,products.map(pieceSetupDraft));
 }
 
 export async function updateBusinessFeatures(id:string,features:BusinessFeatures){const db=await getDb();return serializeWrite(()=>saveBusinessFeatures(db,id,features));}

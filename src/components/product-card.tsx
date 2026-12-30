@@ -1,14 +1,10 @@
 import React from "react";
 import {Pressable,Text,View,useWindowDimensions} from "react-native";
-import type {Product} from "@/types";
-import {presentLegacyProduct,type CatalogPresentation} from "@/features/pos/catalog-presentation";
+import type {CatalogPresentation} from "@/features/pos/catalog-presentation";
 import {useTheme} from "@/context/theme";
 import {UI_TYPE} from "../theme/ui-metrics";
 import {CatalogThumbnail} from "./catalog-thumbnail";
 
-export function ProductCard({p,onPress,compact=false}:{p:Product;onPress:()=>void;compact?:boolean}){
- return <CatalogCard p={presentLegacyProduct(p)} onPress={onPress} compact={compact}/>;
-}
 export function CatalogCard({p,onPress,compact=false,sample=false}:{p:CatalogPresentation;onPress:()=>void;compact?:boolean;sample?:boolean}){
  const {colors:C}=useTheme(),{fontScale}=useWindowDimensions();
  const stockColor=p.outOfStock?C.red:p.lowStock?C.warning:C.success;
