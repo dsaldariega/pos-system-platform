@@ -1,3 +1,4 @@
+import {numberRule,type FieldRule} from "../../utils/input-validation";
 import {UI_TYPE} from "../../theme/ui-metrics";
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Modal,ScrollView,Text,View} from "react-native";
@@ -26,13 +27,14 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
  },[session,product.id,attempt,byId]);
  function close(){if(!lock.current)onClose();}
  function changeMode(next:"recipe"|"produce"){
-  if(lock.current)return;setMode(next);setReview(false);setError("");
+  if(lock.current)return;setMode(next);setReview(false);setSubmitted(false);setError("");
  }
  function buildRecipe():Recipe|null{
   if(!rows.length)return null;
   return {ingredients:rows.map(row=>{const p=byId.get(row.productId);if(!p)throw Error("Replace the unavailable ingredient.");return {productId:p.id,quantity:parseScaledInput(row.quantity,stockScale(p.stockUnit))};})};
  }
- async function saveRecipe(){
+ const [submitted,setSubmitted]=useState(false);
+ async function saveRecipe(){setSubmitted(true);
   if(lock.current)return;lock.current=true;setBusy(true);setError("");
   try{const next=buildRecipe();await session.inventory.saveRecipe(session.businessId,product.id,next,madeToOrder);setSaved(next);setSavedMode(madeToOrder);setReview(false);await onProduced();onClose();}
   catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
@@ -50,7 +52,7 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
   }
   return plan;
  }
- function preview(){try{validateRun();setError("");setReview(true);}catch(e){setError(e instanceof Error?e.message:String(e));}}
+ function preview(){setSubmitted(true);try{validateRun();setError("");setReview(true);}catch(e){setError(e instanceof Error?e.message:String(e));}}
  async function produce(){
   if(lock.current||!review)return;lock.current=true;setBusy(true);setError("");
   try{const run=validateRun();await session.inventory.produce(session.businessId,product.id,run.quantity,product.lots!==undefined?{number:batch.trim(),expiry:expiry.trim()||null}:undefined);}
@@ -58,7 +60,7 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
   // A successful write must not become retryable because the subsequent UI refresh failed.
   try{await onProduced();}finally{onClose();lock.current=false;setBusy(false);}
  }
- const field=(label:string,value:string,onChangeText:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{gap:3}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current&&!review)onChangeText(v);}} keyboardType={keyboardType}/></View>;
+ const field=(label:string,value:string,onChangeText:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=>{const search=label==="Find ingredient by product or SKU",rule:FieldRule|undefined=search?undefined:keyboardType==="number-pad"?numberRule(label,1):keyboardType==="decimal-pad"?numberRule(label,1000):label.startsWith("Expiry")?{kind:"date",label,min:today}:{kind:"identifier",label,required:true};return <Input rule={rule} label={search?label:undefined} inputKind={search?"search":undefined} submitted={submitted} editable={!busy&&!review} value={value} onChangeText={v=>{if(!lock.current&&!review)onChangeText(v);}}/>;};
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={close}/><View style={{width:"100%",maxWidth:760,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
  <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Recipe and production</Text>
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{product.name} · Finished stock: {formatStock(product.stockQuantity,product.stockUnit)}</Text>
@@ -79,6 +81,6 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
  {review?<Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Confirm production of {plan?.quantity} finished items? Ingredient deductions and finished stock will be recorded together.</Text>:null}
  </>}
  {error?<Text accessibilityRole="alert" style={{fontSize:UI_TYPE.body,color:C.red}}>{error}</Text>:null}</ScrollView>
- <View style={{flexDirection:"row",justifyContent:"flex-end",flexWrap:"wrap",gap:8}}><Button compact secondary label="Close" disabled={busy} onPress={close}/>{loaded&&!loading?(mode==="recipe"?<Button compact label={busy?"Saving...":rows.length?"Save recipe":"Clear recipe"} disabled={busy} onPress={()=>void saveRecipe()}/>:review?<><Button compact secondary label="Back" disabled={busy} onPress={()=>setReview(false)}/><Button compact label={busy?"Recording...":"Confirm production"} disabled={busy||!sufficient} onPress={()=>void produce()}/></>:<Button compact label="Review production" disabled={busy||!sufficient} onPress={preview}/>):null}</View>
+ <View style={{flexDirection:"row",justifyContent:"flex-end",flexWrap:"wrap",gap:8}}><Button compact secondary label="Close" disabled={busy} onPress={close}/>{loaded&&!loading?(mode==="recipe"?<Button compact label={busy?"Saving...":rows.length?"Save recipe":"Clear recipe"} disabled={busy} onPress={()=>void saveRecipe()}/>:review?<><Button compact secondary label="Back" disabled={busy} onPress={()=>setReview(false)}/><Button compact label={busy?"Recording...":"Confirm production"} disabled={busy||!sufficient} onPress={()=>void produce()}/></>:<Button compact label="Review production" disabled={busy} onPress={preview}/>):null}</View>
  </View></View></Modal>;
 }

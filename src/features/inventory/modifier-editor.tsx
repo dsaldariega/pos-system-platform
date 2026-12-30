@@ -1,3 +1,4 @@
+import {numberRule,parseRequiredNumericInput,type FieldRule} from "../../utils/input-validation";
 import {UI_TYPE} from "../../theme/ui-metrics";
 import {stockScale,stockLabel} from "../../domain/selling";
 import React,{useRef,useState} from "react";
@@ -10,8 +11,8 @@ import {parseScaledInput} from "../pos/quantity-input";
 
 type ChoiceDraft={id:string;label:string;price:string;ingredients?:{productId:number;quantity:string}[]};
 type GroupDraft={id:string;label:string;min:string;max:string;choices:ChoiceDraft[]};
-function whole(value:string){if(!/^\d+$/.test(value.trim())||!Number.isSafeInteger(Number(value)))throw Error("Enter a whole selection limit.");return Number(value);}
-function price(value:string){return /^0+(?:\.0{1,2})?$/.test(value.trim())?0:parseScaledInput(value,100);}
+function whole(value:string){return parseRequiredNumericInput(value,{scale:1,allowZero:true});}
+function price(value:string){return parseRequiredNumericInput(value,{scale:100,allowZero:true});}
 export function ModifierEditor({product,items,onClose,onSave}:{product:OperationalProduct;items:readonly OperationalProduct[];onClose:()=>void;onSave:(groups:ModifierGroup[])=>Promise<void>}){
  const {colors:C}=useTheme(),lock=useRef(false),sequence=useRef(0);
  const [groups,setGroups]=useState<GroupDraft[]>(()=> (product.modifiers??[]).map(g=>({id:g.id,label:g.label,min:String(g.min),max:String(g.max),choices:g.choices.map(ch=>({id:ch.id,label:ch.label,price:(ch.priceCentavos/100).toFixed(2),ingredients:ch.ingredients?.map(i=>({productId:i.productId,quantity:String(i.quantity/stockScale(items.find(p=>p.id===i.productId)?.stockUnit??"piece"))}))}))})));
@@ -24,7 +25,8 @@ export function ModifierEditor({product,items,onClose,onSave}:{product:Operation
  function updateChoice(groupId:string,choiceId:string,key:"label"|"price",value:string){updateGroup(groupId,g=>({...g,choices:g.choices.map(ch=>ch.id===choiceId?{...ch,[key]:value}:ch)}));}
  function addGroup(){if(lock.current)return;setGroups(old=>[...old,{id:id("group",old.map(g=>g.id)),label:"",min:"0",max:"1",choices:[{id:"choice-1",label:"",price:"0"}]}]);}
  function close(){if(!lock.current)onClose();}
- async function save(){
+ const [submitted,setSubmitted]=useState(false);
+ async function save(){setSubmitted(true);
   if(lock.current)return;lock.current=true;setBusy(true);setError("");
   try{
    const value=validateModifierGroups(groups.map(g=>({id:g.id,label:g.label.trim(),min:whole(g.min),max:whole(g.max),choices:g.choices.map(ch=>({id:ch.id,label:ch.label.trim(),priceCentavos:price(ch.price),ingredients:(ch.ingredients??[]).map(i=>{const p=raw.find(p=>p.id===i.productId);if(!p)throw Error("Remove the unavailable add-on ingredient.");return {productId:i.productId,quantity:parseScaledInput(i.quantity,stockScale(p.stockUnit))};})}))})),product.id);
@@ -32,7 +34,7 @@ export function ModifierEditor({product,items,onClose,onSave}:{product:Operation
   }catch(e){setError(e instanceof Error?e.message:String(e));lock.current=false;setBusy(false);return;}
   onClose();lock.current=false;setBusy(false);
  }
- const field=(label:string,value:string,change:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{flex:1,minWidth:100,gap:3}}><Text style={{color:C.muted,fontSize:UI_TYPE.caption,fontWeight:"700"}}>{label}</Text><Input value={value} keyboardType={keyboardType} onChangeText={v=>{if(!lock.current)change(v);}}/></View>;
+ const field=(label:string,value:string,change:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=>{const search=label==="Find ingredient by SKU or name",rule:FieldRule|undefined=search?undefined:keyboardType==="number-pad"?numberRule(label,1,{allowZero:label==="Minimum"||label==="Maximum"}):keyboardType==="decimal-pad"?numberRule(label,label==="Extra price (PHP)"?100:1000,{allowZero:label==="Extra price (PHP)"}):{kind:"text",label,required:true};return <View style={{flex:1,minWidth:100,gap:3}}><Input label={search?label:undefined} inputKind={search?"search":undefined} rule={rule} submitted={submitted} value={value} editable={!busy} onChangeText={v=>{if(!lock.current)change(v);}}/></View>;};
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={close}/><View style={{alignSelf:"center",width:"100%",maxWidth:720,maxHeight:"94%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
  <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Product modifiers</Text>
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{product.name} · Configure free choices and paid add-ons. Prices apply per item. Link optional ingredient-only stock to a choice to deduct it during checkout.</Text>

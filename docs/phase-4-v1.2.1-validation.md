@@ -1,0 +1,3 @@
+# Phase 4 — inventory and specialized inputs
+
+Shared semantic fields adopted in product create/edit, packs, measured units, purchases, suppliers, adjustments, batches, stocktaking, variants, recipes/production, modifiers and serial/warranty workflows. Exact scaled parser replaces duplicate money/whole-number paths where applicable. Optional cost stays null, explicit zero remains supported. Supplier and stocktake limits are visible rather than silently slicing. Existing domain checks remain authoritative for uniqueness, barcode/serial list format, stock and production eligibility. Dates remain text-based validated calendar fields. Legacy forms are Phase 6; barcode/serial list and CSV parity follow in Phase 7. Source-only, tests and device verification pending.
