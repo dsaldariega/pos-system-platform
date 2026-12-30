@@ -34,7 +34,7 @@ export function VariantFamilyDialog({defaultCategory,onClose,onSave}:{defaultCat
   }catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
  }
  function close(){if(!lock.current)onClose();}
- const field=(label:string,value:string,change:(v:string)=>void,keyboardType="default")=><View style={{flex:1,minWidth:105,gap:3}}><Text style={{color:C.muted,fontSize:UI_TYPE.caption,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current)change(v);}} keyboardType={keyboardType}/></View>;
+ const field=(label:string,value:string,change:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{flex:1,minWidth:105,gap:3}}><Text style={{color:C.muted,fontSize:UI_TYPE.caption,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current)change(v);}} keyboardType={keyboardType}/></View>;
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",padding:12,backgroundColor:"#0009"}}><DialogBackdrop onClose={close}/><View style={{alignSelf:"center",width:"100%",maxWidth:760,maxHeight:"94%",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
  <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Add product variants</Text>
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{preview?"Set a unique SKU, price and stock for each variant. All rows will be saved together.":"Define up to three attributes. Separate values with commas."}</Text>

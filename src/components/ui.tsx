@@ -11,9 +11,11 @@ import {
   View,
   useWindowDimensions,
   StyleSheet,
+  type TextInputProps,
 } from "react-native";
 import { useTheme } from "@/context/theme";
 import {TOUCH_TARGET,UI_TYPE} from "../theme/ui-metrics";
+import {fieldIsRequired,inputDefaults,semanticInputKind,validateField,type FieldRule,type SemanticInputKind} from "../utils/input-validation";
 
 export function Button({
   label,
@@ -91,50 +93,80 @@ export function Button({
   );
 }
 
+export type InputProps={
+ value:string;
+ onChangeText:(value:string)=>void;
+ placeholder?:string;
+ keyboardType?:TextInputProps["keyboardType"];
+ autoFocus?:boolean;
+ onSubmitEditing?:()=>void;
+ onBlur?:TextInputProps["onBlur"];
+ multiline?:boolean;
+ autoCapitalize?:TextInputProps["autoCapitalize"];
+ autoCorrect?:boolean;
+ editable?:boolean;
+ accessibilityLabel?:string;
+ inputRef?:React.Ref<TextInput>;
+ /** Opt-in semantics; existing callers keep their original keyboard behavior. */
+ inputKind?:SemanticInputKind;
+ rule?:FieldRule;
+ label?:string;
+ required?:boolean;
+ hint?:string;
+ error?:string;
+ submitted?:boolean;
+};
+
 export function Input({
-  value,
-  onChangeText,
-  placeholder,
-  keyboardType = "default",
-  autoFocus = false,
-  onSubmitEditing,
-  multiline=false,autoCapitalize="sentences",autoCorrect=true,editable=true,accessibilityLabel,
-}: {
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder?: string;
-  keyboardType?: any;
-  autoFocus?: boolean;
-  onSubmitEditing?: () => void;
-  multiline?:boolean;autoCapitalize?:"none"|"sentences"|"words"|"characters";autoCorrect?:boolean;editable?:boolean;accessibilityLabel?:string;
-}) {
-  const { colors: C } = useTheme();
-  return (
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={C.muted}
-      keyboardType={keyboardType}
-      autoFocus={autoFocus}
-      multiline={multiline} autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} editable={editable} accessibilityLabel={accessibilityLabel??placeholder}
-      returnKeyType={multiline?"default":"done"}
-      onSubmitEditing={onSubmitEditing}
-      style={{
-        minHeight: multiline?96:TOUCH_TARGET,
-        textAlignVertical:multiline?"top":"center",
-        opacity:editable?1:0.65,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: C.radiusControl,
-        borderWidth: 1,
-        borderColor: C.border,
-        backgroundColor: C.surfaceAlt,
-        color: C.text,
-        fontSize: UI_TYPE.emphasis,
-      }}
-    />
-  );
+ value,onChangeText,placeholder,keyboardType,autoFocus=false,onSubmitEditing,onBlur,
+ multiline=false,autoCapitalize,autoCorrect,editable=true,accessibilityLabel,inputRef,
+ inputKind,rule,label,required,hint,error,submitted=false,
+}:InputProps){
+ const {colors:C}=useTheme();
+ const [touched,setTouched]=useState(false);
+ const kind=inputKind??(rule?semanticInputKind(rule):"text");
+ const defaults=inputDefaults(kind);
+ const isRequired=required??(rule?fieldIsRequired(rule):false);
+ const issue=error||(rule&&(touched||submitted)?validateField(value,rule):undefined);
+ const fieldLabel=label??rule?.label;
+ const control=<TextInput
+   ref={inputRef}
+   value={value}
+   onChangeText={onChangeText}
+   placeholder={placeholder}
+   placeholderTextColor={C.muted}
+   keyboardType={keyboardType??defaults.keyboardType}
+   autoFocus={autoFocus}
+   multiline={multiline}
+   autoCapitalize={autoCapitalize??defaults.autoCapitalize}
+   autoCorrect={autoCorrect??defaults.autoCorrect}
+   editable={editable}
+   accessibilityLabel={accessibilityLabel??fieldLabel??placeholder}
+   accessibilityHint={[isRequired?"Required":undefined,issue||hint].filter(Boolean).join(". ")||undefined}
+   returnKeyType={multiline?"default":"done"}
+   onSubmitEditing={onSubmitEditing}
+   onBlur={event=>{setTouched(true);onBlur?.(event);}}
+   style={{
+    minHeight:multiline?96:TOUCH_TARGET,
+    textAlignVertical:multiline?"top":"center",
+    opacity:editable?1:0.65,
+    paddingHorizontal:14,
+    paddingVertical:10,
+    borderRadius:C.radiusControl,
+    borderWidth:1,
+    borderColor:issue?C.red:C.border,
+    backgroundColor:C.surfaceAlt,
+    color:C.text,
+    fontSize:UI_TYPE.emphasis,
+   }}
+ />;
+ // Do not introduce an extra wrapper into existing flex/grid layouts.
+ if(!fieldLabel&&!hint&&!issue&&!rule&&!required)return control;
+ return <View style={{gap:4}}>
+   {fieldLabel?<Text style={{fontSize:UI_TYPE.body,fontWeight:"700",color:C.text}}>{fieldLabel}{isRequired?" *":""}</Text>:null}
+   {control}
+   {issue?<Text accessibilityLiveRegion="polite" style={{fontSize:UI_TYPE.caption,color:C.red}}>{issue}</Text>:hint?<Text style={{fontSize:UI_TYPE.caption,color:C.muted}}>{hint}</Text>:null}
+ </View>;
 }
 
 export function FilterDropdown({

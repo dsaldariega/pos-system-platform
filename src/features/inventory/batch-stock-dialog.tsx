@@ -31,7 +31,7 @@ export function BatchStockDialog({product,onSave,onClose,loadSuppliers}:{product
    await onSave(action);onClose();
   }catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
  }
- const field=(label:string,value:string,onChangeText:(v:string)=>void,keyboardType="default")=><View style={{gap:3}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current)onChangeText(v);}} keyboardType={keyboardType}/></View>;
+ const field=(label:string,value:string,onChangeText:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{gap:3}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current)onChangeText(v);}} keyboardType={keyboardType}/></View>;
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={close}/><View style={{width:"100%",maxWidth:660,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:8}}>
  <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Batch inventory</Text>
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{product.name} · Physical: {format(product.stockQuantity)} · Sellable: {format(sellableStock(product))}</Text>

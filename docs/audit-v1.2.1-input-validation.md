@@ -81,3 +81,7 @@ Use text for identifiers and human-readable labels, numeric keyboard for arithme
 8. Owner local checks, physical device verification, release preparation only after approval.
 
 Phase 1 is a baseline for approval; implementation has not begun. Remaining audit work during migration includes exact legacy limits, complete call-site inventory of dynamically generated controls, repository validators and runtime testing on actual devices.
+
+## Approval and Phase 2 foundation
+
+D01–D10 approved by owner. Added opt-in semantic input types, typed native keyboard props, field labels/hints/required markers, blur/submit error feedback, and shared strict numeric/text/identifier/date/HEX/confirmation validators. Numeric parsing returns null for an optional blank and uses exact scaled safe integers. Existing forms remain unchanged unless explicitly opted in; the legacy positive quantity parser is retained until workflow migration. No schema, dependency, version, main or APK changes. Regression suite registered; local typecheck/test and physical review remain pending.

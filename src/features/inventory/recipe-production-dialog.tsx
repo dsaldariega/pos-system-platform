@@ -58,7 +58,7 @@ export function RecipeProductionDialog({product,items,session,onClose,onProduced
   // A successful write must not become retryable because the subsequent UI refresh failed.
   try{await onProduced();}finally{onClose();lock.current=false;setBusy(false);}
  }
- const field=(label:string,value:string,onChangeText:(v:string)=>void,keyboardType="default")=><View style={{gap:3}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current&&!review)onChangeText(v);}} keyboardType={keyboardType}/></View>;
+ const field=(label:string,value:string,onChangeText:(v:string)=>void,keyboardType:"default"|"number-pad"|"decimal-pad"="default")=><View style={{gap:3}}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"700"}}>{label}</Text><Input value={value} onChangeText={v=>{if(!lock.current&&!review)onChangeText(v);}} keyboardType={keyboardType}/></View>;
  return <Modal visible transparent animationType="fade" onRequestClose={close}><View style={{flex:1,justifyContent:"center",backgroundColor:"#0009",padding:12}}><DialogBackdrop onClose={close}/><View style={{width:"100%",maxWidth:760,maxHeight:"94%",alignSelf:"center",backgroundColor:C.white,borderRadius:C.radiusModal,padding:14,gap:10}}>
  <Text accessibilityRole="header" style={{color:C.text,fontSize:UI_TYPE.heading,fontWeight:"900"}}>Recipe and production</Text>
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{product.name} · Finished stock: {formatStock(product.stockQuantity,product.stockUnit)}</Text>
