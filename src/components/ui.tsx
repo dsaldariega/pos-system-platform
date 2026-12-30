@@ -106,7 +106,8 @@ export type InputProps={
  autoCorrect?:boolean;
  editable?:boolean;
  accessibilityLabel?:string;
- inputRef?:React.Ref<TextInput>;
+ /** Derive the native instance ref from the installed React Native component. */
+ inputRef?:React.ComponentPropsWithRef<typeof TextInput>["ref"];
  /** Opt-in semantics; existing callers keep their original keyboard behavior. */
  inputKind?:SemanticInputKind;
  rule?:FieldRule;
