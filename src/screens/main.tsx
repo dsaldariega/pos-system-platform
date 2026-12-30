@@ -166,6 +166,9 @@ export function MainScreen() {
     calculatorExceedsStock, selectProduct, addLine, adjustCartLine, clearCart, removeLine,
     openCheckout, closeCheckout, submitCheckout,hasPending,recovering,recoveryError,cancelPending,retryRecovery,undoName,undoRemoved,discardUndo,
   } = usePosController(businessId, reload, notify);
+  const previewLegacyValue=(value:string,allowZero=true):number|null=>{try{return parseLegacyDecimal(value,allowZero);}catch{return null;}};
+  const adjustmentPreview=previewLegacyValue(adjustAmount,adjustMode==="SET");
+  const cashPreview=previewLegacyValue(tender);
   useEffect(()=>{discardUndo();},[tab,items,settingsOpen,businessId,discardUndo]);
   useEffect(() => {
     reload().catch((e) => notify(String(e), "error"));
@@ -941,13 +944,7 @@ export function MainScreen() {
               </View>
               <Text style={{ fontWeight: "800", color: C.green }}>
                 {selected?.sack_kg || 50} kg per sack · Total{" "}
-                {money(
-                  mode === "PESO"
-                    ? Number(qty)
-                    : mode === "SACK"
-                      ? Number(qty) * (selected?.sack_price || 0)
-                      : Number(qty) * (selected?.price_per_kg || 0),
-                )}
+                {calculatorPreview?money(calculatorPreview.lineTotal):"—"}
               </Text>
               <View style={{ flexDirection: "row", gap: 7 }}>
                 <View style={{ flex: 1 }}>
@@ -1243,13 +1240,7 @@ export function MainScreen() {
               </Text>
               <Text style={{ fontSize: 14, fontWeight: "900", color: C.text }}>
                 {(adjustProduct?.stock_qty || 0).toFixed(2)} kg →{" "}
-                {(adjustMode === "SET"
-                  ? Number(adjustAmount)
-                  : adjustMode === "ADD"
-                    ? (adjustProduct?.stock_qty || 0) + Number(adjustAmount)
-                    : (adjustProduct?.stock_qty || 0) - Number(adjustAmount)
-                ).toFixed(2)}{" "}
-                kg
+                {adjustmentPreview===null?"—":(adjustMode==="SET"?adjustmentPreview:adjustMode==="ADD"?(adjustProduct?.stock_qty||0)+adjustmentPreview:(adjustProduct?.stock_qty||0)-adjustmentPreview).toFixed(2)+" kg"}
               </Text>
             </View>
             <Input
@@ -1389,7 +1380,7 @@ export function MainScreen() {
                 ))}
             </View>
             <Text style={{ fontWeight: "800", color: C.green }}>
-              Change {money(Math.max(0, Number(tender) - total))}
+              Change {cashPreview===null?"—":money(Math.max(0,cashPreview-total))}
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <View style={{ flex: 1 }}>

@@ -160,8 +160,8 @@ export function Input({
     fontSize:UI_TYPE.emphasis,
    }}
  />;
- // Do not introduce an extra wrapper into existing flex/grid layouts.
- if(!fieldLabel&&!hint&&!issue&&!rule&&!required)return control;
+ // Keep legacy/search layout unchanged; semantic fields retain a stable wrapper as errors appear.
+ if(!fieldLabel&&!hint&&!issue&&!rule&&!required&&(!inputKind||inputKind==="search"))return control;
  return <View style={{gap:4}}>
    {fieldLabel?<Text style={{fontSize:UI_TYPE.body,fontWeight:"700",color:C.text}}>{fieldLabel}{isRequired?" *":""}</Text>:null}
    {control}

@@ -85,3 +85,7 @@ Phase 1 is a baseline for approval; implementation has not begun. Remaining audi
 ## Approval and Phase 2 foundation
 
 D01–D10 approved by owner. Added opt-in semantic input types, typed native keyboard props, field labels/hints/required markers, blur/submit error feedback, and shared strict numeric/text/identifier/date/HEX/confirmation validators. Numeric parsing returns null for an optional blank and uses exact scaled safe integers. Existing forms remain unchanged unless explicitly opted in; the legacy positive quantity parser is retained until workflow migration. No schema, dependency, version, main or APK changes. Regression suite registered; local typecheck/test and physical review remain pending.
+
+## Implementation outcome — Phases 3–8
+
+Phases 3–7 were committed separately on dev. Phase 8 is source review and local acceptance preparation only. All 30 test files are registered in npm test. No automated test, device validation or upgrade verification is claimed. Version stays 1.2.0 / Android versionCode 6; published tag/APK and main unchanged. See [Phase 8 acceptance checklist](phase-8-v1.2.1-validation.md) before release preparation.
