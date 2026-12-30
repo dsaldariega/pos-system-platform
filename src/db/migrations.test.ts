@@ -1,3 +1,5 @@
+import {recoverPersistedCheckout} from "./historical-checkout-completion";
+import {activateAgriVetCutover} from "./agrivet-cutover";
 import {readLegacyPending,resolveLegacyPending} from "./legacy-checkout-recovery";
 import type {Product} from "../types";
 import {readSalesPage,readActivityPage,readHistoryDashboard,exportSalesRows,readActivityKinds,EMPTY_HISTORY_FILTER} from "./history-query";
@@ -286,5 +288,54 @@ test("legacy pending recovery survives migration and rejects cancellation after 
   await resolveLegacyPending(access,LEGACY_BUSINESS_ID,p.requestId,false);
   assert.equal(await readLegacyPending(access,LEGACY_BUSINESS_ID),null);
   assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,12.5);
+ }finally{sqlite.close();}
+});
+
+test("migration-only recovery completes a persisted sale once, acknowledges saved receipt, then cuts over",async()=>{
+ const {sqlite,db}=fixture();
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ const id=LEGACY_BUSINESS_ID;
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  const product={...sqlite.prepare("SELECT * FROM products WHERE id=7").get()!} as unknown as Product;
+  const p={requestId:"recover-only",lines:[{product,saleMode:"KILO" as const,quantityKg:1,unitPrice:130,lineTotal:130}],tender:150};
+  const persist=()=>sqlite.prepare("INSERT INTO pending_checkouts(business_id,request_id,request_json) VALUES(?,?,?)").run(id,p.requestId,JSON.stringify(p));
+  const recover=async(requestId:string,action:"recover"|"cancel")=>{sqlite.exec("BEGIN IMMEDIATE");try{const result=await recoverPersistedCheckout(access,id,requestId,action);sqlite.exec("COMMIT");return result;}catch(e){sqlite.exec("ROLLBACK");throw e;}};
+  await assert.rejects(recover(p.requestId,"recover"),/Pending checkout changed/);
+  persist();
+  await assert.rejects(recover("different","recover"),/Pending checkout changed/);
+  await assert.rejects(activateAgriVetCutover(access,id,async()=>{},"UPGRADE POS"),/unconfirmed checkout/);
+  const receipt=await recover(p.requestId,"recover");assert.ok(receipt);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,2);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,11.5);
+  assert.equal(await readLegacyPending(access,id),null);
+  // Simulate an older app which persisted the receipt but left its pending marker behind.
+  persist();await assert.rejects(recover(p.requestId,"cancel"),/already saved/);
+  assert.equal(await recover(p.requestId,"recover"),receipt);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,2);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,11.5);
+  await activateAgriVetCutover(access,id,async()=>{},"UPGRADE POS");
+  assert.equal(sqlite.prepare("SELECT operational_engine FROM business_profiles").get()?.operational_engine,"universal");
+  assert.equal(sqlite.prepare("SELECT stock_units FROM universal_products WHERE id=7").get()?.stock_units,11500);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,2);
+  await assert.rejects(recover(p.requestId,"recover"),/Legacy business unavailable/);
+ }finally{sqlite.close();}
+});
+test("migration-only recovery rolls back a stale pending sale and cancels only unsaved requests",async()=>{
+ const {sqlite,db}=fixture(),id=LEGACY_BUSINESS_ID;
+ const access:CheckoutDatabase={...db,async getAllAsync<T>(sql:string,params:(string|number|null)[]=[]){return sqlite.prepare(sql).all(...params) as unknown as T[];},async getFirstAsync<T>(sql:string,params:(string|number|null)[]=[]){return (sqlite.prepare(sql).get(...params)??null) as T|null;}};
+ try{
+  legacy(sqlite);await migrateDatabase(db,async()=>{});
+  const product={...sqlite.prepare("SELECT * FROM products WHERE id=7").get()!} as unknown as Product;
+  const p={requestId:"unsaved",lines:[{product,saleMode:"KILO" as const,quantityKg:1,unitPrice:130,lineTotal:130}],tender:150};
+  sqlite.prepare("INSERT INTO pending_checkouts(business_id,request_id,request_json) VALUES(?,?,?)").run(id,p.requestId,JSON.stringify(p));
+  sqlite.exec("UPDATE products SET price_per_kg=140 WHERE id=7");
+  sqlite.exec("BEGIN IMMEDIATE");try{await assert.rejects(recoverPersistedCheckout(access,id,p.requestId,"recover"),/pricing or selling options changed/);}finally{sqlite.exec("ROLLBACK");}
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
+  assert.equal(sqlite.prepare("SELECT stock_qty FROM products WHERE id=7").get()?.stock_qty,12.5);
+  assert.equal((await readLegacyPending(access,id))?.requestId,p.requestId);
+  sqlite.exec("BEGIN IMMEDIATE");try{assert.equal(await recoverPersistedCheckout(access,id,p.requestId,"cancel"),null);sqlite.exec("COMMIT");}catch(e){sqlite.exec("ROLLBACK");throw e;}
+  assert.equal(await readLegacyPending(access,id),null);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM sales").get()?.n,1);
  }finally{sqlite.close();}
 });

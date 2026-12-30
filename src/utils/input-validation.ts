@@ -39,7 +39,6 @@ export function parseRequiredNumericInput(raw:string,policy:Omit<NumericPolicy,"
 type TextPolicy={label:string;required?:boolean;maxLength?:number;pattern?:RegExp;patternMessage?:string};
 export type FieldRule=
  | ({kind:"number";label:string}&NumericPolicy)
- | {kind:"legacy-number";label:string;required?:boolean;allowZero?:boolean}
  | ({kind:"text"|"identifier"|"phone"|"email"}&TextPolicy)
  | {kind:"date";label:string;required?:boolean;min?:string;max?:string;trim?:boolean}
  | {kind:"hex";label:string;required?:boolean}
@@ -47,7 +46,7 @@ export type FieldRule=
 
 export type SemanticInputKind="text"|"search"|"identifier"|"integer"|"decimal"|"phone"|"email"|"date"|"hex"|"confirmation";
 export function semanticInputKind(rule:FieldRule):SemanticInputKind{
- return rule.kind==="number"?(rule.scale===1?"integer":"decimal"):rule.kind==="legacy-number"?"decimal":rule.kind;
+ return rule.kind==="number"?(rule.scale===1?"integer":"decimal"):rule.kind;
 }
 export function inputDefaults(kind:SemanticInputKind){
  const keyboardType=kind==="integer"?"number-pad":kind==="decimal"?"decimal-pad":kind==="phone"?"phone-pad":kind==="email"?"email-address":"default";
@@ -56,7 +55,7 @@ export function inputDefaults(kind:SemanticInputKind){
 }
 
 export function fieldIsRequired(rule:FieldRule):boolean{
- return rule.kind==="confirmation"||(rule.kind==="number"||rule.kind==="legacy-number"?rule.required!==false:rule.required===true);
+ return rule.kind==="confirmation"||(rule.kind==="number"?rule.required!==false:rule.required===true);
 }
 
 /** Return a field-specific error, or undefined. This does not mutate the draft. */
@@ -68,7 +67,6 @@ export function validateField(raw:string,rule:FieldRule):string|undefined{
  if(rule.kind==="number"){
   try{parseNumericInput(raw,rule);return undefined;}catch(e){return e instanceof Error?e.message:"Invalid number.";}
  }
- if(rule.kind==="legacy-number"){try{parseLegacyDecimal(raw,rule.allowZero);return undefined;}catch(e){return e instanceof Error?e.message:"Invalid number.";}}
  if(rule.kind==="date"){
   if(!validDateKey(valueForDate))return "Enter a valid date (YYYY-MM-DD).";
   if(rule.min&&valueForDate<rule.min)return "Date must be on or after "+rule.min+".";
@@ -105,14 +103,4 @@ export function validateFields<K extends string>(fields:readonly {key:K;value:st
 export function numberRule(label:string,scale:number,policy:Omit<NumericPolicy,"scale">={}):Extract<FieldRule,{kind:"number"}>{
  if(scale!==1&&scale!==10&&scale!==100&&scale!==1000)throw Error("Unsupported numeric scale.");
  return {kind:"number",label,scale,...policy};
-}
-
-/** Legacy AgriVet can retain pre-canonical decimal precision. Strict syntax only;
- * no canonical precision cap or conversion is imposed on historical workflows. */
-export function parseLegacyDecimal(raw:string,allowZero=false):number{
- const text=raw.trim();
- if(!/^\d+(?:\.\d+)?$/.test(text))throw Error("Enter a valid decimal number.");
- const value=Number(text);
- if(!Number.isFinite(value)||(value===0&&(!allowZero||/[1-9]/.test(text))))throw Error(allowZero?"Enter a supported non-negative number.":"Enter a supported positive number.");
- return value;
 }

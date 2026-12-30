@@ -58,7 +58,7 @@ export async function insertUniversalDemoHistory(db:CheckoutDatabase,businessId:
     const option=p.options[random(p.options.length)];
     const mode=p.allowValueSale&&option.id==="kilo"&&random(3)===0?"value":"quantity";
     const input=mode==="value"?(50+random(16)*25)*100:option.stockUnit==="piece"?1+random(5):option.id==="sack"?(1+random(2))*1000:(1+random(20))*250;
-    const quote=quoteOperationalOption(option,input,mode,option.stockUnit==="gram");
+    const quote=quoteOperationalOption(option,input,mode);
     lines.push({p,row:bySku.get(sku)!,option,mode,quote});
    }
    if(!lines.length)continue;

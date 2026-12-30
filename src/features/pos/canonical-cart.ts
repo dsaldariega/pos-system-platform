@@ -25,7 +25,7 @@ export function appendCanonicalLine(cart:readonly CanonicalCartLine[],product:Op
  const option=product.options.find(o=>o.id===optionId);
  if(!option||option.stockUnit!==product.stockUnit)throw Error("Selling option unavailable.");
  if(mode==="value"&&(!product.allowValueSale||optionId!=="kilo"))throw Error("Value selling unavailable.");
- const quote=quoteOperationalOption(option,input,mode,product.stockUnit==="gram");
+ const quote=quoteOperationalOption(option,input,mode);
  if(product.serialTracking){const used=new Set(cart.filter(l=>l.product.id===product.id).flatMap(l=>l.serials??[]));if(serials.length!==quote.stockUnits||new Set(serials).size!==serials.length||serials.some(s=>used.has(s)||!product.serialTracking!.available.includes(s)))throw Error("Select available serial numbers.");}else if(serials.length)throw Error("Serial tracking unavailable.");
  const groups=product.modifiers??[];
  if(groups.length&&(mode!=="quantity"||option.stockUnit!=="piece"||option.stockPerOption!==1))throw Error("Modifiers require individual pieces.");
@@ -71,7 +71,7 @@ export function setCanonicalPieceQuantity(cart:readonly CanonicalCartLine[],inde
  const next=[...cart];next[index]=updated[updated.length-1];return next;
 }
 
-/** AgriVet step sizes match the legacy cashier controls. Each quote remains independent. */
+/** Weight-selling step sizes preserve established cashier controls. Each quote remains independent. */
 export function canonicalLineStep(line:CanonicalCartLine):number{
  if(line.mode==="value")return 1000;
  if(line.quote.stockUnit==="piece")return 1;

@@ -16,7 +16,7 @@ export function parseCanonicalAgriVetCsv(raw:string,mode:"add"|"update"){
  for(const field of CATALOG_HEADERS)if(!keys.includes(field))throw Error("Update requires column: "+field);
  for(const row of rows)for(const field of ["stock_qty","low_stock_threshold","allow_peso_sale"])if(!row[keys.indexOf(field)]?.trim())throw Error("Update requires explicit "+field+".");
  }
- return parseCatalogCsv(raw,true).map(agrivetCsvDraft);
+ return parseCatalogCsv(raw).map(agrivetCsvDraft);
 }
 export function agrivetInventoryRows(items:readonly OperationalProduct[]){
  return [CATALOG_HEADERS,...items.map(p=>{

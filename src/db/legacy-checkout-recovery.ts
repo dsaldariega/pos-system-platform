@@ -7,8 +7,8 @@ export async function createLegacyReceiptSchema(db:MigrationDatabase){
  await db.execAsync("CREATE TABLE IF NOT EXISTS legacy_checkout_receipts(business_id TEXT NOT NULL REFERENCES business_profiles(id),request_id TEXT NOT NULL,invoice TEXT NOT NULL,request_json TEXT NOT NULL,PRIMARY KEY(business_id,request_id))");
 }
 export async function assertLegacyEngine(db:CheckoutDatabase,id:string){
- const rows=await db.getAllAsync<{id:string;operational_engine:string}>("SELECT id,operational_engine FROM business_profiles LIMIT 2");
- if(rows.length!==1||rows[0].id!==id||rows[0].operational_engine!=="legacy")throw Error("Legacy business unavailable.");
+ const rows=await db.getAllAsync<{id:string;operational_engine:string;template_id:string}>("SELECT id,operational_engine,template_id FROM business_profiles LIMIT 2");
+ if(rows.length!==1||rows[0].id!==id||rows[0].operational_engine!=="legacy"||rows[0].template_id!=="agrivet")throw Error("Legacy business unavailable.");
 }
 export function validateLegacyPending(p:LegacyPending){
  if(!p||typeof p.requestId!=="string"||!p.requestId||!Array.isArray(p.lines)||!p.lines.length||!Number.isFinite(p.tender)||p.tender<=0||p.lines.some(l=>!l?.product||!Number.isSafeInteger(l.product.id)||!Number.isFinite(l.lineTotal)||l.lineTotal<=0||!Number.isFinite(l.quantityKg)||l.quantityKg<=0||!Number.isFinite(l.unitPrice)||l.unitPrice<=0||!["KILO","SACK","PESO"].includes(l.saleMode)))throw Error("Invalid pending order.");

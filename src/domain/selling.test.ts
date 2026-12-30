@@ -21,7 +21,7 @@ test("AgriVet compatibility preserves legacy rounding at half-cent boundaries",(
  const o={...kilo,priceCentavos:1005};const legacy=calculateSale(0.5,"KILO",10.05);
  assert.equal(quoteAgriVetOption(o,500,"quantity").lineTotalCentavos,Math.round(legacy.lineTotal*100));
  assert.equal(quoteSellingOption(o,500).lineTotalCentavos,503);
- assert.equal(quoteOperationalOption(pack,2,"quantity",false).lineTotalCentavos,16000);
+ assert.equal(quoteOperationalOption(pack,2,"quantity").lineTotalCentavos,16000);
 });
 test("AgriVet quote parity across representative kilo, sack and peso inputs",()=>{
  for(const price of [1,101,1005,1995,12500,13000,99999])for(const size of [1001,12500,25000,50000])for(const units of [1,5,125,250,333,500,999,1000,2500,10000]){

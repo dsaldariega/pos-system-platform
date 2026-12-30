@@ -1,6 +1,6 @@
 import {calculateSale} from "../utils/sales";
 import {validateSellingOption,quoteSellingOption,quoteStockByValue,type SellingOption,type SaleQuote} from "./selling";
-/** Preserve the legacy AgriVet rounding convention for new gram-based orders.
+/** Preserve the established weight-selling rounding convention for gram-based orders.
  * Integer storage and stock movements remain canonical. Retail is unaffected.
  * Only exact displayed input units are accepted; no silent extra-decimal rounding. */
 export function quoteAgriVetOption(option:SellingOption,inputUnits:number,mode:"quantity"|"value"):SaleQuote{
@@ -18,7 +18,7 @@ export function quoteAgriVetOption(option:SellingOption,inputUnits:number,mode:"
  return {optionId:option.id,stockUnit:option.stockUnit,inputUnits,stockUnits,lineTotalCentavos,priceCentavos:option.priceCentavos};
 }
 /** Shared gram-based selling convention; cart, checkout and sample history must use the same rounding. */
-export function quoteOperationalOption(option:SellingOption,inputUnits:number,mode:"quantity"|"value",legacyAgriVet:boolean):SaleQuote{
- if(legacyAgriVet)return quoteAgriVetOption(option,inputUnits,mode);
+export function quoteOperationalOption(option:SellingOption,inputUnits:number,mode:"quantity"|"value"):SaleQuote{
+ if(option.stockUnit==="gram")return quoteAgriVetOption(option,inputUnits,mode);
  return mode==="value"?quoteStockByValue(option,inputUnits):quoteSellingOption(option,inputUnits);
 }

@@ -15,7 +15,7 @@ export async function recoverPersistedCheckout(d:CheckoutDatabase,businessId:str
  const saved=await d.getFirstAsync<{invoice:string;request_json:string}>("SELECT invoice,request_json FROM legacy_checkout_receipts WHERE business_id=? AND request_id=?",[businessId,requestId]);
  if(saved){
   if(action==="cancel")throw Error("This sale is already saved. Acknowledge its receipt instead.");
-  if(saved.request_json!==JSON.stringify(pending)||!await d.getFirstAsync("SELECT id FROM sales WHERE business_id=? AND invoice_no=?",[businessId,saved.invoice]))throw Error("Saved checkout receipt does not match historical data.");
+  if(saved.request_json!==JSON.stringify({requestId,lines,tender})||!await d.getFirstAsync("SELECT id FROM sales WHERE business_id=? AND invoice_no=?",[businessId,saved.invoice]))throw Error("Saved checkout receipt does not match historical data.");
   await resolveLegacyPending(d,businessId,requestId,false);return saved.invoice;
  }
  if(action==="cancel"){await resolveLegacyPending(d,businessId,requestId,true);return null;}

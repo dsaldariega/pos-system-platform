@@ -70,7 +70,7 @@ export function createUniversalCheckout(db:CheckoutDatabase,enqueue=createWriteQ
      const service=await isService(db,r.businessId,line.productId);
      if(service){if(!caps.services||line.mode!=="quantity"||product.stock_units!==0)throw Error("Service unavailable.");assertServiceOption(option);}else assertCheckoutCapability(caps,option,line.mode);
      if(line.mode==="value"&&(!product.allow_value_sale||option.id!=="kilo"))throw Error("Value selling is disabled for this product.");
-     const quote=quoteOperationalOption(option,line.inputUnits,line.mode,option.stockUnit==="gram");
+     const quote=quoteOperationalOption(option,line.inputUnits,line.mode);
      const preparation=await readPreparation(db,r.businessId,line.productId),groups=preparation.modifiers,madeToOrder=preparation.madeToOrder;
      let recipeIngredients:RecipeIngredient[]=[];
      if(madeToOrder){

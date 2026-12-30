@@ -56,11 +56,11 @@ test("retail CSV keeps zero, explicit stock and leading zeros; manual and CSV mo
  for(const value of ["1e3","12abc","1.234","-1","90071992547409.92"])assert.throws(()=>parseRetailCatalog(csv(value,"1")));
  for(const value of ["1e3","1.0","-1","9007199254740992"])assert.throws(()=>parseRetailCatalog(csv("1",value)));
 });
-test("canonical AgriVet CSV checks raw precision while legacy CSV retains supported historical decimals",()=>{
+test("AgriVet CSV and manual entry use one exact precision policy",()=>{
  const csv=(price:string,stock:string)=>CATALOG_CSV_TEMPLATE+"0002,Feed,Feeds,,"+price+",50,1000,"+stock+",0,1,,";
  const [draft]=parseCanonicalAgriVetCsv(csv("12.34","1.234"),"add");
  assert.equal(draft.openingStock,1234);assert.equal(draft.options[0].priceCentavos,1234);
- assert.equal(parseCatalogCsv(csv("12.345","1.2345"))[0].stock_qty,1.2345);
+ assert.throws(()=>parseCatalogCsv(csv("12.345","1.2345")));
  assert.throws(()=>parseCanonicalAgriVetCsv(csv("12.345","1.234"),"add"));
  assert.throws(()=>parseCanonicalAgriVetCsv(csv("12.34","1.2345"),"add"));
  assert.throws(()=>parseCanonicalAgriVetCsv(csv("1e2","1"),"add"));

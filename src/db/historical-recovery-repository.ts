@@ -12,7 +12,7 @@ export async function inspectHistoricalPending(id:string){
  });
 }
 export type HistoricalPending=Awaited<ReturnType<typeof inspectHistoricalPending>>;
-export async function resolveHistoricalCheckout(id:string,requestId:string,action:"recover"|"cancel"){
+export async function resolveHistoricalCheckout(id:string,requestId:string,action:"recover"|"cancel"):Promise<string|null>{
  return serializeWrite(async()=>{
   const db=await getDb();let result:string|null=null;
   await db.withTransactionAsync(async()=>{result=await recoverPersistedCheckout(db,id,requestId,action);});
