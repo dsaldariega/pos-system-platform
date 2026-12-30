@@ -1,3 +1,4 @@
+import {parseLegacyDecimal} from "../../utils/input-validation";
 import {signalCompletedSale} from "./checkout-feedback";
 import type {ProductSelectionResult} from "./barcode-lookup";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -49,7 +50,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
   const remaining = (product: Product) => remainingStock(cart, product);
   const calculatorPreview = useMemo(() => {
     if (!selected) return null;
-    try { return calculateProductSale(selected, mode, Number(qty)); }
+    try { return calculateProductSale(selected, mode, parseLegacyDecimal(qty)); }
     catch { return null; }
   }, [selected, qty, mode]);
   const calculatorPresets = mode === "KILO" ? ["0.25", "0.5", "0.75", "1", "2", "5"]
@@ -67,7 +68,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     const product=selectedRef.current;
     if (blocked() || !product || checkoutLock.current || checkoutOpen || refreshBlocked.current) return;
     try {
-      replaceCart(addCartLine(cartRef.current, product, mode, Number(qty)));
+      replaceCart(addCartLine(cartRef.current, product, mode, parseLegacyDecimal(qty)));
       setSelected(null);
     } catch (error) { notify(String(error), "warning"); }
   }
@@ -107,7 +108,7 @@ export function usePosController(businessId: string, reload: () => Promise<void>
     setCheckoutSubmitting(true);
     try {
       if(!pending.current){
-        const p={requestId:await newLegacyRequestId(),lines:cartRef.current,tender:Number(tender)};
+        const p={requestId:await newLegacyRequestId(),lines:cartRef.current,tender:parseLegacyDecimal(tender,true)};
         await prepareLegacyCheckout(businessId,p);
         pending.current=p;setHasPending(true);
       }

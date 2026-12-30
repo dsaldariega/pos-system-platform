@@ -1,3 +1,4 @@
+import {parseLegacyDecimal} from "../utils/input-validation";
 import {BusinessPageHeading} from "../components/business-page-heading";
 import {HeaderAction} from "@/components/header-action";
 import {catalogColumnCount,SIDE_NAV_WIDTH,TOUCH_TARGET} from "../theme/ui-metrics";
@@ -205,7 +206,7 @@ export function MainScreen() {
       ? ((stats.today - stats.yesterday) / stats.yesterday) * 100
       : null;
   function openManage(p: Product) {
-    setManage(p);
+    setManageSubmitted(false);setManage(p);
     setName(p.name);
     setPrice(String(p.price_per_kg));
     setSackPrice(String(p.sack_price));
@@ -214,19 +215,21 @@ export function MainScreen() {
   }
   function openStockAdjustment(p: Product) {
     setManage(null);
-    setAdjustProduct(p);
+    setAdjustSubmitted(false);setAdjustProduct(p);
     setAdjustMode("ADD");
     setAdjustAmount(String(p.sack_kg));
     setAdjustReason("");
   }
+  const [manageSubmitted,setManageSubmitted]=useState(false),[adjustSubmitted,setAdjustSubmitted]=useState(false);
   async function saveStockAdjustment() {
+    setAdjustSubmitted(true);
     if (!adjustProduct) return;
     try {
       await adjustStock(
         businessId,
         adjustProduct.id,
         adjustMode,
-        Number(adjustAmount),
+        parseLegacyDecimal(adjustAmount,adjustMode==="SET"),
         adjustReason,
       );
       setAdjustProduct(null);
@@ -236,7 +239,7 @@ export function MainScreen() {
       notify(String(e), "error");
     }
   }
-  async function save() {
+  async function save() {setManageSubmitted(true);
     if (!manage) return;
     if (!name.trim() || !price.trim() || !sackPrice.trim() || !stock.trim()) {
       notify("Product name, price, and stock are required.", "warning");
@@ -246,9 +249,9 @@ export function MainScreen() {
       await saveProduct(businessId, {
         ...manage,
         name,
-        price_per_kg: Number(price),
-        sack_price: Number(sackPrice),
-        stock_qty: Number(stock),
+        price_per_kg: parseLegacyDecimal(price,true),
+        sack_price: parseLegacyDecimal(sackPrice,true),
+        stock_qty: parseLegacyDecimal(stock,true),
         image_uri: image,
       });
       setManage(null);
@@ -826,11 +829,8 @@ export function MainScreen() {
                 </Text>
                 <Input
                   value={qty}
-                  onChangeText={(v) =>
-                    setQty(
-                      v.replace(/[^0-9.]/g, "").replace(/^0+(?=\d)/, "") || "0",
-                    )
-                  }
+                  onChangeText={setQty}
+                  rule={{kind:"legacy-number",label:"Selling quantity",allowZero:false}}
                   keyboardType="decimal-pad"
                   autoFocus
                   onSubmitEditing={addLine}
@@ -1016,45 +1016,28 @@ export function MainScreen() {
             />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text
-                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
-                >
-                  Product name
-                </Text>
-                <Input value={name} onChangeText={setName} />
+                <Input rule={{kind:"text",label:"Product name",required:true}} submitted={manageSubmitted} value={name} onChangeText={setName} />
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text
-                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
-                >
-                  Price per kilo (₱)
-                </Text>
                 <Input
                   value={price}
+                  rule={{kind:"legacy-number",label:"Price per kilo (₱)",allowZero:true}} submitted={manageSubmitted}
                   onChangeText={setPrice}
                   keyboardType="decimal-pad"
                 />
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text
-                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
-                >
-                  Price per sack (₱)
-                </Text>
                 <Input
                   value={sackPrice}
+                  rule={{kind:"legacy-number",label:"Price per sack (₱)",allowZero:true}} submitted={manageSubmitted}
                   onChangeText={setSackPrice}
                   keyboardType="decimal-pad"
                 />
               </View>
               <View style={{ width: "48%", flexGrow: 1, gap: 5 }}>
-                <Text
-                  style={{ color: C.text, fontSize: 13, fontWeight: "700" }}
-                >
-                  Stock quantity (kg)
-                </Text>
                 <Input
                   value={stock}
+                  rule={{kind:"legacy-number",label:"Stock quantity (kg)",allowZero:true}} submitted={manageSubmitted}
                   onChangeText={setStock}
                   keyboardType="decimal-pad"
                 />
@@ -1209,7 +1192,8 @@ export function MainScreen() {
             </Text>
             <Input
               value={adjustAmount}
-              onChangeText={(v) => setAdjustAmount(v.replace(/[^0-9.]/g, ""))}
+              onChangeText={setAdjustAmount}
+              rule={{kind:"legacy-number",label:"Stock quantity (kg)",allowZero:adjustMode==="SET"}} submitted={adjustSubmitted}
               keyboardType="decimal-pad"
               placeholder="0.00"
             />
@@ -1268,9 +1252,9 @@ export function MainScreen() {
                 kg
               </Text>
             </View>
-            <Text style={{ color: C.text }}>Reason</Text>
             <Input
               value={adjustReason}
+              rule={{kind:"text",label:"Reason",required:true}} submitted={adjustSubmitted}
               onChangeText={setAdjustReason}
               placeholder="e.g. New delivery, damaged stock"
             />
@@ -1376,9 +1360,10 @@ export function MainScreen() {
               </Text>
             </View>
             {recovering?<Text style={{color:C.muted}}>Checking pending checkout…</Text>:null}{recoveryError?<><Text style={{color:C.red}}>{recoveryError}</Text><Button label="Retry recovery" onPress={retryRecovery}/></>:null}{hasPending?<Text style={{color:C.muted}}>Retry the original payment or cancel only if it was not saved.</Text>:null}
-            <Text style={{ color: C.text }}>Amount tendered (₱)</Text>
             <Input
               value={tender}
+              rule={{kind:"legacy-number",label:"Amount tendered (₱)",allowZero:true}}
+              editable={!hasPending&&!checkoutSubmitting&&!recovering&&!recoveryError}
               onChangeText={v=>{if(!hasPending&&!checkoutSubmitting&&!recovering&&!recoveryError)setTender(v);}}
               keyboardType="decimal-pad"
             />

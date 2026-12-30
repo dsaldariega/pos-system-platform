@@ -1,3 +1,4 @@
+import {parseLegacyDecimal} from "../../utils/input-validation";
 import {UI_TYPE} from "../../theme/ui-metrics";
 import {DialogBackdrop} from "@/components/ui";
 import React, { useEffect, useRef, useState } from "react";
@@ -28,14 +29,14 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
   const [allow,setAllow] = useState(true);
   const [batch,setBatch] = useState("");
   const [expiry,setExpiry] = useState("");
-  const [error,setError] = useState("");
+  const [error,setError] = useState(""),[submitted,setSubmitted]=useState(false);
   const [busy,setBusy] = useState(false);
   const lock = useRef(false);
   useEffect(() => {
     if (!visible) return;
     setSku(""); setName(""); setCategory(""); setNewCategory(""); setSubcategory("");
     setPrice(""); setSackKg("50"); setSackPrice(""); setStock("0"); setLow("25");
-    setAllow(true); setBatch(""); setExpiry(""); setError("");
+    setSubmitted(false); setAllow(true); setBatch(""); setExpiry(""); setError("");
   }, [visible]);
   async function perform(action: () => Promise<void>) {
     if (lock.current) return;
@@ -44,16 +45,15 @@ export function ProductCreateModal({ visible, categories, onClose, onCreateCateg
     finally { lock.current = false; setBusy(false); }
   }
   function close() { if (!lock.current) onClose(); }
-  function save() {
+  function save() {setSubmitted(true);
     void perform(async () => {
       if (![price,sackKg,sackPrice,stock,low].every(v => v.trim())) throw Error("Complete all price, stock and sack size fields.");
-      await onSave({sku,name,category,subcategory,price_per_kg:Number(price),sack_kg:Number(sackKg),sack_price:Number(sackPrice),stock_qty:Number(stock),low_stock_threshold:Number(low),allow_peso_sale:allow?1:0,image_uri:null,batch_number:batch.trim()||null,expiry_date:expiry.trim()||null});
+      await onSave({sku,name,category,subcategory,price_per_kg:parseLegacyDecimal(price,true),sack_kg:parseLegacyDecimal(sackKg,false),sack_price:parseLegacyDecimal(sackPrice,true),stock_qty:parseLegacyDecimal(stock,true),low_stock_threshold:parseLegacyDecimal(low,true),allow_peso_sale:allow?1:0,image_uri:null,batch_number:batch.trim()||null,expiry_date:expiry.trim()||null});
     });
   }
   const field = (label:string,value:string,onChangeText:(value:string)=>void,numeric=false) => (
     <View key={label} style={{width:"48%",flexGrow:1,gap:4}}>
-      <Text style={{color:C.text,fontWeight:"700",fontSize:UI_TYPE.body}}>{label}</Text>
-      <Input value={value} onChangeText={onChangeText} keyboardType={numeric?"decimal-pad":"default"} />
+      <Input rule={numeric?{kind:"legacy-number",label,allowZero:label!=="Sack size (kg)"}:label.startsWith("Expiry")?{kind:"date",label}:{kind:label.startsWith("SKU")||label.startsWith("Batch")?"identifier":"text",label,required:!label.includes("(optional)")}} submitted={submitted} value={value} onChangeText={onChangeText} editable={!busy} />
     </View>
   );
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>

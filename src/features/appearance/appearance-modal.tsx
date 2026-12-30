@@ -13,10 +13,10 @@ export function AppearanceModal({visible,onClose,onSave}:{visible:boolean;onClos
  const system=useColorScheme();
  const [draft,setDraft]=useState(appearance);
  const [editing,setEditing]=useState<"light"|"dark">("light");
- const [error,setError]=useState("");
+ const [error,setError]=useState(""),[submitted,setSubmitted]=useState(false);
  const [busy,setBusy]=useState(false);
  const lock=useRef(false);
- useEffect(()=>{if(visible){setDraft(appearance);setError("");setEditing(mode);}},[visible]);
+ useEffect(()=>{if(visible){setSubmitted(false);setDraft(appearance);setError("");setEditing(mode);}},[visible]);
  const custom={...CUSTOM_DEFAULTS[editing],...draft.customColors?.[editing]};
  const previewMode=draft.preset==="custom"?editing:draft.mode==="system"?(system==="dark"?"dark":"light"):draft.mode;
  let preview=C;
@@ -24,7 +24,7 @@ export function AppearanceModal({visible,onClose,onSave}:{visible:boolean;onClos
  function color(key:keyof CustomColors,value:string){
   setDraft(a=>({...a,preset:"custom",customColors:{...a.customColors,[editing]:{...custom,[key]:value as HexColor}}}));
  }
- async function save(){
+ async function save(){setSubmitted(true);
   if(lock.current)return;lock.current=true;setBusy(true);setError("");
   try{validateAppearance(draft);await onSave(draft);onClose();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
  }
@@ -38,7 +38,7 @@ export function AppearanceModal({visible,onClose,onSave}:{visible:boolean;onClos
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>{draft.mode==="system"?"Follow the appearance settings of this device.":"Use "+draft.mode+" appearance regardless of device settings."}</Text>
  <ThemePicker value={draft.preset} allowCustom disabled={busy} onChange={preset=>setDraft(a=>({...a,preset}))}/>
  {draft.preset==="custom"?<><View style={{flexDirection:"row",gap:6}}>{(["light","dark"] as const).map(v=><Button key={v} label={v==="light"?"Edit light colors":"Edit dark colors"} compact disabled={busy} secondary={editing!==v} onPress={()=>setEditing(v)}/>)}</View>
- <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["primary","accent","background","surface","border","text","mutedText"] as const).map(key=><View key={key} style={{width:"48%",flexGrow:1,gap:4}}><Text style={{fontSize:UI_TYPE.body,color:C.text}}>{key}</Text><Input value={custom[key]??""} editable={!busy} autoCapitalize="none" autoCorrect={false} accessibilityLabel={editing+" "+key+" color"} onChangeText={v=>color(key,v)}/></View>)}</View>
+ <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{(["primary","accent","background","surface","border","text","mutedText"] as const).map(key=><View key={key} style={{width:"48%",flexGrow:1,gap:4}}><Input rule={{kind:"hex",label:key==="mutedText"?"Muted text":key[0].toUpperCase()+key.slice(1),required:true}} submitted={submitted} value={custom[key]??""} editable={!busy} autoCapitalize="none" autoCorrect={false} accessibilityLabel={editing+" "+key+" color"} onChangeText={v=>color(key,v)}/></View>)}</View>
  <Button label="Reset custom colors" secondary disabled={busy} onPress={()=>setDraft(a=>({...a,customColors:undefined}))}/></>:null}
  <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Preview: {previewMode==="dark"?"Dark":"Light"} appearance</Text>
  <View style={{backgroundColor:preview.bg,borderColor:preview.border,borderWidth:1,borderRadius:C.radiusCard,padding:12,gap:8}}>

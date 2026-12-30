@@ -1,0 +1,3 @@
+# Phase 6 — setup, settings, appearance and legacy input
+
+Business name required; combined address/contact remain free text. Search and exact confirmation semantics preserved, destructive buttons still gated. HEX format feedback added while existing contrast checks remain. Legacy AgriVet raw decimal parsing rejects malformed values and no longer strips invalid pasted characters; legacy decimal precision is deliberately not capped to canonical units, preserving existing supported values and recovery. Original calculation, write and pending-checkout logic retained. No version, dependency or schema changes. Local testing pending.

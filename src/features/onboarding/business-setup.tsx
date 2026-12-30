@@ -1,3 +1,4 @@
+import {validateField,type FieldRule} from "../../utils/input-validation";
 import {UI_TYPE} from "../../theme/ui-metrics";
 import {demoSpecializedCatalog,isSpecializedTemplate} from "@/templates/demo-specialized";
 import {BusinessFeaturePicker} from "../settings/business-feature-picker";
@@ -36,7 +37,8 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
   const [templateSearch,setTemplateSearch]=useState("");
   const shownTemplates=TEMPLATE_REGISTRY.filter(t=>(t.name+" "+t.description).toLowerCase().includes(templateSearch.trim().toLowerCase()));
   const [demo,setDemo]=useState(false);
-  const [name,setName]=useState("");
+  const [name,setName]=useState(""),[submitted,setSubmitted]=useState(false);
+  const nameRule:FieldRule={kind:"text",label:"Business name",required:true};
   const [address,setAddress]=useState("");
   const [contact,setContact]=useState("");
   const [logo,setLogo]=useState<string|null>(null);
@@ -104,13 +106,13 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     <ScrollView key={step} style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingTop:8,paddingBottom:bottomSpace,gap:16}}>
       <View style={{width:"100%",maxWidth:900,alignSelf:"center",gap:16}}>
       {step===0?<View style={{gap:16}}><View style={panel}>{heading("How would you like to start?")}<Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Create a business, explore sample products, or recover an existing backup. Sample setup creates a local test business; reset it before setting up a real business.</Text><Button label="Set up my business" disabled={busy||!!recovery} onPress={()=>{setDemo(false);setTemplate("general-retail");setFeatures(defaultBusinessFeatures("general-retail"));setConfirmed(false);setCatalog(null);setRetailCatalog(null);navigate(1);}}/><Button label="Try a sample business" secondary disabled={busy||!!recovery} onPress={()=>{setDemo(true);setTemplate("general-retail");setFeatures(defaultBusinessFeatures("general-retail"));setConfirmed(false);navigate(2);}}/></View>
-<View style={panel}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{fontSize:UI_TYPE.body,color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.universal?.universal_products.length??recovery.tables.products.length} products · {recovery.tables.sales.length+(recovery.universal?.universal_sales.length??0)} sales</Text><Input value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
+<View style={panel}><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Already have a UniPOS backup?</Text><Button label="Select backup to recover" secondary disabled={busy} onPress={()=>void perform(selectRecovery)}/>{recovery?<View style={{gap:8}}><Text style={{fontSize:UI_TYPE.body,color:C.text}}>{String(recovery.tables.business_profiles[0].name)} · {recovery.universal?.universal_products.length??recovery.tables.products.length} products · {recovery.tables.sales.length+(recovery.universal?.universal_sales.length??0)} sales</Text><Input rule={{kind:"confirmation",label:"Confirmation",expected:"RESTORE"}} value={recoveryConfirm} onChangeText={setRecoveryConfirm} placeholder="Type RESTORE"/><Button label="Restore business" disabled={busy||recoveryConfirm!=="RESTORE"} onPress={()=>void perform(async()=>{await restoreBackup(recovery,null);onComplete();})}/><Button label="Cancel recovery" secondary disabled={busy} onPress={()=>setRecovery(null)}/></View>:null}</View>
 </View>:null}
       {step===1?<View style={panel}>
             {heading("Business details")}
-            <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Business name *</Text><Input value={name} onChangeText={setName} placeholder="Your business name"/>
-            <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Address (optional)</Text><Input value={address} onChangeText={setAddress}/>
-            <Text style={{fontSize:UI_TYPE.body,color:C.text}}>Contact (optional)</Text><Input value={contact} onChangeText={setContact}/>
+            <Input rule={nameRule} submitted={submitted} value={name} onChangeText={setName} placeholder="Your business name"/>
+            <Input rule={{kind:"text",label:"Address (optional)"}} value={address} onChangeText={setAddress}/>
+            <Input rule={{kind:"text",label:"Contact (optional)"}} value={contact} onChangeText={setContact}/>
             <View style={{flexDirection:"row",gap:8,alignItems:"center"}}>
               {logo?<Image source={{uri:logo}} style={{width:56,height:56,borderRadius:C.radiusImage}} resizeMode="contain"/>:null}
               <Button label="Choose logo" secondary disabled={busy} onPress={()=>void perform(chooseLogo)}/>
@@ -119,7 +121,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
           </View>:null}
       {step===2?<View style={panel}>
             {heading("Business template")}
-            <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Choose a starting preset. You can customize its features later.</Text><Input value={templateSearch} onChangeText={setTemplateSearch} placeholder="Find a business template"/><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Selected: {templateName}</Text>
+            <Text style={{fontSize:UI_TYPE.body,color:C.muted}}>Choose a starting preset. You can customize its features later.</Text><Input inputKind="search" value={templateSearch} onChangeText={setTemplateSearch} placeholder="Find a business template"/><Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>Selected: {templateName}</Text>
             <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{shownTemplates.map(t=><Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:t.id===template,disabled:t.status!=="available"}} disabled={busy||t.status!=="available"} onPress={()=>{if(isAvailableTemplate(t.id)){setTemplate(t.id);setFeatures(defaultBusinessFeatures(t.id));setConfirmed(false);setCatalog(null);setRetailCatalog(null);}}} style={{width:width>=740?"48%":"100%",minHeight:94,padding:10,borderWidth:1,borderColor:t.id===template?C.greenMid:C.border,borderRadius:C.radiusControl,backgroundColor:t.id===template?C.pale:C.surfaceAlt}}>
               <Text style={{fontSize:UI_TYPE.body,color:C.text,fontWeight:"800"}}>{t.name} · {t.id===template?"Selected":t.status==="available"?"Available":"Coming soon"}</Text>
               <Text style={{color:C.muted,fontSize:UI_TYPE.body}}>{t.description}</Text>
@@ -159,7 +161,7 @@ export function BusinessSetup({onComplete}:{onComplete:()=>void}){
     </ScrollView>
     {step>0?<View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10,paddingHorizontal:16,paddingTop:compact?12:16,paddingBottom:compact?14:20,borderTopWidth:1,borderColor:C.border,backgroundColor:C.white}}>
       <Button label="Back" secondary disabled={busy} onPress={()=>navigate(step===2&&demo?0:step-1)}/>
-      {step<4?<Button label="Next" disabled={busy||!canNext} onPress={()=>navigate(step+1)}/>:<Button label={busy?(demo?"Generating sample…":"Working…"):demo?"Generate sample":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
+      {step<4?<Button label="Next" disabled={busy||step!==1&&!canNext} onPress={()=>{if(step===1){setSubmitted(true);if(validateField(name,nameRule))return;}navigate(step+1);}}/>:<Button label={busy?(demo?"Generating sample…":"Working…"):demo?"Generate sample":"Create business & open POS"} disabled={busy||!confirmed||(!demo&&!name.trim())} onPress={()=>void perform(demo?submitDemo:submit)}/>}
     </View>:null}
   </SafeAreaView>;
 }
