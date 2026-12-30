@@ -12,29 +12,33 @@
 
 UniPOS is an offline-first, customizable point-of-sale application for small businesses. Choose a business preset, combine supported capabilities, and personalize the system with your own business name, logo and colors. Designed primarily for Android tablets, with landscape mobile support. Built with Expo, React Native, TypeScript and SQLite; one configured business at a time, PHP only, no required account or hosted database.
 
-**Latest published release:** [UniPOS v1.2.0 — Business Productivity & Accessibility Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.0), published December 28, 2026.
-
-**Prepared release:** v1.2.1 — Input Validation & Reliability Update. Android production APK and GitHub publication pending. See [v1.2.1 release notes](docs/release-notes/v1.2.1.md).
+**Latest published release:** [UniPOS v1.2.1 — Input Validation & Reliability Update](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.1), published December 30, 2026. See [v1.2.1 release notes](docs/release-notes/v1.2.1.md).
 
 ## Application showcase
 
-Actual UniPOS v1.1.0 screenshots from an Android device (previous release; newer layouts and validation controls may differ). Operational screens use synthetic sample business data.
+Actual UniPOS v1.2.1 screenshots from an Android tablet, using synthetic AgriVet business data. Android system bars are cropped for clarity; the application interface and displayed records are unchanged.
 
 <p align="center">
-  <img src="docs/screenshots/v1.1.0/pos-light.jpg" alt="Point of sale with a populated cart in light mode" width="850" />
+  <img src="docs/screenshots/v1.2.1/pos.jpg" alt="UniPOS point of sale with product catalog and current order panel" width="850" />
 </p>
 
-| Light mode checkout | Dark mode POS |
+| Dashboard | Inventory |
 | --- | --- |
-| <img src="docs/screenshots/v1.1.0/checkout-light.jpg" alt="Cash checkout and change calculation" width="420" /> | <img src="docs/screenshots/v1.1.0/pos-dark.jpg" alt="Product grid and order panel in dark mode" width="420" /> |
-| **Dashboard** | **Inventory** |
-| <img src="docs/screenshots/v1.1.0/dashboard-dark.jpg" alt="Sales dashboard in dark mode" width="420" /> | <img src="docs/screenshots/v1.1.0/inventory-light.jpg" alt="Inventory records in light mode" width="420" /> |
-| **Business templates** | **Business Features** |
-| <img src="docs/screenshots/v1.1.0/business-templates.jpg" alt="Business template selection during setup" width="420" /> | <img src="docs/screenshots/v1.1.0/business-features.jpg" alt="Configurable business features" width="420" /> |
+| <img src="docs/screenshots/v1.2.1/dashboard.jpg" alt="Sales and profit dashboard" width="420" /> | <img src="docs/screenshots/v1.2.1/inventory.jpg" alt="Inventory records with product stock and selling prices" width="420" /> |
+| **Sales reports** | **Activity** |
+| <img src="docs/screenshots/v1.2.1/sales-reports.jpg" alt="Sales history with date filters and pagination" width="420" /> | <img src="docs/screenshots/v1.2.1/activity.jpg" alt="Stock movement and catalog activity history" width="420" /> |
 
 <details>
-<summary>View sales history</summary>
-<p align="center"><img src="docs/screenshots/v1.1.0/reports-dark.jpg" alt="Sales history in dark mode" width="850" /></p>
+<summary>Explore more UniPOS features</summary>
+
+| Cash register reports | Business features |
+| --- | --- |
+| <img src="docs/screenshots/v1.2.1/cash-register-reports.jpg" alt="Cash register history and reporting" width="420" /> | <img src="docs/screenshots/v1.2.1/business-features.jpg" alt="Configurable business features" width="420" /> |
+| **Digital receipts** | **Backup and restore** |
+| <img src="docs/screenshots/v1.2.1/digital-receipts.jpg" alt="Digital receipt settings" width="420" /> | <img src="docs/screenshots/v1.2.1/backup-restore.jpg" alt="Local and cloud backup options" width="420" /> |
+| **Appearance** | |
+| <img src="docs/screenshots/v1.2.1/appearance.jpg" alt="Customizable appearance settings" width="420" /> | |
+
 </details>
 
 ## Business presets
@@ -91,9 +95,9 @@ See the [changelog](CHANGELOG.md) for previous releases.
 
 ## Install and update
 
-Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). Download `UniPOS-v1.2.0.apk` from the release Assets section. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
+Download the latest published Android APK from [GitHub Releases](https://github.com/dsaldariega/pos-system-platform/releases/latest). Download `UniPOS-v1.2.1.apk` from the release Assets section. Keep the existing app installed when updating. Export an independent backup first. Do not uninstall or reset to force an upgrade.
 
-Version 1.2.1 uses Android versionCode 7 and the same application identity and database schema. The production APK is not yet published; until then, the latest downloadable release remains v1.2.0. See [release validation](docs/release-validation.md) for verification and update safeguards.
+Version 1.2.1 uses Android versionCode 7 and the same application identity and database schema. The production APK was built from the tagged main revision and published on December 30, 2026. See [release validation](docs/release-validation.md) for verification and update safeguards.
 
 ## Data and limitations
 

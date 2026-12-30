@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1 — Input Validation & Reliability Update (release candidate)
+## 1.2.1 — Input Validation & Reliability Update (December 30, 2026)
 
 - Shared field validation across all 13 business templates, with appropriate numeric and text keyboards and inline feedback.
 - Exact currency and measurement precision, explicit blank/zero handling, identifier preservation, and consistent manual/CSV checks.
@@ -9,7 +9,7 @@
 - Expanded validation, startup, architecture and recovery regression coverage, plus a native TextInput type compatibility fix.
 - Preserve the existing financial and inventory rules, including established AgriVet selling behavior; reject malformed new input instead of silently rounding or stripping characters.
 
-**Availability:** Android version 1.2.1 (7) prepared; production APK and GitHub publication pending. The latest published release remains v1.2.0.
+**Availability:** [Android APK, version 1.2.1 (7)](https://github.com/dsaldariega/pos-system-platform/releases/tag/v1.2.1). Production build completed and stable release published December 30, 2026.
 
 ## 1.2.0 — Business Productivity & Accessibility Update (December 28, 2026)
 
