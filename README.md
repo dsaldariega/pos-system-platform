@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/readme-launch.svg" alt="Officially introducing UniPOS System Platform — Your business. Your POS. 13 business templates, 16 configurable capabilities, one Universal POS." width="900" />
+  <img src="assets/brand/readme-launch.svg" alt="UniPOS System Platform — Your business. Your POS. 13 business templates, 16 configurable capabilities, one Universal POS." width="900" />
 </p>
 
 <h1 align="center">UniPOS System Platform</h1>
